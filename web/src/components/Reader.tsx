@@ -14,6 +14,7 @@
 // Modified by samschultzponsys, 2026-11-23: each message's buttons as a bar at its top that stays in view, in your order and size.
 // Modified by samschultzponsys, 2026-11-24: phones: a clear Back button that stays put, the other buttons scroll sideways.
 // Modified by samschultzponsys, 2026-11-24: conversations newest first (or oldest first, a setting); pictures fill in after the message shows.
+// Modified by samschultzponsys, 2026-11-30: Show original (toolbar button; right-click on a message header).
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -32,6 +33,7 @@ import {
   CircleAlert,
   FlagTriangleRight,
   Printer,
+  FileCode2,
   Download,
   Flag,
   FolderInput,
@@ -68,6 +70,8 @@ import { formatSnoozeTime } from '../snooze';
 import { linkify } from '../mailto';
 import { downloadFile, downloadLabel, downloadPercent, isViewableImage, type DownloadState } from '../download';
 import { ImageViewer } from './ImageViewer';
+import { OriginalDialog } from './OriginalDialog';
+import { ContextMenu } from './MailboxMenu';
 
 /**
  * Plain-text body: React escapes everything; only http(s) URLs, mailto: links and email addresses
@@ -186,6 +190,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
   const key = openRef ? refKey(openRef) : '';
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [original, setOriginal] = useState<MessageRef | null>(null);
   /** Messages the user expanded or collapsed by hand. */
   const [toggled, setToggled] = useState<Map<string, boolean>>(new Map());
   useEffect(() => {
@@ -339,6 +344,10 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
           <Printer size={17} />
           <span className="tb-label">Print</span>
         </button>
+        <button className="icon-btn" title="Show original: the message source, its headers and SPF, DKIM and DMARC results" disabled={!primary} onClick={() => setOriginal(primary)}>
+          <FileCode2 size={17} />
+          <span className="tb-label">Original</span>
+        </button>
         <button
           className="icon-btn tb-size"
           title={bigToolbar ? 'Smaller buttons' : 'Bigger buttons with names'}
@@ -348,6 +357,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
           {bigToolbar ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
+      {original && <OriginalDialog messageRef={original} onClose={() => setOriginal(null)} />}
 
       <div className="reader-body">
         {localError && <div className="banner error">{localError}</div>}
@@ -530,6 +540,9 @@ function MessageCard({
 }) {
   const [remote, setRemote] = useState(false);
   const [modeOverride, setModeOverride] = useState<'dark' | 'paper' | null>(null);
+  // Right-click on the message's header: Show original.
+  const [headMenu, setHeadMenu] = useState<{ x: number; y: number } | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [showText, setShowText] = useState(false);
   const [headOpen, setHeadOpen] = useState(false);
   /** The attached picture open in the image viewer (DreyMail). */
@@ -620,6 +633,15 @@ function MessageCard({
 
   return (
     <article className="msg-card">
+      {headMenu && (
+        <ContextMenu
+          x={headMenu.x}
+          y={headMenu.y}
+          items={[{ label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setShowOriginal(true) }]}
+          onClose={() => setHeadMenu(null)}
+        />
+      )}
+      {showOriginal && <OriginalDialog messageRef={msgRef} onClose={() => setShowOriginal(false)} />}
       {q.isLoading && (
         <div className="center">
           <div className="spinner" />
@@ -635,7 +657,14 @@ function MessageCard({
             </div>
           )}
           {/* In a conversation, clicking the header folds the message away again. */}
-          <div className={`msg-head ${headOpen ? 'open' : ''} ${onToggle ? 'foldable' : ''}`} onClick={onToggle}>
+          <div
+            className={`msg-head ${headOpen ? 'open' : ''} ${onToggle ? 'foldable' : ''}`}
+            onClick={onToggle}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setHeadMenu({ x: e.clientX, y: e.clientY });
+            }}
+          >
             <Avatar address={d.from[0]} photos={contactPhotos} />
             <div className="msg-meta">
               {/* On phones the addresses and recipients fold away; tapping the sender shows them. */}

@@ -108,7 +108,8 @@
      Modified by samschultzponsys, 2026-11-27: v26.11.2 (lists and actions never wait behind background downloads).
      Modified by samschultzponsys, 2026-11-27: v26.11.3 (checks of a big inbox without reading all of it).
      Modified by samschultzponsys, 2026-11-27: v26.11.4 (lists never hang on a slow mail server).
-     Modified by samschultzponsys, 2026-11-27: v26.11.5 (mailbox changes on every device at once; a blocked server logged). -->
+     Modified by samschultzponsys, 2026-11-27: v26.11.5 (mailbox changes on every device at once; a blocked server logged).
+     Modified by samschultzponsys, 2026-11-30: Show original (message source, SPF/DKIM/DMARC summary). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -308,6 +309,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   (opening the message, with *Complete*). The flag is the mail server's own, so other apps see it;
   unflagging or deleting the message ends the follow-up.
 - **Print:** the Print button in the reading toolbar prints the message with its header.
+- **Show original:** right-click a message (in the list, or its header when open) or use the
+  *Original* button in the reading toolbar to see its source with every header, for troubleshooting
+  delivery. A summary on top shows the Message ID, date, sender, recipients and the SPF, DKIM and
+  DMARC results the receiving server recorded. Copy it, or download it as an `.eml` file.
 - **Gmail labels:** the message list shows each Gmail message's other labels as small tags; a
   Gmail message shows its labels under the header; × takes one off and *Add
   label* puts one on, so a message can be in several labels (each one a folder in DreyMail).

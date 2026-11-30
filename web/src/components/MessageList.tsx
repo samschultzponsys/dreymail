@@ -11,19 +11,22 @@
 // Modified by samschultzponsys, 2026-11-22: search the whole mailbox by default, or the folder, or all mail.
 // Modified by samschultzponsys, 2026-11-23: rows show their mailbox wherever the list holds several; quick results while searching.
 // Modified by samschultzponsys, 2026-11-25: a row's message fetched ahead while the mouse rests on it.
+// Modified by samschultzponsys, 2026-11-30: right-click a row for Show original.
 
 import { MailboxIcon } from './MailboxIcon';
 import { PaneResizer } from './PaneResizer';
-import { AlarmClock, ArrowDown, CircleAlert, Archive, Bookmark, Check, Copy, Inbox, Plus, Flag, FolderInput, Mail, MailCheck, MailOpen, Menu, Paperclip, PenSquare, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Star, Trash2, X, Reply } from 'lucide-react';
+import { AlarmClock, ArrowDown, CircleAlert, Archive, Bookmark, Check, Copy, FileCode2, Inbox, Plus, Flag, FolderInput, Mail, MailCheck, MailOpen, Menu, Paperclip, PenSquare, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Star, Trash2, X, Reply } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { findCode } from '../../../shared/codes';
 import { CATEGORY_TABS, type MailCategory } from '../../../shared/categories';
 import { filterChips, filterCount, hasFilters, scopeOf, withoutFilter, withoutScope, withScope, type SearchFilters, type SearchScope } from '../../../shared/search';
 import { participants, type ConversationRow } from '../../../shared/threads';
-import type { AccountFolders, AccountView, MessageAction, MessageSummary, SwipeAction } from '../../../shared/types';
+import type { AccountFolders, AccountView, MessageAction, MessageRef, MessageSummary, SwipeAction } from '../../../shared/types';
 import type { Direction } from '../swipe';
 import { SwipeRow } from './SwipeRow';
-import { displayName, formatListDate, refKey } from '../util';
+import { displayName, formatListDate, refKey, toRef } from '../util';
+import { ContextMenu } from './MailboxMenu';
+import { OriginalDialog } from './OriginalDialog';
 import { MoveMenu } from './MoveMenu';
 import { SnoozeMenu } from './SnoozeMenu';
 import { formatSnoozeTime } from '../snooze';
@@ -113,6 +116,9 @@ function CodeChip({ subject, snippet }: { subject: string; snippet: string }) {
 
 export function MessageList(p: Props) {
   const [q, setQ] = useState(p.query);
+  // Right-click on a row: Show original.
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; ref: MessageRef } | null>(null);
+  const [original, setOriginal] = useState<MessageRef | null>(null);
   const [panel, setPanel] = useState(false);
   const [saveName, setSaveName] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -433,6 +439,10 @@ export function MessageList(p: Props) {
               confirm={(d) => p.confirmSwipe(m, d)}
               onSwipe={(d) => p.onSwipe(m, d)}
               onHover={p.onWarm ? () => p.onWarm!(m) : undefined}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m) });
+              }}
               style={marked && acc ? ({ ['--acct-color' as string]: acc.color } as React.CSSProperties) : undefined}
               className={`row ${marked && acc ? 'mailbox-marked' : ''} ${m.seen ? '' : 'unread'} ${isOpen ? 'selected' : ''} ${has(p.lastOpenKey) && !isOpen ? 'recent' : ''} ${p.checked.has(key) ? 'checked' : ''} ${p.unreadOnly && m.seen ? 'read-in-filter' : ''}`}
               onClick={(e) => {
@@ -510,6 +520,15 @@ export function MessageList(p: Props) {
       {!p.noMailboxes && <button className="fab mobile-only" onClick={p.onCompose} title="Compose" aria-label="Compose">
         <PenSquare size={22} />
       </button>}
+      {rowMenu && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          items={[{ label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setOriginal(rowMenu.ref) }]}
+          onClose={() => setRowMenu(null)}
+        />
+      )}
+      {original && <OriginalDialog messageRef={original} onClose={() => setOriginal(null)} />}
     </section>
   );
 }

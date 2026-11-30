@@ -34,6 +34,7 @@
 // Modified by samschultzponsys, 2026-11-25: the app reports how long it took to start.
 // Modified by samschultzponsys, 2026-11-27: where a list's time went (Server-Timing).
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
+// Modified by samschultzponsys, 2026-11-30: Show original (message source and .eml download).
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -56,7 +57,8 @@ const isPublicMailDomain = (d: string) => PUBLIC_MAIL_DOMAINS.has(d) || isFreema
 import { decodeFilters, normalizeFilters } from '../../../shared/search.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { AccountInput, ActionResult, ComposePayload, Me, MessageAction, MessageRef, VersionInfo } from '../../../shared/types.js';
+import type { AccountInput, ActionResult, ComposePayload, Me, MessageAction, MessageRef, OriginalMessage, VersionInfo } from '../../../shared/types.js';
+import { ORIGINAL_SHOWN_BYTES, summarizeOriginal } from '../mail/original.js';
 import { DEFAULT_MESSAGE_BUTTONS, MESSAGE_BUTTONS, type MessageButton } from '../../../shared/types.js';
 import { DEFAULT_ADDRESS_LINES } from '../../../shared/addressLines.js';
 import { accountDefaultsFor, withDefaultPassword, type TemplateValues } from '../accountDefaults.js';
@@ -1061,6 +1063,46 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
         .header('content-security-policy', "default-src 'none'; sandbox")
         .header('cache-control', 'private, no-store')
         .send(att.content);
+    } catch (err) {
+      return sendError(reply, err);
+    }
+  });
+
+  // "Show original": the message as the mail server has it, for checking headers,
+  // SPF, DKIM and DMARC. Shown as text in the app, never rendered as HTML.
+  app.get('/api/message/original', async (req, reply) => {
+    try {
+      const q = refSchema.parse(req.query);
+      requireAccount(uid(req), q.accountId);
+      const { raw } = await mail.fetchRaw(uid(req), q, config.maxMessageBytes);
+      const truncated = raw.length > ORIGINAL_SHOWN_BYTES;
+      const body: OriginalMessage = {
+        summary: summarizeOriginal(raw),
+        source: raw.subarray(0, ORIGINAL_SHOWN_BYTES).toString('utf8'),
+        size: raw.length,
+        truncated,
+      };
+      reply.header('cache-control', 'private, no-store');
+      return body;
+    } catch (err) {
+      return sendError(reply, err);
+    }
+  });
+
+  // The same, as an .eml file to keep or open in another mail program.
+  app.get('/api/message/original/download', async (req, reply) => {
+    try {
+      const q = refSchema.parse(req.query);
+      requireAccount(uid(req), q.accountId);
+      const { raw } = await mail.fetchRaw(uid(req), q, config.maxMessageBytes);
+      const subject = (summarizeOriginal(raw).subject ?? '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 80);
+      return reply
+        .header('content-type', 'application/octet-stream')
+        .header('content-disposition', contentDisposition(`${subject || 'message'}.eml`))
+        .header('x-content-type-options', 'nosniff')
+        .header('content-security-policy', "default-src 'none'; sandbox")
+        .header('cache-control', 'private, no-store')
+        .send(raw);
     } catch (err) {
       return sendError(reply, err);
     }

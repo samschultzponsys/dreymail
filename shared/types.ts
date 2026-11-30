@@ -32,6 +32,7 @@
 // Modified by samschultzponsys, 2026-11-18: importance and read receipts; the plain slide transition; follow-up flags; directory suggestions; shared mailboxes; S/MIME.
 // Modified by samschultzponsys, 2026-11-24: the live connection's hello carries the server's version (13.8).
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
+// Modified by samschultzponsys, 2026-11-30: Show original (message source, SPF/DKIM/DMARC summary).
 
 // Types shared between the server API and the web client.
 
@@ -232,6 +233,42 @@ export interface ScheduledSend {
   error: string;
   /** When it was sent (or scheduled): a short wait from then is "undo send", longer is send later. */
   createdAt: string;
+}
+
+/** One check in an Authentication-Results header, e.g. `dkim=pass header.d=example.com`. */
+export interface AuthCheck {
+  /** spf, dkim, dmarc, arc, bimi, … */
+  method: string;
+  /** pass, fail, softfail, neutral, none, temperror, permerror, … */
+  result: string;
+  /** Properties such as `smtp.mailfrom=…`, `header.d=…`, `header.from=…`. */
+  details: string[];
+  /** The server's own note, e.g. "domain of a@b.com designates 1.2.3.4 as permitted sender". */
+  comment: string;
+}
+
+/** "Show original": a message's source with a summary of the headers that matter when mail goes astray. */
+export interface OriginalSummary {
+  messageId: string | null;
+  date: string | null;
+  from: string | null;
+  to: string | null;
+  subject: string | null;
+  /** The server that wrote the Authentication-Results header the checks come from. */
+  authServer: string | null;
+  /** No Authentication-Results header: the checks come from ARC-Authentication-Results. */
+  authFromArc: boolean;
+  checks: AuthCheck[];
+  /** How many Received headers (servers the message passed through). */
+  hops: number;
+}
+
+export interface OriginalMessage {
+  summary: OriginalSummary;
+  /** The source as text (the first 2 MB when larger: see `truncated`). */
+  source: string;
+  size: number;
+  truncated: boolean;
 }
 
 export interface MessageDetail {

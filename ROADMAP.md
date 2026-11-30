@@ -136,6 +136,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] "Add a mailbox to get started" screen (2.5).
 
 ### Providers and mail
+- [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
+      download as .eml (Unreleased).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders
       answered at once; space per user split across mailboxes evenly or by share (12.3).
 - [x] Outlook.com, Hotmail and Microsoft 365 with Microsoft sign-in (2.2).

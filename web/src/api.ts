@@ -24,6 +24,7 @@
 // Modified by samschultzponsys, 2026-11-25: messages likely opened next fetched ahead (warmMessages).
 // Modified by samschultzponsys, 2026-11-25: the first requests answered from those boot.js started; which ones remembered.
 // Modified by samschultzponsys, 2026-11-25: the startup time reported (Settings → Server → Speed).
+// Modified by samschultzponsys, 2026-11-30: Show original (message source).
 
 import type { AiConnectionView } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -45,7 +46,7 @@ export interface RolesView {
   roles: Role[];
   defaultRole: string;
 }
-import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MicrosoftSettingsView, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
+import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -289,6 +290,9 @@ export const api = {
   reportStartup: (ms: number) =>
     request<{ ok: true }>('POST', '/api/speed/startup', { ms: Math.round(ms), remembered: inBrowser && !!(window as { __dmPreload?: { remembered?: boolean } }).__dmPreload?.remembered }),
   warmMessages: (refs: MessageRef[]) => request<{ ok: true }>('POST', '/api/messages/warm', { refs }),
+  /** Show original: the source and a summary of its authentication results. */
+  original: (r: MessageRef) => request<OriginalMessage>('GET', `/api/message/original?${refQuery(r)}`),
+  originalDownloadUrl: (r: MessageRef) => `/api/message/original/download?${refQuery(r)}`,
   attachmentUrl: (r: MessageRef, index: number) => `/api/attachment?${refQuery(r)}&index=${index}`,
   action: (messages: MessageRef[], action: MessageAction) => request<ActionResult>('POST', '/api/messages/actions', { messages, action }),
 

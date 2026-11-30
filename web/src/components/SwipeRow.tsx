@@ -2,6 +2,7 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-23: rows take an inline style (the mailbox color).
 // Modified by samschultzponsys, 2026-11-25: rows tell when the pointer rests on them.
+// Modified by samschultzponsys, 2026-11-30: rows can be right-clicked.
 
 import { Archive, Flag, Mail, MailOpen, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -49,6 +50,8 @@ interface Props {
   onClick: (e: React.MouseEvent) => void;
   /** The mouse rested on the row for a moment (DreyMail 14.0: its message is fetched ahead). */
   onHover?: () => void;
+  /** Right-click (Show original). */
+  onContextMenu?: (e: React.MouseEvent) => void;
   children: ReactNode;
 }
 
@@ -66,7 +69,7 @@ interface Gesture {
  * A list row that can be swiped left/right. The browser keeps vertical scrolling (touch-action:
  * pan-y); a gesture only becomes a swipe once horizontal movement clearly dominates.
  */
-export function SwipeRow({ left, right, seen, flagged, removes, confirm, onSwipe, className, style, onClick, onHover, children }: Props) {
+export function SwipeRow({ left, right, seen, flagged, removes, confirm, onSwipe, className, style, onClick, onHover, onContextMenu, children }: Props) {
   const hover = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (hover.current) clearTimeout(hover.current);
@@ -192,6 +195,7 @@ export function SwipeRow({ left, right, seen, flagged, removes, confirm, onSwipe
         className={className}
         style={style}
         onClick={onClick}
+        onContextMenu={onContextMenu}
         onPointerEnter={(e) => {
           if (!onHover || e.pointerType !== 'mouse') return;
           if (hover.current) clearTimeout(hover.current);

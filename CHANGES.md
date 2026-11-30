@@ -13,6 +13,21 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Show original:** see a message exactly as the mail server has it, to troubleshoot delivery.
+  Right-click a message in the list or a message's header in the reader, or use the *Original*
+  button in the reading toolbar. Above the source, a summary like Gmail's: Message ID, date, From,
+  To, Subject, and the SPF, DKIM and DMARC results (pass in green, fail in red, with the domain and
+  the server's note) from the receiving server's topmost `Authentication-Results` header, or the
+  ARC results on forwarded mail. *Copy to clipboard* and *Download original* (an `.eml` file).
+  Messages over 2 MB show their first 2 MB; the download is always whole. New:
+  `server/src/mail/original.ts`, `web/src/components/OriginalDialog.tsx`,
+  `server/test/original.test.ts`. Changed: `server/src/routes/api.ts` (`/api/message/original`,
+  `/api/message/original/download`), `shared/types.ts`, `web/src/api.ts`,
+  `web/src/components/Reader.tsx`, `MessageList.tsx`, `SwipeRow.tsx`, `web/src/styles.css`,
+  `README.md`, `ROADMAP.md`.
+
 ## 2026-11-27 (v26.11.5): mailbox icons everywhere at once; what holds the server up
 
 - **Mailbox changes reach your other devices at once:** a mailbox's or group's icon, picture,
