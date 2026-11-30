@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-11-30 (v26.11.7): one-click desktop updates on Linux
 
 - **One-click desktop updates on Linux (deb and rpm):** *Install update* in the update dialog
   downloads the new package, asks for your password (the system's own prompt, through `pkexec`),
