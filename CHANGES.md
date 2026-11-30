@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-11-30 (v26.11.6): Show original
 
 - **Show original:** see a message exactly as the mail server has it, to troubleshoot delivery.
   Right-click a message in the list or a message's header in the reader, or use the *Original*
