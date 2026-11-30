@@ -4,6 +4,7 @@
 // DreyMail desktop app: your DreyMail server in its own window, with native notifications in each
 // account's colour, a tray icon that keeps it running in the background, and update checks that
 // know how this copy was installed (flatpak, deb, rpm or the Windows installer).
+// Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (password through pkexec, then a restart).
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require('electron');
@@ -372,6 +373,27 @@ async function checkForUpdates(manual) {
     return;
   }
 
+  // deb and rpm (26.11.7): download, ask for the password (pkexec), install, restart. Like Windows,
+  // no terminal; the command stays as the fallback.
+  const asset = update.installAsset(latest, installKind, process.arch);
+  if (asset && canSelfInstall()) {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      message: `DreyMail ${version} is available`,
+      detail: `You have ${current}.\n\nDreyMail downloads the update, asks for your password to install it, and restarts. Your settings stay.`,
+      buttons: ['Install update', 'Copy command instead', 'Release notes', 'Later'],
+      defaultId: 0,
+      cancelId: 3,
+    });
+    if (response === 0) await installLinuxUpdate(asset, version, how);
+    if (response === 1) {
+      clipboard.writeText(how.command);
+      openExternal(url);
+    }
+    if (response === 2) openExternal(latest.html_url || update.RELEASES_PAGE);
+    return;
+  }
+
   const buttons = how.command ? ['Download and copy command', 'Release notes', 'Later'] : ['Open release page', 'Later'];
   const { response } = await dialog.showMessageBox(win, {
     type: 'info',
@@ -386,6 +408,55 @@ async function checkForUpdates(manual) {
     openExternal(how.command ? url : latest.html_url || update.RELEASES_PAGE);
   } else if (response === 1 && how.command) {
     openExternal(latest.html_url || update.RELEASES_PAGE);
+  }
+}
+
+/** The root helper the deb and rpm install, run through pkexec (polkit asks for the password). */
+const UPDATE_HELPER = path.join(process.resourcesPath || '', 'dreymail-update-helper');
+function canSelfInstall() {
+  if (installKind !== 'deb' && installKind !== 'rpm') return false;
+  try {
+    fs.accessSync(UPDATE_HELPER, fs.constants.X_OK);
+  } catch {
+    return false;
+  }
+  return ['/usr/bin/pkexec', '/bin/pkexec'].some((p) => fs.existsSync(p));
+}
+
+let installing = false;
+async function installLinuxUpdate(asset, version, how) {
+  if (installing) return;
+  installing = true;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dreymail-update-'));
+  const file = path.join(dir, asset.name);
+  const fallback = how.command ? `\n\nYou can also install it yourself: download ${asset.name} and run\n${how.command}` : '';
+  try {
+    win?.setProgressBar(2); // indeterminate while downloading
+    const res = await fetch(asset.url);
+    if (!res.ok) throw new Error(`The download failed (HTTP ${res.status}).`);
+    const data = Buffer.from(await res.arrayBuffer());
+    if (crypto.createHash('sha256').update(data).digest('hex') !== asset.sha256) throw new Error("The download doesn't match the release's checksum. Nothing was installed.");
+    fs.writeFileSync(file, data, { mode: 0o644 });
+    win?.setProgressBar(-1);
+    const result = await new Promise((resolve) => {
+      execFile('pkexec', [UPDATE_HELPER, file, asset.sha256], { timeout: 15 * 60_000 }, (err, stdout, stderr) =>
+        resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: String(stderr || stdout || (err && err.message) || '').trim() }),
+      );
+    });
+    // 126: the password prompt was dismissed; 127: not authorized.
+    if (result.code === 126 || result.code === 127) return;
+    if (result.code !== 0) throw new Error(result.out || 'The update could not be installed.');
+    fs.rmSync(dir, { recursive: true, force: true });
+    await dialog.showMessageBox(win, { type: 'info', message: `DreyMail ${version} is installed`, detail: 'DreyMail restarts now.', buttons: ['Restart'] });
+    quitting = true;
+    app.relaunch();
+    app.exit(0);
+  } catch (err) {
+    void dialog.showMessageBox(win, { type: 'error', message: "Couldn't install the update", detail: `${err.message}${fallback}` });
+  } finally {
+    win?.setProgressBar(-1);
+    installing = false;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 

@@ -1,0 +1,73 @@
+#!/bin/bash
+# dreymail. Copyright (C) 2026 samschultzponsys.
+# Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+#
+# Installs a DreyMail update the desktop app downloaded: run as root through pkexec, which asks for
+# the user's password (polkit action io.github.samschultzponsys.dreymail.update).
+#
+#   dreymail-update-helper <downloaded .rpm or .deb> <its sha256, as GitHub lists it>
+#
+# It installs only a DreyMail package with that exact checksum, newer than the one installed, and
+# works on its own root-owned copy of the file, never on the user's.
+set -euo pipefail
+umask 022
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+[ "$(id -u)" = 0 ] || fail "The update helper must run as root (through pkexec)."
+[ $# = 2 ] || fail "usage: dreymail-update-helper <package file> <sha256>"
+src=$1
+sum=$2
+[[ $sum =~ ^[0-9a-f]{64}$ ]] || fail "Invalid checksum."
+[[ $src == /* ]] || fail "Invalid update file."
+[ -f "$src" ] && [ ! -L "$src" ] || fail "The update file is missing or not a regular file."
+name=$(basename -- "$src")
+[[ $name =~ ^DreyMail-([0-9]+\.[0-9]+\.[0-9]+)-(x86_64|aarch64|amd64|arm64)\.(rpm|deb)$ ]] || fail "That file is not a DreyMail package."
+version=${BASH_REMATCH[1]}
+kind=${BASH_REMATCH[3]}
+
+# Our own copy, in a fresh root-only folder; checked and installed from there.
+work=$(mktemp -d /var/tmp/dreymail-update.XXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+copy="$work/$name"
+head -c 524288001 -- "$src" > "$copy"
+[ "$(stat -c %s "$copy")" -le 524288000 ] || fail "The update file is too large."
+echo "$sum  $copy" | sha256sum -c --quiet - >/dev/null 2>&1 || fail "The update file's checksum doesn't match the release. Nothing was installed."
+
+if [ "$kind" = rpm ]; then
+  read -r pkg pkgver < <(rpm -qp --qf '%{NAME} %{VERSION}\n' "$copy" 2>/dev/null) || true
+  current=$(rpm -q --qf '%{VERSION}' dreymail 2>/dev/null || true)
+else
+  pkg=$(dpkg-deb -f "$copy" Package 2>/dev/null || true)
+  pkgver=$(dpkg-deb -f "$copy" Version 2>/dev/null || true)
+  current=$(dpkg-query -W -f='${Version}' dreymail 2>/dev/null || true)
+fi
+[ "${pkg:-}" = dreymail ] && [ "${pkgver:-}" = "$version" ] || fail "The update file is not a valid DreyMail $version package."
+newest=$(printf '%s\n%s\n' "${current:-0}" "$version" | sort -V | tail -n 1)
+if [ -n "$current" ] && { [ "$current" = "$version" ] || [ "$newest" != "$version" ]; }; then
+  fail "DreyMail $version is not newer than the installed version ($current)."
+fi
+
+log="$work/install.log"
+if [ "$kind" = rpm ]; then
+  if command -v dnf >/dev/null; then
+    if ! dnf install -y "$copy" >"$log" 2>&1; then
+      # Release packages aren't signed; the checksum from the release vouches for this one.
+      grep -qiE 'gpg|signature|openpgp' "$log" || { tail -n 15 "$log" >&2; fail "dnf could not install the update."; }
+      dnf install -y --nogpgcheck "$copy" >"$log" 2>&1 || { tail -n 15 "$log" >&2; fail "dnf could not install the update."; }
+    fi
+  elif command -v zypper >/dev/null; then
+    zypper --non-interactive install --allow-unsigned-rpm "$copy" >"$log" 2>&1 || { tail -n 15 "$log" >&2; fail "zypper could not install the update."; }
+  else
+    rpm -U "$copy" >"$log" 2>&1 || { tail -n 15 "$log" >&2; fail "rpm could not install the update."; }
+  fi
+else
+  chmod 755 "$work"
+  chmod 644 "$copy"
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold "$copy" >"$log" 2>&1 || { tail -n 15 "$log" >&2; fail "apt could not install the update."; }
+fi
+echo "Installed DreyMail $version."

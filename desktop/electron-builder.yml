@@ -25,6 +25,10 @@ extraResources:
     to: LICENSE
   - from: ../NOTICE
     to: NOTICE
+  # One-click updates of the deb and rpm (26.11.7): installs a downloaded update as root through
+  # pkexec. Its polkit action (the password prompt's wording) is added to both packages below.
+  - from: linux/dreymail-update-helper
+    to: dreymail-update-helper
 protocols:
   - name: DreyMail
     schemes: [dreymail]
@@ -42,8 +46,12 @@ linux:
       MimeType: x-scheme-handler/dreymail;
 deb:
   packageName: dreymail
+  fpm:
+    - linux/io.github.samschultzponsys.dreymail.update.policy=/usr/share/polkit-1/actions/io.github.samschultzponsys.dreymail.update.policy
 rpm:
   packageName: dreymail
+  fpm:
+    - linux/io.github.samschultzponsys.dreymail.update.policy=/usr/share/polkit-1/actions/io.github.samschultzponsys.dreymail.update.policy
 flatpak:
   runtimeVersion: '24.08'
   baseVersion: '24.08'

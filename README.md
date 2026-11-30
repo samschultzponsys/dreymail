@@ -109,7 +109,8 @@
      Modified by samschultzponsys, 2026-11-27: v26.11.3 (checks of a big inbox without reading all of it).
      Modified by samschultzponsys, 2026-11-27: v26.11.4 (lists never hang on a slow mail server).
      Modified by samschultzponsys, 2026-11-27: v26.11.5 (mailbox changes on every device at once; a blocked server logged).
-     Modified by samschultzponsys, 2026-11-30: v26.11.6 (Show original: message source, SPF/DKIM/DMARC summary). -->
+     Modified by samschultzponsys, 2026-11-30: v26.11.6 (Show original: message source, SPF/DKIM/DMARC summary).
+     Modified by samschultzponsys, 2026-11-30: one-click desktop updates for deb and rpm. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -788,9 +789,16 @@ server…*) and then shows DreyMail in its own window:
   sends it away again (on Linux desktops where a click opens the tray menu, use *Show / hide
   DreyMail* there).
 - **Updates.** The app checks for a newer release every time it starts, and on demand (*DreyMail →
-  Check for updates…*, the tray menu, or Settings → This device). It knows how it was installed and
-  shows the exact upgrade for that: the flatpak, apt or dnf command (copied to your clipboard,
-  with the download opened), or on Windows it downloads the new installer and runs it.
+  Check for updates…*, the tray menu, or Settings → This device). It knows how it was installed:
+  - **deb and rpm** (Fedora, Debian, Ubuntu, openSUSE): *Install update* downloads the new
+    package, asks for your password, installs it and restarts DreyMail. No terminal needed. The
+    download must match the SHA-256 checksum GitHub lists for the release, and a small helper
+    (`/opt/DreyMail/resources/dreymail-update-helper`, run through `pkexec`) installs only a
+    DreyMail package newer than the one you have. *Copy command instead* gives you the `dnf` or
+    `apt` command if you prefer it. This arrived in 26.11.7, so updating *to* 26.11.7 is the
+    last time you need the command.
+  - **Flatpak:** the `flatpak` command (copied to your clipboard).
+  - **Windows:** it downloads the new installer and runs it.
 - Links in mail open in your normal browser; the window only shows your DreyMail server and its
   sign-in. *Help → Source code* links to this repository.
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- dreymail. Copyright (C) 2026 samschultzponsys.
+     Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE. -->
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>DreyMail</vendor>
+  <vendor_url>https://github.com/samschultzponsys/dreymail</vendor_url>
+  <icon_name>dreymail</icon_name>
+  <action id="io.github.samschultzponsys.dreymail.update">
+    <description>Install a DreyMail update</description>
+    <message>Authentication is required to install the DreyMail update</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/DreyMail/resources/dreymail-update-helper</annotate>
+  </action>
+</policyconfig>

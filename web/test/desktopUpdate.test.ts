@@ -1,6 +1,7 @@
 // DreyMail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-27: the flatpak download address uses the whole calendar tag.
+// Modified by samschultzponsys, 2026-11-30: one-click deb and rpm updates (installAsset).
 
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +14,7 @@ const update = createRequire(import.meta.url)('../../desktop/update.cjs') as {
   downloadUrl(release: { tag_name: string; html_url: string; assets: { name: string; browser_download_url: string }[] }, kind: string, arch: string): string;
   upgradeInstructions(kind: string, version: string, arch: string): { text: string; command: string | null; fallback?: { text: string; command: string } };
   fetchLatest(f: typeof fetch): Promise<unknown>;
+  installAsset(release: { tag_name: string; assets: { name: string; browser_download_url: string; digest?: string }[] }, kind: string, arch: string): { name: string; url: string; sha256: string } | null;
 };
 
 const probe = (over: Partial<{ env: Record<string, string>; files: string[]; dpkg: boolean; rpm: boolean }> = {}) => ({
@@ -84,5 +86,27 @@ describe('desktop app updates', () => {
   it('downloads a calendar release from its whole tag (14.7 asked for v26.11, which does not exist)', () => {
     const flatpak = update.upgradeInstructions('flatpak', 'v26.11.1', 'x64') as { command: string };
     expect(flatpak.command).toContain('/releases/download/v26.11.1/DreyMail-26.11.1-x86_64.flatpak');
+  });
+
+  it('installs deb and rpm updates in one click only with the checksum GitHub recorded (26.11.7)', () => {
+    const sum = 'c116a6a8c64a7cd6aa29494a7e2ee0980f3f68888ad95f78af47ca79beef4712';
+    const dl = (n: string) => `https://github.com/samschultzponsys/dreymail/releases/download/v26.11.7/${n}`;
+    const release = {
+      tag_name: 'v26.11.7',
+      assets: [
+        { name: 'DreyMail-26.11.7-x86_64.rpm', browser_download_url: dl('DreyMail-26.11.7-x86_64.rpm'), digest: `sha256:${sum}` },
+        { name: 'DreyMail-26.11.7-amd64.deb', browser_download_url: dl('DreyMail-26.11.7-amd64.deb') },
+        { name: 'DreyMail-26.11.7-x86_64.flatpak', browser_download_url: dl('DreyMail-26.11.7-x86_64.flatpak'), digest: `sha256:${sum}` },
+      ],
+    };
+    expect(update.installAsset(release, 'rpm', 'x64')).toEqual({ name: 'DreyMail-26.11.7-x86_64.rpm', url: dl('DreyMail-26.11.7-x86_64.rpm'), sha256: sum });
+    // No checksum on the release: the command, as before.
+    expect(update.installAsset(release, 'deb', 'x64')).toBeNull();
+    // Flatpak and Windows have their own ways.
+    expect(update.installAsset(release, 'flatpak', 'x64')).toBeNull();
+    expect(update.installAsset(release, 'windows', 'x64')).toBeNull();
+    // Only from GitHub.
+    const elsewhere = { ...release, assets: [{ ...release.assets[0]!, browser_download_url: 'https://example.com/DreyMail-26.11.7-x86_64.rpm' }] };
+    expect(update.installAsset(elsewhere, 'rpm', 'x64')).toBeNull();
   });
 });

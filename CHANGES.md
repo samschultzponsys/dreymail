@@ -13,6 +13,24 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **One-click desktop updates on Linux (deb and rpm):** *Install update* in the update dialog
+  downloads the new package, asks for your password (the system's own prompt, through `pkexec`),
+  installs it with dnf, zypper or apt, and restarts DreyMail, with no command to copy into a
+  terminal (like the Windows app already did). The download has to match the SHA-256 GitHub
+  records for the release asset, and a root helper shipped in the package
+  (`/opt/DreyMail/resources/dreymail-update-helper`) installs only from its own root-owned copy,
+  only a `dreymail` package of that exact version, and only one newer than the installed one. A
+  polkit action (`io.github.samschultzponsys.dreymail.update`) words the password prompt. If
+  anything is missing (no `pkexec`, no checksum on the release) the dialog offers the command as
+  before, and *Copy command instead* is always there. Flatpak keeps its command. New:
+  `desktop/linux/dreymail-update-helper`,
+  `desktop/linux/io.github.samschultzponsys.dreymail.update.policy`. Changed:
+  `desktop/main.cjs`, `desktop/update.cjs` (`installAsset`), `desktop/electron-builder.yml`
+  (helper in the app's resources, policy in both packages), `web/test/desktopUpdate.test.ts`,
+  `README.md`, `ROADMAP.md`.
+
 ## 2026-11-30 (v26.11.6): Show original
 
 - **Show original:** see a message exactly as the mail server has it, to troubleshoot delivery.

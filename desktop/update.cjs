@@ -4,6 +4,7 @@
 // Update checks for the desktop app: which release is newest, how this copy was installed
 // (flatpak, deb, rpm, Windows installer) and the exact steps to upgrade it. No Electron here, so
 // it can be tested on its own.
+// Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (installAsset).
 'use strict';
 
 const REPO = 'samschultzponsys/dreymail';
@@ -70,6 +71,19 @@ function downloadUrl(release, kind, arch) {
   const name = assetName(kind, release.tag_name, arch);
   const asset = name && (release.assets || []).find((a) => a.name === name);
   return asset ? asset.browser_download_url : release.html_url || RELEASES_PAGE;
+}
+
+/**
+ * What one-click install needs for this install (26.11.7): the deb or rpm on the release, with the
+ * SHA-256 GitHub recorded for it. null when the release lacks either (then the command is shown).
+ */
+function installAsset(release, kind, arch) {
+  if (kind !== 'deb' && kind !== 'rpm') return null;
+  const name = assetName(kind, release.tag_name, arch);
+  const asset = (release.assets || []).find((a) => a.name === name);
+  const m = asset && /^sha256:([0-9a-f]{64})$/.exec(String(asset.digest || ''));
+  if (!m || !/^https:\/\/github\.com\//.test(String(asset.browser_download_url))) return null;
+  return { name, url: asset.browser_download_url, sha256: m[1] };
 }
 
 /** The flatpak's id (desktop/electron-builder.yml appId). */
@@ -139,4 +153,4 @@ async function fetchLatest(fetchImpl = fetch) {
   }
 }
 
-module.exports = { RELEASES_PAGE, parseVersion, displayVersion, isNewer, detectInstall, assetName, assetUrl, downloadUrl, upgradeInstructions, fetchLatest };
+module.exports = { RELEASES_PAGE, parseVersion, displayVersion, isNewer, detectInstall, assetName, assetUrl, downloadUrl, installAsset, upgradeInstructions, fetchLatest };
