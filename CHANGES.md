@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-01 (v26.12.1): calendar: ask before updating guests; month drag; the event window stays open
 
 - **Dragging an event with guests asks first:** drop it at a new time and, when it has guests and
   you organize it, a dialog asks *Send update* (they get the new time by email), *Don't send* (it

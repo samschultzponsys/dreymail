@@ -189,10 +189,10 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Names of your own for calendars (the provider's shown on hover); a mailbox's calendars in its
       color; the event editor's calendar list grouped by mailbox (12.4).
 - [x] Microsoft 365 group calendars (read and write), where allowed (12.5); the calendar list
-      says why they're missing (permission not granted, no Microsoft 365 groups) (Unreleased).
+      says why they're missing (permission not granted, no Microsoft 365 groups) (26.12.1).
 - [x] Dragging an event with guests asks whether to send them the update (Send / Don't send /
       Cancel); drag in the month view and the all-day row; the event window stays open on a click
-      beside it (Unreleased).
+      beside it (26.12.1).
 - [x] This and following for Google, Outlook and CalDAV series too (10.9).
 - [x] Propose a new time when answering; accept or decline guests' proposals (10.8).
 - [x] Meeting rooms from Microsoft 365 and an administrator's list, booked with their availability (10.7).
