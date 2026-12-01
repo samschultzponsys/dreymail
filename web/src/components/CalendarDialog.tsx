@@ -9,6 +9,7 @@
 // Modified by samschultzponsys, 2026-11-22: opens on an event found by the search at the top.
 // Modified by samschultzponsys, 2026-11-23: names of your own for calendars; colors that follow the mailbox; Microsoft 365 group calendars.
 // Modified by samschultzponsys, 2026-11-18: drag events to another time or day in the week and day views; show-as.
+// Modified by samschultzponsys, 2026-12-01: a dragged event with guests asks whether to send them the update; drag in the month view and all-day row; why group calendars are missing.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Link2, MapPin, Menu, Pencil, Plus, RefreshCw, Repeat, Trash2, Video, X } from 'lucide-react';
@@ -62,6 +63,8 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
   const [calEditing, setCalEditing] = useState<CalendarView | 'new' | null>(null);
   const [showList, setShowList] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** An event dropped at a new time: shown there while asking about the guests and saving. */
+  const [moving, setMoving] = useState<{ o: EventOccurrence; start: number; ask: boolean } | null>(null);
 
   const cals = useQuery({ queryKey: ['calendars'], queryFn: () => calendarsApi.list() });
   const sources = useQuery({ queryKey: ['calendar-sources'], queryFn: calendarsApi.sources, enabled: !!cals.data });
@@ -93,23 +96,38 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
     const map = new Map<string, EventOccurrence[]>();
     const firstKey = keyOf(from);
     const lastKey = keyOf(addDays(to, -1));
+    // An event being moved shows at its new time while that is asked and saved (26.12.1).
+    const shift = (o: EventOccurrence): EventOccurrence => {
+      if (!moving || moving.o.id !== o.id || moving.o.occurrenceStart !== o.occurrenceStart) return o;
+      const length = Date.parse(o.occurrenceEnd) - Date.parse(o.occurrenceStart);
+      return { ...o, occurrenceStart: new Date(moving.start).toISOString(), occurrenceEnd: new Date(moving.start + length).toISOString() };
+    };
     for (const e of evQ.data ?? []) {
       if (!calMap.get(e.calendarId)?.visible) continue;
-      for (const o of occurrences(e, from.getTime() - DAY, to.getTime() + DAY))
+      for (const o0 of occurrences(e, from.getTime() - DAY, to.getTime() + DAY)) {
+        const o = shift(o0);
         for (const k of daysOf(o)) if (k >= firstKey && k <= lastKey) map.set(k, [...(map.get(k) ?? []), o]);
+      }
     }
     for (const list of map.values()) list.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.occurrenceStart.localeCompare(b.occurrenceStart));
     return map;
-  }, [evQ.data, calMap, from, to]);
+  }, [evQ.data, calMap, from, to, moving]);
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['events'] });
   };
   /**
    * An event dragged to a new time (DreyMail 10.2). One occurrence of a repeating event moves on
-   * its own; guests get the update as from the editor.
+   * its own. With guests (and you the organizer), you're asked first whether they get the update
+   * (26.12.1); without, it just moves.
    */
-  const moveEvent = async (o: EventOccurrence, start: number) => {
+  const moveEvent = (o: EventOccurrence, start: number) => {
+    const ask = o.isOrganizer !== false && guestsOf(o).length > 0;
+    setMoving({ o, start, ask });
+    if (!ask) void saveMove(o, start, true);
+  };
+  const saveMove = async (o: EventOccurrence, start: number, notify: boolean) => {
+    setMoving({ o, start, ask: false });
     const length = Date.parse(o.occurrenceEnd) - Date.parse(o.occurrenceStart);
     const local = calMap.get(o.calendarId)?.source === 'local';
     const repeatingHere = local && o.recurrence !== 'none';
@@ -121,6 +139,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
       ...(!local ? { instance: !!o.instance } : {}),
       timeZone: o.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(o.isOrganizer === false ? { attendees: undefined } : {}),
+      notify,
     };
     try {
       const r = await fetchJson<{ warning?: string }>('PUT', `/api/events/${encodeURIComponent(o.id)}`, body);
@@ -128,7 +147,51 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
     } catch (e) {
       setError((e as Error).message);
     }
-    refresh();
+    // Shown at the new time until the calendar has it.
+    await qc.refetchQueries({ queryKey: ['events'] }).catch(() => undefined);
+    setMoving(null);
+  };
+  const canMoveOcc = (o: EventOccurrence) => !o.readOnly && calMap.get(o.calendarId)?.access !== 'view';
+
+  // Month view and the all-day row (26.12.1): drag a chip to another day; it keeps its time.
+  const [chipDrag, setChipDrag] = useState<{ key: string; over: number | null } | null>(null);
+  const startChipDrag = (e: React.PointerEvent<HTMLButtonElement>, o: EventOccurrence) => {
+    if (e.button !== 0 || !canMoveOcc(o)) return;
+    const dayAt = (x: number, y: number) => {
+      const el = document.elementsFromPoint(x, y).find((n) => n instanceof HTMLElement && n.dataset.drop) as HTMLElement | undefined;
+      return el ? Number(el.dataset.drop) : null;
+    };
+    const origin = dayAt(e.clientX, e.clientY);
+    if (origin === null) return;
+    const key = `${o.id}-${o.occurrenceStart}`;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let moved = false;
+    let over: number | null = origin;
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      moved = true;
+      over = dayAt(ev.clientX, ev.clientY);
+      setChipDrag({ key, over });
+    };
+    const up = (ev: PointerEvent) => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
+      setChipDrag(null);
+      if (!moved) return ev.type === 'pointerup' ? open(o) : undefined;
+      if (ev.type !== 'pointerup' || over === null || over === origin) return;
+      const days = Math.round((over - origin) / DAY);
+      const s = new Date(o.occurrenceStart);
+      // All-day events sit on UTC midnights; timed ones keep their local time of day.
+      const start = o.allDay ? s.getTime() + days * DAY : new Date(s.getFullYear(), s.getMonth(), s.getDate() + days, s.getHours(), s.getMinutes()).getTime();
+      moveEvent(o, start);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
   };
   const syncNow = async () => {
     setSyncing(true);
@@ -192,13 +255,24 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
     return (
       <button
         key={`${o.id}-${o.occurrenceStart}`}
-        className={`cal-chip ${o.allDay ? 'allday' : ''}`}
+        className={`cal-chip ${o.allDay ? 'allday' : ''} ${canMoveOcc(o) ? 'movable' : ''} ${chipDrag?.key === `${o.id}-${o.occurrenceStart}` ? 'dragging' : ''}`}
         style={{ ['--cal' as string]: c?.color ?? 'var(--accent)' }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          startChipDrag(e, o);
+        }}
         onClick={(e) => {
           e.stopPropagation();
-          open(o);
+          // Movable chips open on pointer-up (a drag is not a click).
+          if (!canMoveOcc(o)) open(o);
         }}
-        title={o.title}
+        onKeyDown={(e) => {
+          if (canMoveOcc(o) && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            open(o);
+          }
+        }}
+        title={canMoveOcc(o) ? `${o.title} (drag to another day)` : o.title}
       >
         {!o.allDay && <span className="cal-time">{timeLabel(new Date(o.occurrenceStart))}</span>}
         <span className="cal-title">{o.title}</span>
@@ -213,7 +287,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
   // accounts shown under it), then CalDAV accounts of their own, then calendars shared with me.
   const all = cals.data ?? [];
   const srcs = sources.data ?? [];
-  const groups: { key: string; label: string; items: CalendarView[]; problems: CalendarSourceView[]; caldav: CalendarSourceView[]; allowGroups?: CalendarSourceView }[] = [];
+  const groups: { key: string; label: string; items: CalendarView[]; problems: CalendarSourceView[]; caldav: CalendarSourceView[]; allowGroups?: CalendarSourceView; groupsNote?: string }[] = [];
   const isMine = (c: CalendarView) => c.source !== 'local' || c.access === 'owner';
   const known = (id: string | null) => !!id && accounts.some((a) => a.id === id);
   groups.push({ key: 'mine', label: 'My calendars', items: all.filter((c) => c.source === 'local' && c.access === 'owner' && !known(c.accountId)), problems: [], caldav: [] });
@@ -223,7 +297,9 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
     // Group calendars after the mailbox's own (DreyMail 12.5).
     items.sort((x, y) => Number(!!x.group) - Number(!!y.group));
     const allowGroups = here.find((x) => x.kind === 'microsoft' && x.groups === false);
-    if (items.length || here.some((x) => x.error)) groups.push({ key: a.id, label: a.name, items, problems: here.filter((x) => x.error), caldav: here.filter((x) => x.kind === 'caldav'), allowGroups });
+    // Why the group calendars are missing, if the server knows (26.12.1).
+    const groupsNote = here.find((x) => x.kind === 'microsoft' && x.groupsError)?.groupsError;
+    if (items.length || here.some((x) => x.error)) groups.push({ key: a.id, label: a.name, items, problems: here.filter((x) => x.error), caldav: here.filter((x) => x.kind === 'caldav'), allowGroups, groupsNote });
   }
   for (const x of srcs.filter((x) => x.kind === 'caldav' && !known(x.accountId)))
     groups.push({ key: x.id, label: x.name, items: all.filter((c) => c.source === 'caldav' && c.sourceId === x.id), problems: x.error ? [x] : [], caldav: [x] });
@@ -259,6 +335,17 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
               <button className="link-btn" onClick={() => void allowGroupCalendars(g.allowGroups!)}>
                 Allow
               </button>
+              {g.groupsNote && (
+                <details className="cal-groups-why">
+                  <summary>Allowed it already?</summary>
+                  {g.groupsNote}
+                </details>
+              )}
+            </div>
+          )}
+          {!g.allowGroups && g.groupsNote && (
+            <div className="cal-allow hint">
+              <AlertTriangle size={13} /> Group calendars: {g.groupsNote}
             </div>
           )}
           {g.problems.map((x) => (
@@ -300,7 +387,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
           const k = keyOf(d);
           const items = byDay.get(k) ?? [];
           return (
-            <div key={k} className={`cal-cell ${d.getMonth() !== cursor.getMonth() ? 'other' : ''} ${k === today ? 'today' : ''}`} onClick={() => newEvent(d)}>
+            <div key={k} data-drop={d.getTime()} className={`cal-cell ${d.getMonth() !== cursor.getMonth() ? 'other' : ''} ${k === today ? 'today' : ''} ${chipDrag?.over === d.getTime() ? 'drop-here' : ''}`} onClick={() => newEvent(d)}>
               <button
                 className="cal-daynum"
                 onClick={(e) => {
@@ -375,7 +462,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
           ))}
           <div className="cal-tg-label muted">All day</div>
           {days.map((d) => (
-            <div key={keyOf(d)} className="cal-tg-allday">
+            <div key={keyOf(d)} data-drop={d.getTime()} className={`cal-tg-allday ${chipDrag?.over === d.getTime() ? 'drop-here' : ''}`}>
               {(byDay.get(keyOf(d)) ?? []).filter((o) => o.allDay).map((o) => chip(o, true))}
             </div>
           ))}
@@ -396,8 +483,8 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
               color={(id) => calMap.get(id)?.color}
               onNew={(h) => newEvent(d, h)}
               onOpen={open}
-              canMove={(o) => !o.readOnly && calMap.get(o.calendarId)?.access !== 'view'}
-              onMove={(o, start) => void moveEvent(o, start)}
+              canMove={canMoveOcc}
+              onMove={moveEvent}
             />
           ))}
         </div>
@@ -449,6 +536,16 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
           <div className="cal-view">{!cals.data ? <div className="hint">Loading…</div> : body}</div>
         </div>
       </div>
+      {moving?.ask && (
+        <MoveDialog
+          event={moving.o}
+          start={moving.start}
+          outlook={calMap.get(moving.o.calendarId)?.source === 'microsoft'}
+          onSend={() => void saveMove(moving.o, moving.start, true)}
+          onQuiet={() => void saveMove(moving.o, moving.start, false)}
+          onCancel={() => setMoving(null)}
+        />
+      )}
       {editing && (
         <EventEditor
           event={editing.event}
@@ -598,6 +695,54 @@ function DayColumn({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// ---- moving an event with guests (26.12.1) ------------------------------------------------------
+
+/** The people invited (rooms answer by themselves). */
+function guestsOf(o: EventOccurrence) {
+  return (o.attendees ?? []).filter((a) => !a.resource);
+}
+
+function MoveDialog({ event, start, outlook, onSend, onQuiet, onCancel }: { event: EventOccurrence; start: number; outlook: boolean; onSend: () => void; onQuiet: () => void; onCancel: () => void }) {
+  const n = guestsOf(event).length;
+  const when = new Date(start);
+  const time = event.allDay
+    ? new Date(`${when.toISOString().slice(0, 10)}T12:00:00`).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
+    : when.toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return (
+    <div className="overlay" onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
+      <div className="dialog move-dialog" role="alertdialog" aria-modal="true" aria-labelledby="move-title" style={{ width: 'min(440px, 100%)' }}>
+        <div className="dialog-head">
+          <h2 id="move-title">{outlook ? 'Move and update the guests?' : 'Send an update to the guests?'}</h2>
+        </div>
+        <div className="dialog-body">
+          <div>
+            <strong>{event.title}</strong> moves to {time}.
+          </div>
+          <div className="hint">
+            {outlook
+              ? `Outlook emails the new time to the ${n === 1 ? 'guest' : `${n} guests`} itself; it can't move a meeting without telling them.`
+              : `${n === 1 ? 'Your guest gets' : `Your ${n} guests get`} an email with the new time, and it changes in their calendars.`}
+          </div>
+        </div>
+        <div className="dialog-foot">
+          <span className="grow" />
+          <button className="btn" onClick={onCancel}>
+            Cancel
+          </button>
+          {!outlook && (
+            <button className="btn" onClick={onQuiet}>
+              Don't send
+            </button>
+          )}
+          <button className="btn primary" autoFocus onClick={onSend}>
+            {outlook ? 'Move and send update' : 'Send update'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

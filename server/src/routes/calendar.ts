@@ -61,6 +61,8 @@ const eventSchema = z
     /** Repeating DreyMail events: change this occurrence, this and the following ones, or all. */
     scope: z.enum(['this', 'following', 'all']).optional(),
     occurrenceStart: z.string().datetime().optional(),
+    /** false: change it without telling the guests (an event dragged to a new time, 26.12.1). */
+    notify: z.boolean().optional(),
   })
   .refine((e) => Date.parse(e.end) >= Date.parse(e.start), { message: 'The end must be after the start' })
   .refine((e) => !e.scope || e.scope === 'all' || !!e.occurrenceStart, { message: 'Which occurrence?' });
@@ -383,7 +385,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
     const body = eventSchema.safeParse(req.body);
     if (!body.success) return bad(reply, body.error.issues[0]?.message ?? 'Check the event');
     const remote = parseRemoteId(req.params.id);
-    const { scope, occurrenceStart, instance, ...e } = body.data;
+    const { scope, occurrenceStart, instance, notify, ...e } = body.data;
     if (remote) {
       const cal = row(remote.calendarId);
       if (!cal || cal.owner_id !== userId || cal.source === 'local') return bad(reply, 'Event not found', 404);
@@ -394,7 +396,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
           await calendars.splitSeries(userId, cal, remote.remoteId, occurrenceStart, e);
           return { ok: true };
         }
-        await calendars.update(userId, cal, remote.remoteId, e, !!instance);
+        await calendars.update(userId, cal, remote.remoteId, e, !!instance, notify !== false);
         return { ok: true };
       } catch (err) {
         return fail(reply, err);
@@ -410,10 +412,12 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
     const sendFrom = cur.isOrganizer && org ? (calendars.sender(userId, row(input.calendarId) ?? null, input.sendFrom)?.id ?? null) : (cur.sendFrom ?? null);
     const which = cur.recurrence === 'none' ? 'all' : (scope ?? 'all');
     const mails: Promise<unknown>[] = [];
+    // The organizer tells the guests, unless asked not to.
+    const tell = cur.isOrganizer && notify !== false;
     let saved: CalendarEvent;
     if (which === 'all') {
       saved = calendars.local.update(cur.id, { ...input, sendFrom, exdates: input.recurrence === 'none' ? [] : cur.exdates }, org);
-      if (cur.isOrganizer) {
+      if (tell) {
         const now = new Set((saved.attendees ?? []).map((a) => a.email));
         const removed = (cur.attendees ?? []).filter((a) => !now.has(a.email)).map((a) => a.email);
         mails.push(calendars.inviteLocal(userId, saved, 'REQUEST', { update: true }));
@@ -423,12 +427,12 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
       // The occurrence leaves the series and becomes an event of its own.
       const series = calendars.local.skip(cur.id, occurrenceStart!);
       saved = calendars.local.insert({ ...input, recurrence: 'none', until: null, count: null, sendFrom }, userId, org);
-      if (cur.isOrganizer) mails.push(calendars.inviteLocal(userId, series, 'REQUEST', { update: true }), calendars.inviteLocal(userId, saved, 'REQUEST'));
+      if (tell) mails.push(calendars.inviteLocal(userId, series, 'REQUEST', { update: true }), calendars.inviteLocal(userId, saved, 'REQUEST'));
     } else {
       // This and the following: the series ends before it, a new one starts with the changes.
       const { kept, before } = calendars.local.endBefore(cur.id, occurrenceStart!);
       saved = calendars.local.insert({ ...input, count: input.count ? Math.max(1, input.count - before) : input.count, sendFrom }, userId, org);
-      if (cur.isOrganizer) {
+      if (tell) {
         if (kept) mails.push(calendars.inviteLocal(userId, kept, 'REQUEST', { update: true }));
         else mails.push(calendars.inviteLocal(userId, cur, 'CANCEL'));
         mails.push(calendars.inviteLocal(userId, saved, 'REQUEST'));

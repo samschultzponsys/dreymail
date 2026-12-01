@@ -52,7 +52,8 @@
    Modified by samschultzponsys, 2026-11-24: Settings uses most of the window; its tabs wrap.
    Modified by samschultzponsys, 2026-11-27: the reminder window fits a phone (Snooze on its own line).
    Modified by samschultzponsys, 2026-11-30: Show original dialog.
-   Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing; it stays above the keyboard. */
+   Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing; it stays above the keyboard.
+   Modified by samschultzponsys, 2026-12-01: calendar: drag chips to another day; the drop target highlighted. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -1047,6 +1048,10 @@ img.account-mark { object-fit: cover; }
 .cal-chip { --cal: var(--accent); display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; border: 0; border-radius: 4px; padding: 1px 5px; font-size: 12px; line-height: 18px; text-align: left; cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--cal) 16%, transparent); border-left: 3px solid var(--cal); }
 .cal-chip.allday { background: color-mix(in srgb, var(--cal) 42%, var(--surface)); font-weight: 600; }
 .cal-chip:hover { filter: brightness(0.95); }
+/* Dragging a chip to another day (26.12.1). */
+.cal-chip.movable { cursor: grab; }
+.cal-chip.dragging { opacity: 0.45; cursor: grabbing; }
+.cal-cell.drop-here, .cal-tg-allday.drop-here { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent-fill); }
 .cal-chip .cal-time { color: var(--text-2); font-size: 11px; flex-shrink: 0; }
 .cal-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cal-month { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(6, minmax(92px, 1fr)); }
@@ -1542,6 +1547,9 @@ body.resizing iframe { pointer-events: none; }
 .cal-mailbox-color .cal-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .cal-sub-label { font-size: 11px; color: var(--muted); padding: 6px 0 2px 26px; text-transform: uppercase; letter-spacing: 0.04em; }
 .cal-allow { padding: 4px 0 2px 4px; }
+.cal-allow svg { vertical-align: -2px; color: #ca8a04; }
+.cal-groups-why { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.cal-groups-why summary { cursor: pointer; color: var(--accent); }
 .banner.searching-more { display: flex; align-items: center; gap: 8px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); }
 .spinner.small { width: 14px; height: 14px; border-width: 2px; }
 

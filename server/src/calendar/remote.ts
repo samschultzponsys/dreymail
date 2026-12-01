@@ -84,7 +84,8 @@ export interface CalendarProvider {
   listCalendars(): Promise<RemoteCalendar[]>;
   events(calendar: string, from: number, to: number): Promise<RemoteEvent[]>;
   create(calendar: string, f: EventFields): Promise<string>;
-  update(calendar: string, eventId: string, f: EventFields, instance: boolean): Promise<void>;
+  /** notify false: don't tell the guests, where the provider allows it (Google). */
+  update(calendar: string, eventId: string, f: EventFields, instance: boolean, notify?: boolean): Promise<void>;
   remove(calendar: string, eventId: string): Promise<void>;
   /** The whole event or series (for editing every occurrence). */
   get(calendar: string, eventId: string): Promise<RemoteSeries>;
@@ -291,15 +292,15 @@ export class GoogleCalendar implements CalendarProvider {
   }
 
   /** Guests hear about it from Google; a new Meet link needs conferenceDataVersion. */
-  private query(f: EventFields) {
-    return `?sendUpdates=all${f.meeting === 'meet' ? '&conferenceDataVersion=1' : ''}`;
+  private query(f: EventFields, notify = true) {
+    return `?sendUpdates=${notify ? 'all' : 'none'}${f.meeting === 'meet' ? '&conferenceDataVersion=1' : ''}`;
   }
 
   async create(calendar: string, f: EventFields): Promise<string> {
     return (await this.req<{ id: string }>('POST', `/calendars/${encodeURIComponent(calendar)}/events${this.query(f)}`, this.body(f, true))).id;
   }
-  async update(calendar: string, eventId: string, f: EventFields, instance: boolean) {
-    await this.req('PATCH', `/calendars/${encodeURIComponent(calendar)}/events/${encodeURIComponent(eventId)}${this.query(f)}`, this.body(f, !instance));
+  async update(calendar: string, eventId: string, f: EventFields, instance: boolean, notify = true) {
+    await this.req('PATCH', `/calendars/${encodeURIComponent(calendar)}/events/${encodeURIComponent(eventId)}${this.query(f, notify)}`, this.body(f, !instance));
   }
   async remove(calendar: string, eventId: string) {
     try {
@@ -537,10 +538,31 @@ export class OutlookCalendar implements CalendarProvider {
     return [...own, ...(await this.groupCalendars())];
   }
 
+  /** Why the group calendars couldn't be listed last time, if so (shown in the calendar list, 26.12.1). */
+  groupsProblem: string | null = null;
+
   /** The Microsoft 365 groups you are in, each with its calendar, where allowed (DreyMail 12.5). */
   private async groupCalendars(): Promise<RemoteCalendar[]> {
+    this.groupsProblem = null;
     if (!this.groupToken || !(await this.groupToken())) return [];
-    const groups = await this.all<{ id: string; displayName?: string; groupTypes?: string[] }>('/me/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes&$top=100').catch(() => []);
+    type Group = { id: string; displayName?: string; groupTypes?: string[] };
+    const select = '$select=id,displayName,groupTypes&$top=100';
+    let groups: Group[];
+    try {
+      groups = await this.all<Group>(`/me/memberOf/microsoft.graph.group?${select}`);
+    } catch {
+      // Some directories answer the filtered list only as an "advanced query".
+      try {
+        groups = await this.all<Group>(`/me/memberOf/microsoft.graph.group?${select}&$count=true`, { ConsistencyLevel: 'eventual' });
+      } catch (err) {
+        this.groupsProblem = `Microsoft didn't list your groups: ${(err as Error).message}`;
+        return [];
+      }
+    }
+    if (!groups.some((g) => g.groupTypes?.includes('Unified')))
+      this.groupsProblem = groups.length
+        ? "You're in no Microsoft 365 groups that have a calendar (only Microsoft 365 groups and Teams have one; security groups and distribution lists don't)."
+        : "You're in no Microsoft 365 groups.";
     return groups
       .filter((g) => g.groupTypes?.includes('Unified'))
       .sort((a, b) => (a.displayName ?? '').localeCompare(b.displayName ?? ''))

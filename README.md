@@ -111,7 +111,8 @@
      Modified by samschultzponsys, 2026-11-27: v26.11.5 (mailbox changes on every device at once; a blocked server logged).
      Modified by samschultzponsys, 2026-11-30: v26.11.6 (Show original: message source, SPF/DKIM/DMARC summary).
      Modified by samschultzponsys, 2026-11-30: v26.11.7 (one-click desktop updates for deb and rpm).
-     Modified by samschultzponsys, 2026-12-01: v26.12.0 (phones: the composer's fields fold away while typing). -->
+     Modified by samschultzponsys, 2026-12-01: v26.12.0 (phones: the composer's fields fold away while typing).
+     Modified by samschultzponsys, 2026-12-01: calendar: ask before updating guests of a dragged event; drag in the month view; the event window stays open; why group calendars are missing. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -438,7 +439,18 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   meeting link (Teams, Meet, Zoom, Webex, GoTo, Whereby, Jitsi, also pasted into Location or Notes)
   get a **Join** button.
 - **Moving events:** in the week and day views, drag an event to another time (15-minute steps)
-  or another day. One occurrence of a repeating event moves on its own; guests get the update.
+  or another day; in the month view and the week's all-day row, drag it to another day (it keeps
+  its time). One occurrence of a repeating event moves on its own. When the event has guests and
+  you organize it, DreyMail asks before saving: *Send update* emails them the new time, *Don't
+  send* moves it quietly, *Cancel* puts it back. Outlook always tells the guests itself, so for
+  Outlook calendars it's *Move and send update* or *Cancel*.
+- **The event window stays open** until you save or close it; a click beside it doesn't throw
+  away what you typed.
+- **Microsoft 365 group calendars:** under an Outlook mailbox in the calendar list, *Allow* signs
+  in again asking for the group calendars permission; your groups' calendars then show under
+  *Groups* (unticked at first: tick one to show it). Only Microsoft 365 groups and Teams have a
+  calendar. If they don't show, the list says why, such as Microsoft not having granted the
+  permission yet (most organizations' administrators approve it once for everyone).
 - **Show as:** Busy, Free, Tentative, Away or Working elsewhere, as in Outlook (kept in Outlook,
   Google as busy/free, and CalDAV); free and tentative events look lighter in the calendar.
 - **Meeting rooms:** *Book a room* in the event editor lists the rooms you can book, each marked

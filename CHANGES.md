@@ -13,6 +13,29 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Dragging an event with guests asks first:** drop it at a new time and, when it has guests and
+  you organize it, a dialog asks *Send update* (they get the new time by email), *Don't send* (it
+  moves quietly) or *Cancel* (it goes back). The event shows at its new place meanwhile. Google
+  is told not to email when you choose *Don't send*; Outlook always tells the guests, so Outlook
+  calendars offer *Move and send update* or *Cancel*; DreyMail and CalDAV events send DreyMail's
+  own invitation update or nothing. Events without guests move straight away, as before.
+- **Drag in the month view and the all-day row:** drag an event to another day; it keeps its
+  time. The day under the pointer is highlighted.
+- **The event window stays open:** a click beside it closed it, losing what was typed; now it
+  closes only with its own Close or Save.
+- **Why group calendars are missing:** the calendar list now says why an Outlook mailbox shows no
+  group calendars: Microsoft hasn't granted the permission (in most organizations an
+  administrator approves it once, with the steps), Microsoft refused to list the groups (with its
+  answer), or you're in no Microsoft 365 groups (security groups and distribution lists have no
+  calendar). The group list is also asked for again as an "advanced query" when a directory
+  refuses the plain one. Before, all of these failed silently.
+- Changed: `server/src/routes/calendar.ts` (`notify` on event updates),
+  `server/src/calendar/service.ts`, `server/src/calendar/remote.ts`, `shared/calendar.ts`,
+  `web/src/components/CalendarDialog.tsx`, `web/src/components/EventEditor.tsx`,
+  `web/src/styles.css`, `server/test/calendar-sync.test.ts`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-01 (v26.12.0): writing on a phone keeps the text in view
 
 - **Writing on a phone, with the keyboard open:** the From, To, Cc, Bcc and Subject lines, the

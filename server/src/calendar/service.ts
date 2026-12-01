@@ -56,6 +56,23 @@ function zoneOfStart(inv: FoundInvite): string | undefined {
 }
 const EVENTS_FOR = 60_000;
 
+/**
+ * What to say about an Outlook mailbox's group calendars (26.12.1): why the permission was refused
+ * (after "Allow"), or why the groups couldn't be listed.
+ */
+function groupsError(state: { allowed: boolean; reason?: string } | undefined, problem: string | undefined): { groupsError?: string } {
+  if (state && !state.allowed && state.reason) {
+    const r = state.reason;
+    const consent = /AADSTS65001|AADSTS90094|consent|admin/i.test(r);
+    return {
+      groupsError: consent
+        ? `Microsoft hasn't granted the group calendars permission yet. In most organizations an administrator approves it once for everyone (Microsoft Entra admin center → Enterprise applications → your DreyMail app → Permissions → Grant admin consent); then choose Allow here again. Microsoft said: ${r}`
+        : `The group calendars permission couldn't be used: ${r}`,
+    };
+  }
+  return problem ? { groupsError: problem } : {};
+}
+
 export class CalendarService {
   private readonly lastSync = new Map<string, number>();
   private readonly syncing = new Map<string, Promise<void>>();
@@ -117,7 +134,9 @@ export class CalendarService {
   // ---- sources and the calendar list --------------------------------------------------------------
 
   /** Outlook mailboxes and whether their group calendars are allowed; a refusal is remembered a little while (DreyMail 12.5). */
-  private readonly groups = new Map<string, { allowed: boolean; until: number }>();
+  private readonly groups = new Map<string, { allowed: boolean; until: number; reason?: string }>();
+  /** Outlook mailboxes whose group calendars couldn't be listed, and why (26.12.1). */
+  private readonly groupProblems = new Map<string, string>();
 
   /** The mailbox was signed in again (maybe allowing its group calendars): check again, and list again. */
   signedIn(userId: string, accountId: string) {
@@ -132,8 +151,8 @@ export class CalendarService {
       const token = await this.deps.microsoft.accessToken(userId, accountId, 'groups');
       this.groups.set(accountId, { allowed: true, until: 0 });
       return token;
-    } catch {
-      this.groups.set(accountId, { allowed: false, until: Date.now() + 2 * 60_000 });
+    } catch (err) {
+      this.groups.set(accountId, { allowed: false, until: Date.now() + 2 * 60_000, reason: (err as Error).message });
       return null;
     }
   }
@@ -144,7 +163,7 @@ export class CalendarService {
       // Shared mailboxes use their parent's sign-in: its calendars are already there.
       if ((a.auth === 'google' || a.auth === 'microsoft') && !a.sharedOf) {
         const e = this.errors.get(a.id);
-        out.push({ id: a.id, kind: a.auth, name: a.name, accountId: a.id, error: e?.message ?? null, reconnect: e?.reconnect ?? false, ...(a.auth === 'microsoft' && this.groups.has(a.id) ? { groups: this.groups.get(a.id)!.allowed } : {}) });
+        out.push({ id: a.id, kind: a.auth, name: a.name, accountId: a.id, error: e?.message ?? null, reconnect: e?.reconnect ?? false, ...(a.auth === 'microsoft' && this.groups.has(a.id) ? { groups: this.groups.get(a.id)!.allowed } : {}), ...groupsError(this.groups.get(a.id), this.groupProblems.get(a.id)) });
       }
     for (const s of this.db.prepare('SELECT id, name, url, username, account_id FROM calendar_sources WHERE owner_id = ? ORDER BY created_at').all(userId) as { id: string; name: string; url: string; username: string; account_id: string | null }[]) {
       const e = this.errors.get(s.id);
@@ -179,6 +198,10 @@ export class CalendarService {
         try {
           const list = await p.listCalendars();
           this.errors.delete(s.id);
+          if (p instanceof OutlookCalendar) {
+            if (p.groupsProblem) this.groupProblems.set(s.id, p.groupsProblem);
+            else this.groupProblems.delete(s.id);
+          }
           const existing = this.db.prepare('SELECT id, remote_id FROM calendars WHERE owner_id = ? AND source = ? AND source_id = ?').all(userId, s.kind, s.id) as { id: string; remote_id: string }[];
           const seen = new Set<string>();
           for (const c of list) {
@@ -486,10 +509,11 @@ export class CalendarService {
       if (raw) await this.mailInvitation(userId, from, 'REQUEST', f.attendees!.map((a) => a.email), f, itipFromStored(raw, 'REQUEST'), false);
     }
   }
-  async update(userId: string, cal: CalendarRow, eventId: string, f: EventFields & { sendFrom?: string | null }, instance: boolean) {
+  async update(userId: string, cal: CalendarRow, eventId: string, f: EventFields & { sendFrom?: string | null }, instance: boolean, notify = true) {
     const p = this.need(userId, cal);
     if (!(p instanceof CalDavCalendar)) {
-      await p.update(cal.remote_id!, eventId, f, instance);
+      // Google can leave the guests untold; Outlook always tells them.
+      await p.update(cal.remote_id!, eventId, f, instance, notify);
       this.forget(cal.id);
       return;
     }
@@ -503,7 +527,7 @@ export class CalendarService {
     if (from && f.attendees?.length) fields.organizer = old.organizer ? { email: old.organizer, name: from.email === old.organizer ? from.displayName : '' } : { email: from.email, name: from.displayName };
     await p.update(cal.remote_id!, eventId, fields, instance);
     this.forget(cal.id);
-    if (!from) return;
+    if (!from || !notify) return;
     const after = await p.raw(eventId).catch(() => null);
     const now = f.attendees?.map((a) => a.email) ?? old.attendees;
     const removed = old.attendees.filter((a) => !now.includes(a));

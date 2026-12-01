@@ -105,6 +105,8 @@ export interface CalendarSourceView {
   kind: 'google' | 'microsoft' | 'caldav';
   /** Outlook: whether the calendars of your Microsoft 365 groups are allowed (unknown until first checked) (DreyMail 12.5). */
   groups?: boolean;
+  /** Outlook: why its group calendars couldn't be listed (permission refused, Microsoft's answer) (26.12.1). */
+  groupsError?: string;
   /** Mailbox name, or the CalDAV connection's name. */
   name: string;
   /** Mailbox it is grouped under (Google/Outlook: itself; CalDAV: chosen, or null). */

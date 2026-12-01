@@ -182,6 +182,47 @@ describe('Microsoft 365 group calendars (12.5)', () => {
   });
 });
 
+describe('moving an event without telling the guests (26.12.1)', () => {
+  it('asks Google not to send updates when told so, and to send them otherwise', async () => {
+    const api = fakeApi({ 'PATCH /calendar/v3/calendars/c/events/e1': () => ({}) });
+    const g = new GoogleCalendar(async () => 'tok', api.http);
+    const f = { title: 'Review', location: '', notes: '', start: '2026-12-02T15:00:00.000Z', end: '2026-12-02T16:00:00.000Z', allDay: false, recurrence: 'none' as const, until: null, timeZone: 'UTC' };
+    await g.update('c', 'e1', f, false, false);
+    expect(api.seen.at(-1)!.url.searchParams.get('sendUpdates')).toBe('none');
+    await g.update('c', 'e1', f, false);
+    expect(api.seen.at(-1)!.url.searchParams.get('sendUpdates')).toBe('all');
+  });
+});
+
+describe('Microsoft 365 group calendars: when they are missing (26.12.1)', () => {
+  const own = { 'GET /v1.0/me/calendars': () => ({ value: [{ id: 'c1', name: 'Calendar', canEdit: true, isDefaultCalendar: true }] }) };
+  it('asks again as an advanced query when the plain group list is refused', async () => {
+    const api = fakeApi({
+      ...own,
+      'GET /v1.0/me/memberOf/microsoft.graph.group': (s) =>
+        Object.entries(s.headers).some(([k, v]) => k.toLowerCase() === 'consistencylevel' && v === 'eventual')
+          ? { value: [{ id: 'g1', displayName: 'Support', groupTypes: ['Unified'] }] }
+          : new Response(JSON.stringify({ error: { message: 'Request_UnsupportedQuery' } }), { status: 400 }),
+    });
+    const o = new OutlookCalendar(async () => 'tok', api.http, async () => 'group-tok');
+    expect((await o.listCalendars()).map((c) => c.name)).toEqual(['Calendar', 'Support']);
+    expect(o.groupsProblem).toBeNull();
+    expect(api.seen.at(-1)!.url.searchParams.get('$count')).toBe('true');
+  });
+
+  it('says why: the list refused, or no Microsoft 365 groups', async () => {
+    const refused = fakeApi({ ...own, 'GET /v1.0/me/memberOf/microsoft.graph.group': () => new Response(JSON.stringify({ error: { message: 'Insufficient privileges to complete the operation.' } }), { status: 403 }) });
+    const a = new OutlookCalendar(async () => 'tok', refused.http, async () => 'group-tok');
+    expect((await a.listCalendars()).map((c) => c.name)).toEqual(['Calendar']);
+    expect(a.groupsProblem).toMatch(/^Microsoft didn't list your groups: ./);
+
+    const none = fakeApi({ ...own, 'GET /v1.0/me/memberOf/microsoft.graph.group': () => ({ value: [{ id: 's', displayName: 'Security', groupTypes: [] }] }) });
+    const b = new OutlookCalendar(async () => 'tok', none.http, async () => 'group-tok');
+    await b.listCalendars();
+    expect(b.groupsProblem).toMatch(/no Microsoft 365 groups that have a calendar/);
+  });
+});
+
 // ---- through the app ---------------------------------------------------------------------------
 
 let ctx: App | null = null;

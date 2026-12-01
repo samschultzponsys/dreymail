@@ -128,7 +128,8 @@ export function EventEditor({
       : [];
 
   return (
-    <div className="overlay" onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
+    // Stays open until saved or closed: a click beside it no longer throws the event away (26.12.1).
+    <div className="overlay">
       <div className="dialog event-dialog" role="dialog" aria-modal="true" style={{ width: 'min(560px, 100%)' }}>
         {scopes.length > 0 && (
           <div className="ev-scope" role="radiogroup" aria-label="Change">
