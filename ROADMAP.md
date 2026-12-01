@@ -212,7 +212,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,
       restart; checked against the release's SHA-256 (26.11.7).
 - [x] The flatpak updates in one click too: installed with the host's flatpak, then a restart
-      (Unreleased).
+      (26.12.2).
 - [x] Android app with instant, end-to-end encrypted notifications (Firebase), a notification
       channel per account (own sound), tinted and colored icons, and an in-app updater (1.9, 2.0).
 

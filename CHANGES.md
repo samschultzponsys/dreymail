@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-01 (v26.12.2): one-click flatpak updates; group calendars listed again
 
 - **One-click updates for the flatpak:** *Install update* in the update dialog downloads the new
   flatpak, checks it against the SHA-256 GitHub records for the release, installs it over this
