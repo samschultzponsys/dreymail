@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-02 (v26.12.3): dragged events move again
+
+- **Fix: a dragged event didn't move** (it went back to where it was). A drag sent the whole
+  event back to Google or Outlook (description, reminder, guests, repeat rule), not just the new
+  time, and some of that is refused, notably for Microsoft 365 group calendar events; the error
+  only showed in a line at the top. Now a drag sends only the new start and end (`move` on event
+  updates; CalDAV events, stored whole, take the usual update), and a failed move says
+  "Couldn't move “…”" with the reason.
+- **Fix:** on a touch screen, a drag the browser took over for scrolling could still move the
+  event in the week and day views; it no longer does.
+- Changed: `server/src/routes/calendar.ts`, `server/src/calendar/service.ts`,
+  `server/src/calendar/remote.ts` (`move` for Google and Outlook),
+  `web/src/components/CalendarDialog.tsx`, `server/test/calendar-sync.test.ts`, `README.md`.
+
 ## 2026-12-01 (v26.12.2): one-click flatpak updates; group calendars listed again
 
 - **One-click updates for the flatpak:** *Install update* in the update dialog downloads the new

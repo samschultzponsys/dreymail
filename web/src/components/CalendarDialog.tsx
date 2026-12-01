@@ -10,6 +10,7 @@
 // Modified by samschultzponsys, 2026-11-23: names of your own for calendars; colors that follow the mailbox; Microsoft 365 group calendars.
 // Modified by samschultzponsys, 2026-11-18: drag events to another time or day in the week and day views; show-as.
 // Modified by samschultzponsys, 2026-12-01: a dragged event with guests asks whether to send them the update; drag in the month view and all-day row; why group calendars are missing.
+// Modified by samschultzponsys, 2026-12-02: a drag sends only the new time; a failed move says so.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Link2, MapPin, Menu, Pencil, Plus, RefreshCw, Repeat, Trash2, Video, X } from 'lucide-react';
@@ -140,12 +141,14 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
       timeZone: o.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(o.isOrganizer === false ? { attendees: undefined } : {}),
       notify,
+      // Only the time changes (26.12.3): Google and Outlook get just that.
+      move: true,
     };
     try {
       const r = await fetchJson<{ warning?: string }>('PUT', `/api/events/${encodeURIComponent(o.id)}`, body);
       if (r?.warning) setError(r.warning);
     } catch (e) {
-      setError((e as Error).message);
+      setError(`Couldn't move “${o.title}”: ${(e as Error).message}`);
     }
     // Shown at the new time until the calendar has it.
     await qc.refetchQueries({ queryKey: ['events'] }).catch(() => undefined);
@@ -647,11 +650,13 @@ function DayColumn({
       last = { dx, dy: (minutes / 1440) * own.height, minutes, dayShift };
       setDrag({ key, ...last });
     };
-    const up = () => {
+    const up = (ev: PointerEvent) => {
       target.removeEventListener('pointermove', move);
       target.removeEventListener('pointerup', up);
       target.removeEventListener('pointercancel', up);
       setDrag(null);
+      // Taken over by the browser (a scroll on a touch screen): neither a move nor a click.
+      if (ev.type !== 'pointerup') return;
       if (!moved) return onOpen(o);
       if (last.minutes || last.dayShift) {
         const from = new Date(o.occurrenceStart);

@@ -63,6 +63,8 @@ const eventSchema = z
     occurrenceStart: z.string().datetime().optional(),
     /** false: change it without telling the guests (an event dragged to a new time, 26.12.1). */
     notify: z.boolean().optional(),
+    /** Only its time changed (dragged, 26.12.3): Google and Outlook get just the new start and end. */
+    move: z.boolean().optional(),
   })
   .refine((e) => Date.parse(e.end) >= Date.parse(e.start), { message: 'The end must be after the start' })
   .refine((e) => !e.scope || e.scope === 'all' || !!e.occurrenceStart, { message: 'Which occurrence?' });
@@ -385,7 +387,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
     const body = eventSchema.safeParse(req.body);
     if (!body.success) return bad(reply, body.error.issues[0]?.message ?? 'Check the event');
     const remote = parseRemoteId(req.params.id);
-    const { scope, occurrenceStart, instance, notify, ...e } = body.data;
+    const { scope, occurrenceStart, instance, notify, move, ...e } = body.data;
     if (remote) {
       const cal = row(remote.calendarId);
       if (!cal || cal.owner_id !== userId || cal.source === 'local') return bad(reply, 'Event not found', 404);
@@ -396,7 +398,8 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
           await calendars.splitSeries(userId, cal, remote.remoteId, occurrenceStart, e);
           return { ok: true };
         }
-        await calendars.update(userId, cal, remote.remoteId, e, !!instance, notify !== false);
+        if (move) await calendars.move(userId, cal, remote.remoteId, e, !!instance, notify !== false);
+        else await calendars.update(userId, cal, remote.remoteId, e, !!instance, notify !== false);
         return { ok: true };
       } catch (err) {
         return fail(reply, err);

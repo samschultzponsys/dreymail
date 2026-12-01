@@ -86,6 +86,8 @@ export interface CalendarProvider {
   create(calendar: string, f: EventFields): Promise<string>;
   /** notify false: don't tell the guests, where the provider allows it (Google). */
   update(calendar: string, eventId: string, f: EventFields, instance: boolean, notify?: boolean): Promise<void>;
+  /** A new time only (start, end, all day, time zone of f), nothing else rewritten (26.12.3). */
+  move?(calendar: string, eventId: string, f: EventFields, instance: boolean, notify?: boolean): Promise<void>;
   remove(calendar: string, eventId: string): Promise<void>;
   /** The whole event or series (for editing every occurrence). */
   get(calendar: string, eventId: string): Promise<RemoteSeries>;
@@ -301,6 +303,10 @@ export class GoogleCalendar implements CalendarProvider {
   }
   async update(calendar: string, eventId: string, f: EventFields, instance: boolean, notify = true) {
     await this.req('PATCH', `/calendars/${encodeURIComponent(calendar)}/events/${encodeURIComponent(eventId)}${this.query(f, notify)}`, this.body(f, !instance));
+  }
+  async move(calendar: string, eventId: string, f: EventFields, _instance: boolean, notify = true) {
+    const { start, end } = this.body(f, false) as { start: unknown; end: unknown };
+    await this.req('PATCH', `/calendars/${encodeURIComponent(calendar)}/events/${encodeURIComponent(eventId)}?sendUpdates=${notify ? 'all' : 'none'}`, { start, end });
   }
   async remove(calendar: string, eventId: string) {
     try {
@@ -655,6 +661,11 @@ export class OutlookCalendar implements CalendarProvider {
   }
   async update(calendar: string, eventId: string, f: EventFields, instance: boolean) {
     await this.req('PATCH', `${this.where(calendar).events}/${encodeURIComponent(eventId)}`, this.body(f, !instance));
+  }
+  // Outlook tells the guests about the new time itself.
+  async move(calendar: string, eventId: string, f: EventFields) {
+    const { start, end, isAllDay } = this.body(f, false) as { start: unknown; end: unknown; isAllDay: unknown };
+    await this.req('PATCH', `${this.where(calendar).events}/${encodeURIComponent(eventId)}`, { start, end, isAllDay });
   }
   async remove(calendar: string, eventId: string) {
     const events = this.where(calendar).events;

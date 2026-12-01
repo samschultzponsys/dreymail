@@ -534,6 +534,17 @@ export class CalendarService {
     if (after && now.length) await this.mailInvitation(userId, from, 'REQUEST', now, f, itipFromStored(after, 'REQUEST'), true);
     if (before && removed.length) await this.mailInvitation(userId, from, 'CANCEL', removed, f, itipFromStored(before, 'CANCEL'), true);
   }
+  /**
+   * A provider event dragged to a new time (26.12.3): only its start and end are sent, so nothing
+   * else about it is rewritten (group calendar events refuse some of it). CalDAV events are
+   * stored whole, so they take the usual update.
+   */
+  async move(userId: string, cal: CalendarRow, eventId: string, f: EventFields & { sendFrom?: string | null }, instance: boolean, notify = true) {
+    const p = this.need(userId, cal);
+    if (!p.move) return this.update(userId, cal, eventId, f, instance, notify);
+    await p.move(cal.remote_id!, eventId, f, instance, notify);
+    this.forget(cal.id);
+  }
   async remove(userId: string, cal: CalendarRow, eventId: string) {
     const p = this.need(userId, cal);
     const before = p instanceof CalDavCalendar ? await p.raw(eventId).catch(() => null) : null;

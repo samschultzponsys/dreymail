@@ -194,6 +194,27 @@ describe('moving an event without telling the guests (26.12.1)', () => {
   });
 });
 
+describe('a dragged event sends only its new time (26.12.3)', () => {
+  const f = { title: 'Review', location: 'Room 1', notes: 'Agenda', start: '2026-12-02T15:00:00.000Z', end: '2026-12-02T16:00:00.000Z', allDay: false, recurrence: 'none' as const, until: null, timeZone: 'America/Chicago', reminder: 15, attendees: [{ email: 'ada@example.com', name: 'Ada', status: 'accepted' as const }] };
+  it('Google: start and end, guests told or not', async () => {
+    const api = fakeApi({ 'PATCH /calendar/v3/calendars/c/events/e1': () => ({}) });
+    const g = new GoogleCalendar(async () => 'tok', api.http);
+    await g.move('c', 'e1', f, false, false);
+    expect(Object.keys(api.seen.at(-1)!.body)).toEqual(['start', 'end']);
+    expect(api.seen.at(-1)!.body.start).toMatchObject({ dateTime: '2026-12-02T15:00:00.000Z', timeZone: 'America/Chicago' });
+    expect(api.seen.at(-1)!.url.searchParams.get('sendUpdates')).toBe('none');
+  });
+  it('Outlook, a group calendar too: start, end and all day, nothing else', async () => {
+    const api = fakeApi({ 'PATCH /v1.0/me/events/e1': () => ({}), 'PATCH /v1.0/groups/g1/events/ge1': () => ({}) });
+    const o = new OutlookCalendar(async () => 'tok', api.http, async () => 'group-tok');
+    await o.move('c1', 'e1', f);
+    expect(api.seen.at(-1)!.body).toEqual({ start: { dateTime: '2026-12-02T09:00:00', timeZone: 'America/Chicago' }, end: { dateTime: '2026-12-02T10:00:00', timeZone: 'America/Chicago' }, isAllDay: false });
+    await o.move('group:g1', 'ge1', f);
+    expect(api.seen.at(-1)).toMatchObject({ method: 'PATCH', url: { pathname: '/v1.0/groups/g1/events/ge1' }, headers: { authorization: 'Bearer group-tok' } });
+    expect(Object.keys(api.seen.at(-1)!.body)).toEqual(['start', 'end', 'isAllDay']);
+  });
+});
+
 describe('Microsoft 365 group calendars: when they are missing (26.12.1)', () => {
   const own = { 'GET /v1.0/me/calendars': () => ({ value: [{ id: 'c1', name: 'Calendar', canEdit: true, isDefaultCalendar: true }] }) };
   it('asks again as an advanced query when the plain group list is refused', async () => {
@@ -276,6 +297,12 @@ describe('provider calendars in the calendar', () => {
     const put = await ctx.app.inject({ method: 'PUT', url: `/api/events/${ev.id}`, headers, payload: { ...ev, title: 'Dentist (moved)', timeZone: 'America/New_York' } });
     expect(put.statusCode).toBe(200);
     expect(api.seen.at(-1)).toMatchObject({ method: 'PATCH', body: { summary: 'Dentist (moved)' } });
+    // Dragged (26.12.3): only the new time goes to Google.
+    const moved = await ctx.app.inject({ method: 'PUT', url: `/api/events/${ev.id}`, headers, payload: { ...ev, start: '2026-11-18T17:00:00.000Z', end: '2026-11-18T18:00:00.000Z', timeZone: 'America/New_York', move: true, notify: false } });
+    expect(moved.statusCode).toBe(200);
+    expect(api.seen.at(-1)).toMatchObject({ method: 'PATCH', body: { start: { dateTime: '2026-11-18T17:00:00.000Z' }, end: { dateTime: '2026-11-18T18:00:00.000Z' } } });
+    expect(api.seen.at(-1)!.body.summary).toBeUndefined();
+    expect(api.seen.at(-1)!.url.searchParams.get('sendUpdates')).toBe('none');
     // Not into another calendar, and not someone else's.
     expect((await ctx.app.inject({ method: 'PUT', url: `/api/events/${ev.id}`, headers, payload: { ...ev, calendarId: cals[0]!.id } })).statusCode).toBe(400);
     expect((await ctx.app.inject({ method: 'POST', url: '/api/events', headers, payload: { ...ev, calendarId: cals[2]!.id } })).statusCode).toBe(403);
