@@ -5,6 +5,7 @@
 // (flatpak, deb, rpm, Windows installer) and the exact steps to upgrade it. No Electron here, so
 // it can be tested on its own.
 // Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (installAsset).
+// Modified by samschultzponsys, 2026-12-01: the flatpak too.
 'use strict';
 
 const REPO = 'samschultzponsys/dreymail';
@@ -74,11 +75,11 @@ function downloadUrl(release, kind, arch) {
 }
 
 /**
- * What one-click install needs for this install (26.11.7): the deb or rpm on the release, with the
+ * What one-click install needs for this install (26.11.7; flatpak 26.12.2): the package on the release, with the
  * SHA-256 GitHub recorded for it. null when the release lacks either (then the command is shown).
  */
 function installAsset(release, kind, arch) {
-  if (kind !== 'deb' && kind !== 'rpm') return null;
+  if (kind !== 'deb' && kind !== 'rpm' && kind !== 'flatpak') return null;
   const name = assetName(kind, release.tag_name, arch);
   const asset = (release.assets || []).find((a) => a.name === name);
   const m = asset && /^sha256:([0-9a-f]{64})$/.exec(String(asset.digest || ''));

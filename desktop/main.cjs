@@ -5,6 +5,7 @@
 // account's colour, a tray icon that keeps it running in the background, and update checks that
 // know how this copy was installed (flatpak, deb, rpm or the Windows installer).
 // Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (password through pkexec, then a restart).
+// Modified by samschultzponsys, 2026-12-01: the flatpak updates in one click too (installed on the host through flatpak-spawn).
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require('electron');
@@ -353,6 +354,31 @@ async function checkForUpdates(manual) {
     return;
   }
 
+  // deb and rpm (26.11.7) and the flatpak (26.12.2): download, install (deb/rpm ask for the
+  // password through pkexec), restart. Like Windows, no terminal; the command stays as the fallback.
+  const asset = update.installAsset(latest, installKind, process.arch);
+  if (asset && canSelfInstall()) {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      message: `DreyMail ${version} is available`,
+      detail:
+        installKind === 'flatpak'
+          ? `You have ${current}.\n\nDreyMail downloads the update, installs it over this one and restarts. Your settings stay.`
+          : `You have ${current}.\n\nDreyMail downloads the update, asks for your password to install it, and restarts. Your settings stay.`,
+      buttons: ['Install update', 'Copy command instead', 'Release notes', 'Later'],
+      defaultId: 0,
+      cancelId: 3,
+    });
+    if (response === 0) await installLinuxUpdate(asset, version, how);
+    if (response === 1) {
+      clipboard.writeText(how.command);
+      // The flatpak's command downloads by itself; the deb and rpm need the file first.
+      if (installKind !== 'flatpak') openExternal(url);
+    }
+    if (response === 2) openExternal(latest.html_url || update.RELEASES_PAGE);
+    return;
+  }
+
   // Flatpak: one command does it all (copied), or download by hand and copy the shorter command.
   if (how.fallback) {
     const buttons = ['Copy command', 'Download instead', 'Release notes', 'Later'];
@@ -367,27 +393,6 @@ async function checkForUpdates(manual) {
     if (response === 0) clipboard.writeText(how.command);
     if (response === 1) {
       clipboard.writeText(how.fallback.command);
-      openExternal(url);
-    }
-    if (response === 2) openExternal(latest.html_url || update.RELEASES_PAGE);
-    return;
-  }
-
-  // deb and rpm (26.11.7): download, ask for the password (pkexec), install, restart. Like Windows,
-  // no terminal; the command stays as the fallback.
-  const asset = update.installAsset(latest, installKind, process.arch);
-  if (asset && canSelfInstall()) {
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'info',
-      message: `DreyMail ${version} is available`,
-      detail: `You have ${current}.\n\nDreyMail downloads the update, asks for your password to install it, and restarts. Your settings stay.`,
-      buttons: ['Install update', 'Copy command instead', 'Release notes', 'Later'],
-      defaultId: 0,
-      cancelId: 3,
-    });
-    if (response === 0) await installLinuxUpdate(asset, version, how);
-    if (response === 1) {
-      clipboard.writeText(how.command);
       openExternal(url);
     }
     if (response === 2) openExternal(latest.html_url || update.RELEASES_PAGE);
@@ -414,6 +419,9 @@ async function checkForUpdates(manual) {
 /** The root helper the deb and rpm install, run through pkexec (polkit asks for the password). */
 const UPDATE_HELPER = path.join(process.resourcesPath || '', 'dreymail-update-helper');
 function canSelfInstall() {
+  // The flatpak installs its update on the host through flatpak-spawn (permission
+  // --talk-name=org.freedesktop.Flatpak, 26.12.2); no password, it's your own (--user) install.
+  if (installKind === 'flatpak') return fs.existsSync('/usr/bin/flatpak-spawn');
   if (installKind !== 'deb' && installKind !== 'rpm') return false;
   try {
     fs.accessSync(UPDATE_HELPER, fs.constants.X_OK);
@@ -423,13 +431,31 @@ function canSelfInstall() {
   return ['/usr/bin/pkexec', '/bin/pkexec'].some((p) => fs.existsSync(p));
 }
 
+/** Whether this flatpak is installed for the user (the usual) or system-wide, from /.flatpak-info. */
+function flatpakScope() {
+  try {
+    const info = fs.readFileSync('/.flatpak-info', 'utf8');
+    const appPath = /^app-path=(.*)$/m.exec(info)?.[1] ?? '';
+    return appPath && !appPath.includes('/.local/share/flatpak/') ? '--system' : '--user';
+  } catch {
+    return '--user';
+  }
+}
+
 let installing = false;
 async function installLinuxUpdate(asset, version, how) {
   if (installing) return;
   installing = true;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dreymail-update-'));
+  // The flatpak's /tmp is its own; its cache folder (~/.var/app/…/cache) is the same path outside.
+  const base = installKind === 'flatpak' ? process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.var', 'app', APP_ID, 'cache') : os.tmpdir();
+  fs.mkdirSync(base, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(base, 'dreymail-update-'));
   const file = path.join(dir, asset.name);
-  const fallback = how.command ? `\n\nYou can also install it yourself: download ${asset.name} and run\n${how.command}` : '';
+  const fallback = !how.command
+    ? ''
+    : installKind === 'flatpak'
+      ? `\n\nYou can also install it yourself: run this in a terminal\n${how.command}`
+      : `\n\nYou can also install it yourself: download ${asset.name} and run\n${how.command}`;
   try {
     win?.setProgressBar(2); // indeterminate while downloading
     const res = await fetch(asset.url);
@@ -438,11 +464,29 @@ async function installLinuxUpdate(asset, version, how) {
     if (crypto.createHash('sha256').update(data).digest('hex') !== asset.sha256) throw new Error("The download doesn't match the release's checksum. Nothing was installed.");
     fs.writeFileSync(file, data, { mode: 0o644 });
     win?.setProgressBar(-1);
-    const result = await new Promise((resolve) => {
-      execFile('pkexec', [UPDATE_HELPER, file, asset.sha256], { timeout: 15 * 60_000 }, (err, stdout, stderr) =>
-        resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: String(stderr || stdout || (err && err.message) || '').trim() }),
-      );
-    });
+    const run = (cmd, args) =>
+      new Promise((resolve) => {
+        execFile(cmd, args, { timeout: 15 * 60_000 }, (err, stdout, stderr) =>
+          resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: String(stderr || stdout || (err && err.message) || '').trim() }),
+        );
+      });
+    if (installKind === 'flatpak') {
+      const result = await run('flatpak-spawn', ['--host', 'flatpak', 'install', flatpakScope(), '--reinstall', '-y', '--noninteractive', file]);
+      if (result.code !== 0)
+        throw new Error(
+          /org\.freedesktop\.Flatpak|not allowed|Portal call failed|ServiceUnknown/i.test(result.out)
+            ? 'This copy of DreyMail may not install updates by itself yet (that arrived in 26.12.2). Install this update with the command once; later ones install with a click.'
+            : result.out || 'The update could not be installed.',
+        );
+      fs.rmSync(dir, { recursive: true, force: true });
+      await dialog.showMessageBox(win, { type: 'info', message: `DreyMail ${version} is installed`, detail: 'DreyMail restarts now.', buttons: ['Restart'] });
+      // The new version starts from outside once this one has closed.
+      await run('flatpak-spawn', ['--host', 'setsid', '-f', 'sh', '-c', `sleep 2; exec flatpak run ${APP_ID} >/dev/null 2>&1`]);
+      quitting = true;
+      app.exit(0);
+      return;
+    }
+    const result = await run('pkexec', [UPDATE_HELPER, file, asset.sha256]);
     // 126: the password prompt was dismissed; 127: not authorized.
     if (result.code === 126 || result.code === 127) return;
     if (result.code !== 0) throw new Error(result.out || 'The update could not be installed.');

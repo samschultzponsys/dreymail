@@ -214,7 +214,7 @@ describe('Microsoft 365 group calendars: when they are missing (26.12.1)', () =>
     const refused = fakeApi({ ...own, 'GET /v1.0/me/memberOf/microsoft.graph.group': () => new Response(JSON.stringify({ error: { message: 'Insufficient privileges to complete the operation.' } }), { status: 403 }) });
     const a = new OutlookCalendar(async () => 'tok', refused.http, async () => 'group-tok');
     expect((await a.listCalendars()).map((c) => c.name)).toEqual(['Calendar']);
-    expect(a.groupsProblem).toMatch(/^Microsoft didn't list your groups: ./);
+    expect(a.groupsProblem).toMatch(/^Microsoft refused to list the groups you're in\. Choose Allow again/);
 
     const none = fakeApi({ ...own, 'GET /v1.0/me/memberOf/microsoft.graph.group': () => ({ value: [{ id: 's', displayName: 'Security', groupTypes: [] }] }) });
     const b = new OutlookCalendar(async () => 'tok', none.http, async () => 'group-tok');

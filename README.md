@@ -112,7 +112,8 @@
      Modified by samschultzponsys, 2026-11-30: v26.11.6 (Show original: message source, SPF/DKIM/DMARC summary).
      Modified by samschultzponsys, 2026-11-30: v26.11.7 (one-click desktop updates for deb and rpm).
      Modified by samschultzponsys, 2026-12-01: v26.12.0 (phones: the composer's fields fold away while typing).
-     Modified by samschultzponsys, 2026-12-01: v26.12.1 (calendar: ask before updating guests of a dragged event; month drag; the event window stays open; why group calendars are missing). -->
+     Modified by samschultzponsys, 2026-12-01: v26.12.1 (calendar: ask before updating guests of a dragged event; month drag; the event window stays open; why group calendars are missing).
+     Modified by samschultzponsys, 2026-12-01: one-click flatpak updates. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -813,7 +814,12 @@ server…*) and then shows DreyMail in its own window:
     DreyMail package newer than the one you have. *Copy command instead* gives you the `dnf` or
     `apt` command if you prefer it. This arrived in 26.11.7, so updating *to* 26.11.7 is the
     last time you need the command.
-  - **Flatpak:** the `flatpak` command (copied to your clipboard).
+  - **Flatpak:** *Install update* downloads the new version, checks it against the release's
+    SHA-256 checksum, installs it over this one with your system's `flatpak` (no password: it's
+    your own install) and restarts DreyMail. To do that the flatpak has permission to run
+    `flatpak` outside its sandbox (`--talk-name=org.freedesktop.Flatpak`). *Copy command instead*
+    gives you the one-line `flatpak` command. This arrived in 26.12.2, so updating *to* 26.12.2 is
+    the last time you need the command.
   - **Windows:** it downloads the new installer and runs it.
 - Links in mail open in your normal browser; the window only shows your DreyMail server and its
   sign-in. *Help → Source code* links to this repository.

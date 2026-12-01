@@ -63,6 +63,9 @@ flatpak:
     - --device=dri
     - --talk-name=org.freedesktop.Notifications
     - --talk-name=org.kde.StatusNotifierWatcher
+    # One-click updates (26.12.2): the downloaded update is installed with the host's flatpak
+    # (flatpak-spawn --host). This lets the app run commands outside its sandbox.
+    - --talk-name=org.freedesktop.Flatpak
 win:
   icon: build/icon.png
   target: [nsis]

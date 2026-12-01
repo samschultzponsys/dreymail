@@ -287,7 +287,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
   // accounts shown under it), then CalDAV accounts of their own, then calendars shared with me.
   const all = cals.data ?? [];
   const srcs = sources.data ?? [];
-  const groups: { key: string; label: string; items: CalendarView[]; problems: CalendarSourceView[]; caldav: CalendarSourceView[]; allowGroups?: CalendarSourceView; groupsNote?: string }[] = [];
+  const groups: { key: string; label: string; items: CalendarView[]; problems: CalendarSourceView[]; caldav: CalendarSourceView[]; allowGroups?: CalendarSourceView; groupsNote?: string; groupsSource?: CalendarSourceView }[] = [];
   const isMine = (c: CalendarView) => c.source !== 'local' || c.access === 'owner';
   const known = (id: string | null) => !!id && accounts.some((a) => a.id === id);
   groups.push({ key: 'mine', label: 'My calendars', items: all.filter((c) => c.source === 'local' && c.access === 'owner' && !known(c.accountId)), problems: [], caldav: [] });
@@ -298,8 +298,9 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
     items.sort((x, y) => Number(!!x.group) - Number(!!y.group));
     const allowGroups = here.find((x) => x.kind === 'microsoft' && x.groups === false);
     // Why the group calendars are missing, if the server knows (26.12.1).
-    const groupsNote = here.find((x) => x.kind === 'microsoft' && x.groupsError)?.groupsError;
-    if (items.length || here.some((x) => x.error)) groups.push({ key: a.id, label: a.name, items, problems: here.filter((x) => x.error), caldav: here.filter((x) => x.kind === 'caldav'), allowGroups, groupsNote });
+    const groupsSource = here.find((x) => x.kind === 'microsoft' && x.groupsError);
+    const groupsNote = groupsSource?.groupsError;
+    if (items.length || here.some((x) => x.error)) groups.push({ key: a.id, label: a.name, items, problems: here.filter((x) => x.error), caldav: here.filter((x) => x.kind === 'caldav'), allowGroups, groupsNote, groupsSource });
   }
   for (const x of srcs.filter((x) => x.kind === 'caldav' && !known(x.accountId)))
     groups.push({ key: x.id, label: x.name, items: all.filter((c) => c.source === 'caldav' && c.sourceId === x.id), problems: x.error ? [x] : [], caldav: [x] });
@@ -345,7 +346,12 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
           )}
           {!g.allowGroups && g.groupsNote && (
             <div className="cal-allow hint">
-              <AlertTriangle size={13} /> Group calendars: {g.groupsNote}
+              <AlertTriangle size={13} /> Group calendars: {g.groupsNote}{' '}
+              {g.groupsSource && (
+                <button className="link-btn" onClick={() => void allowGroupCalendars(g.groupsSource!)}>
+                  Allow again
+                </button>
+              )}
             </div>
           )}
           {g.problems.map((x) => (

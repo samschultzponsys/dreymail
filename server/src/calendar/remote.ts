@@ -555,7 +555,11 @@ export class OutlookCalendar implements CalendarProvider {
       try {
         groups = await this.all<Group>(`/me/memberOf/microsoft.graph.group?${select}&$count=true`, { ConsistencyLevel: 'eventual' });
       } catch (err) {
-        this.groupsProblem = `Microsoft didn't list your groups: ${(err as Error).message}`;
+        const status = err instanceof RemoteCalendarError ? err.status : 0;
+        this.groupsProblem =
+          status === 401 || status === 403
+            ? "Microsoft refused to list the groups you're in. Choose Allow again to sign in with the updated permission; if it still fails, an administrator of your organization may need to approve the group calendars permission."
+            : `Microsoft didn't list your groups: ${(err as Error).message}`;
         return [];
       }
     }

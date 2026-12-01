@@ -42,8 +42,12 @@ export const SCOPES = {
   tasks: 'https://graph.microsoft.com/Tasks.ReadWrite',
   /** The organization's meeting rooms (10.7); an administrator approves it for everyone once. */
   rooms: 'https://graph.microsoft.com/Place.Read.All',
-  /** Calendars of the Microsoft 365 groups you are in (12.5); usually an administrator approves it once. */
-  groups: 'https://graph.microsoft.com/Group.ReadWrite.All',
+  /**
+   * Calendars of the Microsoft 365 groups you are in (12.5); usually an administrator approves it
+   * once. With User.Read (26.12.2): listing the groups you're in (/me/memberOf) reads your own user
+   * too, and Microsoft refused it with the group permission alone.
+   */
+  groups: 'https://graph.microsoft.com/Group.ReadWrite.All https://graph.microsoft.com/User.Read',
 } as const;
 export type MicrosoftExtra = 'mail' | 'people' | 'contacts' | 'tasks' | 'rooms' | 'groups';
 /** Asked for at sign-in: both resources (consented at once), a refresh token, and who the user is. */

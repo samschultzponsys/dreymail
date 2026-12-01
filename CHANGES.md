@@ -13,6 +13,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **One-click updates for the flatpak:** *Install update* in the update dialog downloads the new
+  flatpak, checks it against the SHA-256 GitHub records for the release, installs it over this
+  one with the host's `flatpak` (through `flatpak-spawn --host`, for the user or system install it
+  is) and restarts DreyMail; no terminal. For that the flatpak now has the
+  `--talk-name=org.freedesktop.Flatpak` permission, which lets it run commands outside its
+  sandbox. *Copy command instead* still gives the one-line command. Changed: `desktop/main.cjs`,
+  `desktop/update.cjs`, `desktop/electron-builder.yml`, `web/test/desktopUpdate.test.ts`,
+  `README.md`, `ROADMAP.md`.
+- **Fix: Microsoft 365 group calendars weren't listed ("Microsoft didn't list your groups:
+  Calendar access was not allowed…"):** listing the groups you're in reads your own user too,
+  and DreyMail asked Microsoft for the group permission alone, so Microsoft refused. The group
+  permission now comes with `User.Read`. If Microsoft hasn't granted that yet, the calendar list
+  offers *Allow* again (one more sign-in). A refusal now says so plainly instead of the
+  misleading "Calendar access was not allowed for this mailbox", with an *Allow again* link.
+  Changed: `server/src/oauth/microsoft.ts`, `server/src/calendar/remote.ts`,
+  `web/src/components/CalendarDialog.tsx`, `server/test/calendar-sync.test.ts`.
+
 ## 2026-12-01 (v26.12.1): calendar: ask before updating guests; month drag; the event window stays open
 
 - **Dragging an event with guests asks first:** drop it at a new time and, when it has guests and

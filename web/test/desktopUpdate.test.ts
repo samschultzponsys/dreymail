@@ -102,8 +102,8 @@ describe('desktop app updates', () => {
     expect(update.installAsset(release, 'rpm', 'x64')).toEqual({ name: 'DreyMail-26.11.7-x86_64.rpm', url: dl('DreyMail-26.11.7-x86_64.rpm'), sha256: sum });
     // No checksum on the release: the command, as before.
     expect(update.installAsset(release, 'deb', 'x64')).toBeNull();
-    // Flatpak and Windows have their own ways.
-    expect(update.installAsset(release, 'flatpak', 'x64')).toBeNull();
+    // The flatpak too (26.12.2); Windows has its own way.
+    expect(update.installAsset(release, 'flatpak', 'x64')).toEqual({ name: 'DreyMail-26.11.7-x86_64.flatpak', url: dl('DreyMail-26.11.7-x86_64.flatpak'), sha256: sum });
     expect(update.installAsset(release, 'windows', 'x64')).toBeNull();
     // Only from GitHub.
     const elsewhere = { ...release, assets: [{ ...release.assets[0]!, browser_download_url: 'https://example.com/DreyMail-26.11.7-x86_64.rpm' }] };
