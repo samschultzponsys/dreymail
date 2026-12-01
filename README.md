@@ -111,7 +111,7 @@
      Modified by samschultzponsys, 2026-11-27: v26.11.5 (mailbox changes on every device at once; a blocked server logged).
      Modified by samschultzponsys, 2026-11-30: v26.11.6 (Show original: message source, SPF/DKIM/DMARC summary).
      Modified by samschultzponsys, 2026-11-30: v26.11.7 (one-click desktop updates for deb and rpm).
-     Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing. -->
+     Modified by samschultzponsys, 2026-12-01: v26.12.0 (phones: the composer's fields fold away while typing). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -123,7 +123,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.11.7**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.0**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows, and an Android app with instant, end-to-end

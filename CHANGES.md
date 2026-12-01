@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-01 (v26.12.0): writing on a phone keeps the text in view
 
 - **Writing on a phone, with the keyboard open:** the From, To, Cc, Bcc and Subject lines, the
   formatting buttons and the bottom buttons took most of what the keyboard left, so what you typed
