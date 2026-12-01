@@ -13,6 +13,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-02 (v26.12.4): Outlook events can be changed again
+
+- **Fix: every change to an Outlook event failed with "Bad Request"** (moving it, saving an
+  edit, deleting it). Outlook's event ids are long (about 150 characters, over 200 once wrapped
+  with their calendar), and the web server refused any part of an address over 100 characters
+  before DreyMail saw the request. It now accepts up to 2000. Changed: `server/src/app.ts`
+  (`maxParamLength`); new test `server/test/outlookEventIds.test.ts`.
+
 ## 2026-12-02 (v26.12.3): dragged events move again
 
 - **Fix: a dragged event didn't move** (it went back to where it was). A drag sent the whole

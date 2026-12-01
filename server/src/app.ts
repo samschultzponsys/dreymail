@@ -31,6 +31,7 @@
 // Modified by samschultzponsys, 2026-11-25: connections per mailbox; speed measured for Settings → Server → Speed.
 // Modified by samschultzponsys, 2026-11-27: slow listings, searches and actions logged with their route.
 // Modified by samschultzponsys, 2026-11-27: slow mail cache steps and a blocked server logged.
+// Modified by samschultzponsys, 2026-12-02: long ids in addresses (Outlook events) accepted.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -183,6 +184,10 @@ export async function buildApp(
     logger: opts.logger === false ? false : { level: config.logLevel },
     trustProxy: config.trustProxy,
     bodyLimit: 2 * 1024 * 1024,
+    // Provider event ids in the address (/api/events/:id) are long: an Outlook id alone is about
+    // 150 characters, more once wrapped with its calendar. Fastify's default of 100 refused every
+    // change to an Outlook event with "Bad Request" (26.12.4).
+    maxParamLength: 2000,
   });
   const keyring = new Keyring(config.secretKey);
   if (!opts.store) moveOldDataFiles(config.dataDir, (m) => app.log.info(m));
