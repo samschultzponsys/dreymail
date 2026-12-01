@@ -110,7 +110,8 @@
      Modified by samschultzponsys, 2026-11-27: v26.11.4 (lists never hang on a slow mail server).
      Modified by samschultzponsys, 2026-11-27: v26.11.5 (mailbox changes on every device at once; a blocked server logged).
      Modified by samschultzponsys, 2026-11-30: v26.11.6 (Show original: message source, SPF/DKIM/DMARC summary).
-     Modified by samschultzponsys, 2026-11-30: v26.11.7 (one-click desktop updates for deb and rpm). -->
+     Modified by samschultzponsys, 2026-11-30: v26.11.7 (one-click desktop updates for deb and rpm).
+     Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -476,7 +477,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
 - Notifications for new mail on phones and desktops (Web Push), and an unread badge on the app
   icon. Install DreyMail as an app (PWA) from the browser; see [Notifications](#notifications).
 - On phones, a floating Compose button sits on the message list. Compose writes from the account
-  you're in (the first account in "All inboxes"); the From menu switches it.
+  you're in (the first account in "All inboxes"); the From menu switches it. While you type the
+  message on a phone, From, To, Cc, Subject and the buttons fold into one line (tap it to bring
+  them back), Send sits in the title bar, and the formatting buttons show while text is selected,
+  so what you type stays in view above the keyboard.
 - **Pane widths:** drag the grip on the right edge of the message list (tablets and PCs) or of the
   folder bar (PCs) to make it wider or narrower; each device remembers its own widths (double-click
   the edge to reset).

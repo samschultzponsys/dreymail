@@ -7,6 +7,7 @@
 // Modified by samschultzponsys, 2026-11-17: single line spacing (lines as <div>s, not <p>s).
 // Modified by samschultzponsys, 2026-11-17: address bubbles; suggestions per mailbox; Cc/Bcc lines pinned per mailbox, group or all.
 // Modified by samschultzponsys, 2026-11-18: importance (high / low) and asking for a read receipt; S/MIME sign and encrypt.
+// Modified by samschultzponsys, 2026-12-01: phones: the fields fold away while typing the message, and it stays above the keyboard.
 
 import {
   ArrowDown,
@@ -25,6 +26,7 @@ import {
   Quote,
   RemoveFormatting,
   Send,
+  ChevronDown,
   Clock,
   Strikethrough,
   Trash2,
@@ -43,6 +45,7 @@ import { useSignatures } from '../hooks';
 import { applySignature, signatureFor } from '../signature';
 import { toLocalInput } from '../snooze';
 import { formatDelay, formatSize } from '../util';
+import { bubbleLabel, splitAddresses } from '../addresses';
 
 export interface ComposerInit {
   accountId: string;
@@ -126,6 +129,39 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [maximized, setMaximized] = useState(false);
   const [dirty, setDirty] = useState(false);
   const editor = useRef<HTMLDivElement>(null);
+  // Phones (CSS only applies there): while the message itself is being typed, the fields above it
+  // fold into one line so what you type stays in view above the keyboard; the formatting buttons
+  // come back while text is selected.
+  const [typing, setTyping] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  useEffect(() => {
+    const onSelection = () => {
+      const sel = document.getSelection();
+      setSelecting(!!sel && !sel.isCollapsed && !!editor.current && editor.current.contains(sel.anchorNode));
+    };
+    document.addEventListener('selectionchange', onSelection);
+    return () => document.removeEventListener('selectionchange', onSelection);
+  }, []);
+  // Where the page doesn't shrink for the on-screen keyboard (phone browsers), the composer ends
+  // above it instead of behind it.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty('--keyboard-inset', `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`);
+      root.style.setProperty('--viewport-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      root.style.removeProperty('--keyboard-inset');
+      root.style.removeProperty('--viewport-top');
+    };
+  }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   // The composer takes on the From account's colour, so it's clear which account sends.
   const fromColor = accounts.find((a) => a.id === accountId)?.color;
@@ -320,7 +356,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
 
   return (
     <div
-      className={`composer ${maximized ? 'maximized' : ''}`}
+      className={`composer ${maximized ? 'maximized' : ''} ${typing ? 'typing' : ''} ${selecting ? 'selecting' : ''}`}
       style={fromPalette as CSSProperties}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -332,13 +368,32 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     >
       <div className="composer-head">
         <span className="title">{subject || 'New message'}</span>
-        <button className="icon-btn" title={maximized ? 'Restore' : 'Maximize'} onClick={() => setMaximized((m) => !m)}>
+        <button className="icon-btn phone-send" title="Send" aria-label="Send" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={busy !== null}>
+          <Send size={18} />
+        </button>
+        <button className="icon-btn composer-max" title={maximized ? 'Restore' : 'Maximize'} onClick={() => setMaximized((m) => !m)}>
           {maximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
         <button className="icon-btn" title="Close" onClick={close}>
           <X size={17} />
         </button>
       </div>
+      {/* Phones, while typing the message: the folded fields; a tap brings them back. */}
+      <button
+        type="button"
+        className="composer-summary"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          editor.current?.blur();
+          setTyping(false);
+        }}
+      >
+        <span className="composer-summary-to">
+          <span className="muted">To </span>
+          {splitAddresses(to).done.map(bubbleLabel).join(', ') || to.trim() || '(nobody yet)'}
+        </span>
+        <ChevronDown size={15} />
+      </button>
       <div className="field">
         <label>From</label>
         <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -402,7 +457,15 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
       <div className="editor">
         {/* Quoted mail is server-sanitized; the container's CSS containment keeps any
             positioned content from escaping the editor area. */}
-        <div ref={editor} className="editor-content" contentEditable suppressContentEditableWarning onInput={() => setDirty(true)} />
+        <div
+          ref={editor}
+          className="editor-content"
+          contentEditable
+          suppressContentEditableWarning
+          onInput={() => setDirty(true)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+        />
       </div>
       {(files.length > 0 || fwd.length > 0) && (
         <div className="composer-attachments">

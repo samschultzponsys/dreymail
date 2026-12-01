@@ -13,6 +13,17 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Writing on a phone, with the keyboard open:** the From, To, Cc, Bcc and Subject lines, the
+  formatting buttons and the bottom buttons took most of what the keyboard left, so what you typed
+  was out of sight. Now, while you type the message on a phone, they fold into one line ("To Alex,
+  sam@…"; tap it to bring them back), Send moves to the title bar, and the formatting buttons come
+  back while text is selected. A reply opens this way, ready to type. In phone browsers that don't
+  shrink the page for the keyboard, the composer now ends above it instead of behind it. Larger
+  screens are unchanged. Changed: `web/src/components/Composer.tsx`, `web/src/styles.css`,
+  `README.md`, `ROADMAP.md`.
+
 ## 2026-11-30 (v26.11.7): one-click desktop updates on Linux
 
 - **One-click desktop updates on Linux (deb and rpm):** *Install update* in the update dialog

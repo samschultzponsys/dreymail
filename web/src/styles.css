@@ -51,7 +51,8 @@
    Modified by samschultzponsys, 2026-11-24: the quoted message in the composer on a white sheet in dark mode.
    Modified by samschultzponsys, 2026-11-24: Settings uses most of the window; its tabs wrap.
    Modified by samschultzponsys, 2026-11-27: the reminder window fits a phone (Snooze on its own line).
-   Modified by samschultzponsys, 2026-11-30: Show original dialog. */
+   Modified by samschultzponsys, 2026-11-30: Show original dialog.
+   Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing; it stays above the keyboard. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -514,6 +515,11 @@ legend { padding: 0 6px; font-weight: 600; font-size: 13px; }
 .composer.maximized { inset: 24px; width: auto; height: auto; border-radius: 14px; }
 .composer-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .composer-head .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phones only (below): Send in the title bar and the folded fields while typing the message. */
+.composer-head .phone-send, .composer-summary { display: none; }
+.composer-summary { align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.composer-summary-to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-summary svg { flex-shrink: 0; margin-left: auto; color: var(--muted); }
 .field { display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--border); position: relative; }
 .field > label { width: 52px; font-size: 13px; color: var(--muted); flex-shrink: 0; }
 .field input, .field select { flex: 1; min-width: 0; height: 38px; border: 0; outline: none; background: transparent; }
@@ -638,6 +644,19 @@ select option, select optgroup { background-color: var(--surface); color: var(--
   .msg-head:not(.open) .msg-to .acct-tag.filled .acct-dot { display: inline-block; }
   .msg-head:not(.open) .msg-to { white-space: nowrap; }
   .composer, .composer.maximized { inset: 0; width: auto; height: auto; border-radius: 0; }
+  /* Ends above the on-screen keyboard where the page doesn't shrink for it (phone browsers). */
+  .composer, .composer.maximized { top: calc(var(--viewport-top, 0px) / var(--ui-zoom, 1)); bottom: calc(var(--keyboard-inset, 0px) / var(--ui-zoom, 1)); }
+  .composer-head .composer-max { display: none; }
+  /* Typing the message: the fields, formatting and bottom buttons fold away so what you type stays
+     in view; one line shows who it's to (tap it for the fields), Send moves to the title bar, and
+     the formatting buttons come back while text is selected. */
+  .composer.typing > .field,
+  .composer.typing > .composer-attachments,
+  .composer.typing > .composer-foot,
+  .composer.typing:not(.selecting) > .toolbar { display: none; }
+  .composer.typing > .composer-summary { display: flex; }
+  .composer.typing .composer-head { padding-top: 4px; padding-bottom: 4px; }
+  .composer.typing .composer-head .phone-send { display: inline-flex; color: var(--accent); }
   .grid2, .grid3 { grid-template-columns: 1fr; }
 }
 /* Touch screens: checkboxes always visible (no hover). */
