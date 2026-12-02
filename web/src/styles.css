@@ -54,7 +54,8 @@
    Modified by samschultzponsys, 2026-11-30: Show original dialog.
    Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing; it stays above the keyboard.
    Modified by samschultzponsys, 2026-12-01: calendar: drag chips to another day; the drop target highlighted.
-   Modified by samschultzponsys, 2026-12-02: phones: the composer's bottom buttons wrap; Attach in its title bar while typing. */
+   Modified by samschultzponsys, 2026-12-02: phones: the composer's bottom buttons wrap; Attach in its title bar while typing.
+   Modified by samschultzponsys, 2026-12-02: the composer's attachments total and size warnings. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -558,6 +559,9 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .editor-content blockquote { background: #ffffff; color: #1d1f23; border-left-color: var(--accent-fill); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; } }
 .editor-content img { max-width: 100%; }
 .composer-attachments { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--border); }
+.attach-total { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.attach-total.warn { color: var(--text); font-weight: 600; }
+.attach-total.over { color: var(--danger); font-weight: 600; }
 .composer-foot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); }
 .composer-foot .grow { flex: 1; min-width: 0; font-size: 13px; }
 

@@ -117,7 +117,8 @@
      Modified by samschultzponsys, 2026-12-02: v26.12.3 (dragged events move again: only the new time is sent).
      Modified by samschultzponsys, 2026-12-02: v26.12.4 (Outlook events can be changed again).
      Modified by samschultzponsys, 2026-12-02: v26.12.5 (phones: Attach reachable in the composer).
-     Modified by samschultzponsys, 2026-12-02: v26.12.6 (Android app: several pictures attach at once). -->
+     Modified by samschultzponsys, 2026-12-02: v26.12.6 (Android app: several pictures attach at once).
+     Modified by samschultzponsys, 2026-12-02: attachments' total size and size warnings in the composer. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -344,7 +345,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   download with a click as before.
 - Compose, reply, reply-all, and forward (with the original attachments). Includes a light
   rich-text editor, an automatic plain-text alternative, attachments, drafts (saved to the
-  account's Drafts folder), and a copy in Sent. Addresses turn into bubbles as soon as they are
+  account's Drafts folder), and a copy in Sent. Under the attachments the composer shows their
+  total size, notes when it's over 20 MB (some servers, such as Outlook.com's, refuse larger
+  mail), and won't upload more than `DREYMAIL_MAX_UPLOAD_MB` (25 MB by default, the size most
+  providers, such as Gmail, accept). Addresses turn into bubbles as soon as they are
   complete (space, comma, Enter or leaving the field; Backspace edits the last one). While you
   type, DreyMail suggests people you have written to and people who wrote to you (not newsletters
   or no-reply senders), those you write to most first, from all mailboxes or, in Settings →

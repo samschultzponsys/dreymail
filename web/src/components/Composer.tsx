@@ -9,6 +9,7 @@
 // Modified by samschultzponsys, 2026-11-18: importance (high / low) and asking for a read receipt; S/MIME sign and encrypt.
 // Modified by samschultzponsys, 2026-12-01: phones: the fields fold away while typing the message, and it stays above the keyboard.
 // Modified by samschultzponsys, 2026-12-02: phones: the bottom buttons wrap so Attach stays in view; Attach in the title bar while typing.
+// Modified by samschultzponsys, 2026-12-02: the attachments' total size, a warning over 20 MB, and no upload over the server's limit.
 
 import {
   ArrowDown,
@@ -40,6 +41,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { resolveAddressLine, setAddressLine, type AddressLine } from '../../../shared/addressLines';
 import type { AccountView, AttachmentView, ComposePayload, MessageRef } from '../../../shared/types';
 import { accountPalette } from '../accountTheme';
+import { attachmentSizeCheck } from '../attachmentSize';
 import { AddressField } from './AddressField';
 import { api } from '../api';
 import { useSignatures } from '../hooks';
@@ -243,8 +245,20 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     readReceipt,
   });
 
+  const uploadBytes = files.reduce((n, f) => n + f.size, 0);
+  const sizeCheck = attachmentSizeCheck(uploadBytes, uploadBytes + fwd.reduce((n, a) => n + a.size, 0), me.data?.maxUploadBytes ?? 0);
+  /** Too large to upload: say so straight away instead of after a long upload. */
+  const refuseTooLarge = () => {
+    if (sizeCheck.level !== 'over') return false;
+    editor.current?.blur();
+    setTyping(false);
+    setError(sizeCheck.text);
+    return true;
+  };
+
   /** Send now (after the undo wait, if any), or at `at` (send later). */
   const send = async (at?: Date) => {
+    if (refuseTooLarge()) return;
     setBusy('send');
     setError(null);
     try {
@@ -287,6 +301,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   };
 
   const saveDraft = async () => {
+    if (refuseTooLarge()) return;
     setBusy('draft');
     setError(null);
     try {
@@ -493,6 +508,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
               </button>
             </span>
           ))}
+          <span className={`attach-total ${sizeCheck.level}`}>{sizeCheck.text}</span>
         </div>
       )}
       <div className="composer-foot">

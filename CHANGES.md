@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **The composer checks attachment sizes before uploading.** Under the attachments it shows their
+  total size; over 20 MB it notes that some mail servers (Outlook.com, many workplaces) refuse
+  larger mail; over the server's upload limit (`DREYMAIL_MAX_UPLOAD_MB`, 25 MB by default) Send
+  and Save draft say so straight away instead of after a long upload. `/api/me` now carries
+  `maxUploadBytes`. Changed: `web/src/components/Composer.tsx`, `web/src/styles.css`,
+  `shared/types.ts`, `server/src/routes/api.ts`; new `web/src/attachmentSize.ts`,
+  `web/test/attachmentSize.test.ts`.
+- **Clearer size errors.** One file over the limit now says "Attachments are too large (the limit
+  is 25 MB in all)" instead of "Internal error", and so does a total over it. A reverse proxy
+  refusing the upload (HTTP 413) is named as the cause. Changed: `server/src/routes/api.ts`,
+  `web/src/api.ts`; new test `server/test/uploadLimit.test.ts`.
+
 ## 2026-12-02 (v26.12.6): several pictures attach at once in the Android app
 
 - **Fix: picking several files to attach in the Android app attached none.** Android hands back

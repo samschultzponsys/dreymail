@@ -25,6 +25,7 @@
 // Modified by samschultzponsys, 2026-11-25: the first requests answered from those boot.js started; which ones remembered.
 // Modified by samschultzponsys, 2026-11-25: the startup time reported (Settings → Server → Speed).
 // Modified by samschultzponsys, 2026-11-30: Show original (message source).
+// Modified by samschultzponsys, 2026-12-02: a reverse proxy refusing a large upload (413) gets a message that says so.
 
 import type { AiConnectionView } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -134,6 +135,8 @@ export async function request<T>(method: string, url: string, body?: unknown, si
     } catch {
       /* not JSON */
     }
+    // A reverse proxy in front of DreyMail can refuse a large upload before it arrives (DreyMail).
+    if (res.status === 413 && msg === res.statusText) msg = 'Too large: the server in front of DreyMail (a reverse proxy) refused the upload. Its upload size limit needs raising.';
     // DreyMail: this device is locked (idle lock): the lock screen takes over.
     if (res.status === 423) window.dispatchEvent(new Event('dreymail:locked'));
     throw new ApiError(msg, res.status, stale);

@@ -33,6 +33,7 @@
 // Modified by samschultzponsys, 2026-11-24: the live connection's hello carries the server's version (13.8).
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
 // Modified by samschultzponsys, 2026-11-30: Show original (message source, SPF/DKIM/DMARC summary).
+// Modified by samschultzponsys, 2026-12-02: Me.maxUploadBytes (the composer checks attachment sizes).
 
 // Types shared between the server API and the web client.
 
@@ -548,6 +549,8 @@ export interface Me {
   gravatar: boolean;
   /** Has uploaded a picture of their own. */
   hasPicture: boolean;
+  /** Largest total size of files attached in the composer (DREYMAIL_MAX_UPLOAD_MB). */
+  maxUploadBytes: number;
 }
 
 export type Registration = 'open' | 'first' | 'closed';

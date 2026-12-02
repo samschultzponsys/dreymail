@@ -35,6 +35,7 @@
 // Modified by samschultzponsys, 2026-11-27: where a list's time went (Server-Timing).
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
 // Modified by samschultzponsys, 2026-11-30: Show original (message source and .eml download).
+// Modified by samschultzponsys, 2026-12-02: attachment size errors name the limit, also for one file over it; /api/me tells the composer the limit.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -356,6 +357,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
       avatar: pictureUrl(store, u),
       gravatar: u.gravatar,
       hasPicture: u.avatarVersion > 0,
+      maxUploadBytes: config.maxUploadBytes,
     };
   });
 
@@ -1240,18 +1242,25 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
     let sendAt: number | null = null;
     const files: { filename: string; contentType: string; content: Buffer }[] = [];
     let total = 0;
-    for await (const part of req.parts()) {
-      if (part.type === 'file') {
-        const content = await part.toBuffer();
-        total += content.length;
-        if (total > config.maxUploadBytes) throw new ComposeError('Attachments are too large');
-        files.push({ filename: part.filename || 'attachment', contentType: part.mimetype || 'application/octet-stream', content });
-      } else if (part.fieldname === 'payload') {
-        payload = JSON.parse(String(part.value));
-      } else if (part.fieldname === 'sendAt') {
-        const t = Date.parse(String(part.value));
-        if (!Number.isNaN(t)) sendAt = t;
+    const tooLarge = () => new ComposeError(`Attachments are too large (the limit is ${Math.round(config.maxUploadBytes / 1024 / 1024)} MB in all)`);
+    try {
+      for await (const part of req.parts()) {
+        if (part.type === 'file') {
+          const content = await part.toBuffer();
+          total += content.length;
+          if (total > config.maxUploadBytes) throw tooLarge();
+          files.push({ filename: part.filename || 'attachment', contentType: part.mimetype || 'application/octet-stream', content });
+        } else if (part.fieldname === 'payload') {
+          payload = JSON.parse(String(part.value));
+        } else if (part.fieldname === 'sendAt') {
+          const t = Date.parse(String(part.value));
+          if (!Number.isNaN(t)) sendAt = t;
+        }
       }
+    } catch (err) {
+      // One file over the limit is stopped by the upload reader itself: say so, not "Internal error".
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw tooLarge();
+      throw err;
     }
     const parsed = composeSchema.parse(payload) as ComposePayload;
     requireAccount(uid(req), parsed.accountId);
