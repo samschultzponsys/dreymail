@@ -115,7 +115,8 @@
      Modified by samschultzponsys, 2026-12-01: v26.12.1 (calendar: ask before updating guests of a dragged event; month drag; the event window stays open; why group calendars are missing).
      Modified by samschultzponsys, 2026-12-01: v26.12.2 (one-click flatpak updates; group calendars listed again).
      Modified by samschultzponsys, 2026-12-02: v26.12.3 (dragged events move again: only the new time is sent).
-     Modified by samschultzponsys, 2026-12-02: v26.12.4 (Outlook events can be changed again). -->
+     Modified by samschultzponsys, 2026-12-02: v26.12.4 (Outlook events can be changed again).
+     Modified by samschultzponsys, 2026-12-02: v26.12.5 (phones: Attach reachable in the composer). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -127,7 +128,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.4**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.5**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows, and an Android app with instant, end-to-end

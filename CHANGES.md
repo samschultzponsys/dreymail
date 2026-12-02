@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-02 (v26.12.5): Attach is back on phones
 
 - **Fix: no way to attach files on phones.** The composer's bottom row (Send, Schedule, Save
   draft, then Attach, importance, read receipt, Discard) ran off the right edge of a phone screen,
