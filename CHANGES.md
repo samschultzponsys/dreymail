@@ -13,6 +13,13 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-02 (v26.12.6): several pictures attach at once in the Android app
+
+- **Fix: picking several files to attach in the Android app attached none.** Android hands back
+  several picked files as a list (ClipData) that the WebView's standard result reader ignores; it
+  only reads a single file. The app now reads the list, so every picked file reaches the
+  composer. Changed: `android/app/src/main/java/io/github/samschultzponsys/dreymail/MainActivity.kt`.
+
 ## 2026-12-02 (v26.12.5): Attach is back on phones
 
 - **Fix: no way to attach files on phones.** The composer's bottom row (Send, Schedule, Save

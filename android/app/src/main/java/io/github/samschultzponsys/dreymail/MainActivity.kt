@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-19: the conversation-notifications setting in the bridge; which icon on each side (11.5).
 // Modified by samschultzponsys, 2026-11-19: Back asks the web app, so it stays within the mailbox you are in.
+// Modified by samschultzponsys, 2026-12-02: picking several files to attach hands all of them to the page (not none).
 
 package io.github.samschultzponsys.dreymail
 
@@ -222,10 +223,25 @@ class MainActivity : Activity() {
         if (web.canGoBack()) web.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
+    /**
+     * The files picked for an attachment. Several picked at once come as ClipData, which
+     * FileChooserParams.parseResult ignores (it reads only the single-file data URI), so the page
+     * got nothing when more than one was picked.
+     */
+    private fun pickedFiles(resultCode: Int, data: Intent?): Array<Uri>? {
+        if (resultCode != Activity.RESULT_OK || data == null) return null
+        val clip = data.clipData
+        if (clip != null && clip.itemCount > 0) {
+            val uris = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+            if (uris.isNotEmpty()) return uris.toTypedArray()
+        }
+        return data.data?.let { arrayOf(it) } ?: WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+    }
+
     @Deprecated("File chooser result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == FILE_REQUEST) {
-            fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            fileCallback?.onReceiveValue(pickedFiles(resultCode, data))
             fileCallback = null
             return
         }
