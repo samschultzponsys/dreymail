@@ -118,7 +118,7 @@
      Modified by samschultzponsys, 2026-12-02: v26.12.4 (Outlook events can be changed again).
      Modified by samschultzponsys, 2026-12-02: v26.12.5 (phones: Attach reachable in the composer).
      Modified by samschultzponsys, 2026-12-02: v26.12.6 (Android app: several pictures attach at once).
-     Modified by samschultzponsys, 2026-12-02: attachments' total size and size warnings in the composer. -->
+     Modified by samschultzponsys, 2026-12-02: v26.12.7 (composer attachments: thumbnails, size checks, upload progress). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -130,7 +130,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.6**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.7**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows, and an Android app with instant, end-to-end
@@ -345,8 +345,9 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   download with a click as before.
 - Compose, reply, reply-all, and forward (with the original attachments). Includes a light
   rich-text editor, an automatic plain-text alternative, attachments, drafts (saved to the
-  account's Drafts folder), and a copy in Sent. Under the attachments the composer shows their
-  total size, notes when it's over 20 MB (some servers, such as Outlook.com's, refuse larger
+  account's Drafts folder), and a copy in Sent. Attachments sit under the message (pictures as
+  thumbnails, other files as chips) and stay in view while typing; sending shows the upload's
+  progress. Under the attachments the composer shows their total size, notes when it's over 20 MB (some servers, such as Outlook.com's, refuse larger
   mail), and won't upload more than `DREYMAIL_MAX_UPLOAD_MB` (25 MB by default, the size most
   providers, such as Gmail, accept). Addresses turn into bubbles as soon as they are
   complete (space, comma, Enter or leaving the field; Backspace edits the last one). While you

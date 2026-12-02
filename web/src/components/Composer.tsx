@@ -10,6 +10,7 @@
 // Modified by samschultzponsys, 2026-12-01: phones: the fields fold away while typing the message, and it stays above the keyboard.
 // Modified by samschultzponsys, 2026-12-02: phones: the bottom buttons wrap so Attach stays in view; Attach in the title bar while typing.
 // Modified by samschultzponsys, 2026-12-02: the attachments' total size, a warning over 20 MB, and no upload over the server's limit.
+// Modified by samschultzponsys, 2026-12-02: attachments under the message (also while typing): picture thumbnails, file chips, upload progress.
 
 import {
   ArrowDown,
@@ -42,6 +43,7 @@ import { resolveAddressLine, setAddressLine, type AddressLine } from '../../../s
 import type { AccountView, AttachmentView, ComposePayload, MessageRef } from '../../../shared/types';
 import { accountPalette } from '../accountTheme';
 import { attachmentSizeCheck } from '../attachmentSize';
+import { ComposerAttachments } from './ComposerAttachments';
 import { AddressField } from './AddressField';
 import { api } from '../api';
 import { useSignatures } from '../hooks';
@@ -128,6 +130,8 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [fwdSource, setFwdSource] = useState<MessageRef | null>(init.forwardFrom);
   const [draft, setDraft] = useState<MessageRef | null>(init.replaceDraft);
   const [busy, setBusy] = useState<'send' | 'draft' | null>(null);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const attachList = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -263,7 +267,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     setError(null);
     try {
       const wait = at ? null : undoSeconds > 0 ? new Date(Date.now() + undoSeconds * 1000) : null;
-      const res = await api.send(payload(), files, at ?? wait ?? undefined);
+      const res = await api.send(payload(), files, at ?? wait ?? undefined, files.length ? setUploadPct : undefined);
       if (res.scheduled) {
         const id = res.scheduled.id;
         const back = snapshot();
@@ -281,6 +285,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
       setError((err as Error).message);
     } finally {
       setBusy(null);
+      setUploadPct(null);
     }
   };
   const [laterOpen, setLaterOpen] = useState(false);
@@ -305,7 +310,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     setBusy('draft');
     setError(null);
     try {
-      const res = await api.saveDraft(payload(), files);
+      const res = await api.saveDraft(payload(), files, files.length ? setUploadPct : undefined);
       let remainingFiles = files.length;
       if (res.draft) {
         setDraft(res.draft);
@@ -327,6 +332,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
       setError((err as Error).message);
     } finally {
       setBusy(null);
+      setUploadPct(null);
     }
   };
 
@@ -397,6 +403,11 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           <X size={17} />
         </button>
       </div>
+      {uploadPct !== null && (
+        <div className="composer-progress" role="progressbar" aria-label="Uploading attachments" aria-valuenow={uploadPct} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: `${uploadPct}%` }} />
+        </div>
+      )}
       {/* Phones, while typing the message: the folded fields; a tap brings them back. */}
       <button
         type="button"
@@ -485,35 +496,20 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
         />
+        <ComposerAttachments
+          ref={attachList}
+          files={files}
+          fwd={fwd}
+          fwdSource={fwdSource}
+          sizeCheck={sizeCheck}
+          uploadPct={uploadPct}
+          onRemoveFile={(f) => setFiles((list) => list.filter((x) => x !== f))}
+          onRemoveFwd={(a) => setFwd((list) => list.filter((x) => x !== a))}
+        />
       </div>
-      {(files.length > 0 || fwd.length > 0) && (
-        <div className="composer-attachments">
-          {fwd.map((a) => (
-            <span className="attachment" key={`f${a.index}`}>
-              <Paperclip size={13} />
-              <span className="fname">{a.filename}</span>
-              <span className="fsize">{formatSize(a.size)}</span>
-              <button className="remove" title="Remove" onClick={() => setFwd((list) => list.filter((x) => x !== a))}>
-                <X size={13} />
-              </button>
-            </span>
-          ))}
-          {files.map((f, i) => (
-            <span className="attachment" key={`u${i}`}>
-              <Paperclip size={13} />
-              <span className="fname">{f.name}</span>
-              <span className="fsize">{formatSize(f.size)}</span>
-              <button className="remove" title="Remove" onClick={() => setFiles((list) => list.filter((x) => x !== f))}>
-                <X size={13} />
-              </button>
-            </span>
-          ))}
-          <span className={`attach-total ${sizeCheck.level}`}>{sizeCheck.text}</span>
-        </div>
-      )}
       <div className="composer-foot">
         <button className="btn primary" onClick={() => void send()} disabled={busy !== null}>
-          <Send size={15} /> {busy === 'send' ? 'Sending…' : 'Send'}
+          <Send size={15} /> {busy === 'send' ? (uploadPct !== null ? `Sending… ${uploadPct}%` : 'Sending…') : 'Send'}
         </button>
         <span className="send-later">
           <button className="btn" title="Send at a later time" aria-expanded={laterOpen} onClick={() => setLaterOpen((o) => !o)} disabled={busy !== null}>
@@ -565,8 +561,13 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           hidden
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
-            setFiles((f) => [...f, ...picked]);
             e.target.value = '';
+            if (!picked.length) return;
+            setFiles((f) => [...f, ...picked]);
+            setDirty(true);
+            onToast(picked.length === 1 ? `Attached ${picked[0]!.name}` : `Attached ${picked.length} files`);
+            // Bring them into view under the message.
+            window.setTimeout(() => attachList.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
           }}
         />
         <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}>

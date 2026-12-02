@@ -37,7 +37,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       bar, formatting while text is selected; the composer ends above the keyboard (26.12.0).
 - [x] Attaching on a phone: the bottom buttons wrap so Attach stays in view, Attach in the title bar
       while typing (26.12.5); several pictures picked at once in the Android app (26.12.6); the
-      attachments' total size, a warning over 20 MB, and nothing uploaded over the limit (Unreleased).
+      attachments under the message with picture thumbnails, also while typing; upload progress;
+      their total size, a warning over 20 MB, and nothing uploaded over the limit (26.12.7).
 - [x] The reminder window fits a phone, also with larger text: Snooze on its own line, Dismiss all in
       view, at most about half the screen tall (14.7).
 - [x] Fix: a search the mail server refused (Microsoft 365 limiting) emptied the cached inbox; damaged

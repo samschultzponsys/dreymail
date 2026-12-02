@@ -13,8 +13,19 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-02 (v26.12.7): attachments you can see, with size checks
 
+- **Fix: attached files didn't show on phones while typing.** The attachments row was one of the
+  things folded away while typing the message, so files added with the title-bar paperclip were
+  invisible. Attachments now sit in a panel under the message, inside the part that scrolls, and
+  stay in view while typing.
+- **Pictures show as thumbnails**, other files as chips, each with its name, size and a remove
+  button; a spinner shows while a picture loads. Picking files says "Attached 6 files" and scrolls
+  the panel into view. Changed: `web/src/components/Composer.tsx`, `web/src/styles.css`; new
+  `web/src/components/ComposerAttachments.tsx`.
+- **Upload progress.** Sending or saving a draft with attachments shows how far the upload has got
+  (a bar under the title, "Sending… 42%" on Send, and a bar in the attachments panel). Changed:
+  `web/src/api.ts` (uploads with progress).
 - **The composer checks attachment sizes before uploading.** Under the attachments it shows their
   total size; over 20 MB it notes that some mail servers (Outlook.com, many workplaces) refuse
   larger mail; over the server's upload limit (`DREYMAIL_MAX_UPLOAD_MB`, 25 MB by default) Send

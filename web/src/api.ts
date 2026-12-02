@@ -26,6 +26,7 @@
 // Modified by samschultzponsys, 2026-11-25: the startup time reported (Settings → Server → Speed).
 // Modified by samschultzponsys, 2026-11-30: Show original (message source).
 // Modified by samschultzponsys, 2026-12-02: a reverse proxy refusing a large upload (413) gets a message that says so.
+// Modified by samschultzponsys, 2026-12-02: sending and saving drafts report upload progress.
 
 import type { AiConnectionView } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -299,14 +300,14 @@ export const api = {
   attachmentUrl: (r: MessageRef, index: number) => `/api/attachment?${refQuery(r)}&index=${index}`,
   action: (messages: MessageRef[], action: MessageAction) => request<ActionResult>('POST', '/api/messages/actions', { messages, action }),
 
-  send: (payload: ComposePayload, files: File[], sendAt?: Date) =>
-    request<SendResult & { scheduled?: ScheduledSend }>('POST', '/api/send', composeForm(payload, files, sendAt)),
+  send: (payload: ComposePayload, files: File[], sendAt?: Date, onProgress?: (pct: number) => void) =>
+    upload<SendResult & { scheduled?: ScheduledSend }>('/api/send', composeForm(payload, files, sendAt), onProgress),
   scheduled: () => request<ScheduledSend[]>('GET', '/api/scheduled'),
   cancelScheduled: (id: string) => request<ScheduledSend[]>('DELETE', `/api/scheduled/${encodeURIComponent(id)}`),
   undoScheduled: (id: string) =>
     request<{ payload: ComposePayload; files: { filename: string; contentType: string; content: string }[] }>('POST', `/api/scheduled/${encodeURIComponent(id)}/undo`),
   sendScheduledNow: (id: string) => request<ScheduledSend[]>('POST', `/api/scheduled/${encodeURIComponent(id)}/send`),
-  saveDraft: (payload: ComposePayload, files: File[]) => request<DraftResult>('POST', '/api/drafts', composeForm(payload, files)),
+  saveDraft: (payload: ComposePayload, files: File[], onProgress?: (pct: number) => void) => upload<DraftResult>('/api/drafts', composeForm(payload, files), onProgress),
   imageDomains: () => request<DomainName[]>('GET', '/api/image-domains'),
   addImageDomain: (domain: string) => request<DomainName[]>('POST', '/api/image-domains', { domain }),
   removeImageDomain: (domain: string) => request<DomainName[]>('DELETE', `/api/image-domains/${encodeURIComponent(domain)}`),
@@ -323,6 +324,39 @@ export const api = {
   recipients: (q: string, from?: string) =>
     request<{ name: string; address: string; directory?: boolean }[]>('GET', `/api/recipients?q=${encodeURIComponent(q)}${from ? `&from=${encodeURIComponent(from)}` : ''}`),
 };
+
+/**
+ * POSTs a form like `request`, reporting upload progress (fetch can't), so the composer can show
+ * how far a message with attachments has got (DreyMail).
+ */
+function upload<T>(url: string, form: FormData, onProgress?: (pct: number) => void): Promise<T> {
+  if (!onProgress || typeof XMLHttpRequest === 'undefined') return request<T>('POST', url, form);
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('x-dreymail', '1');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+    };
+    xhr.onerror = () => reject(new ApiError('Could not reach DreyMail; check the connection and try again', 0));
+    xhr.onload = () => {
+      type Body = { error?: string; stale?: boolean } | null;
+      let body: Body = null;
+      try {
+        body = JSON.parse(xhr.responseText) as Body;
+      } catch {
+        /* not JSON */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(body as T);
+      let msg = body?.error ?? xhr.statusText ?? 'Request failed';
+      if (xhr.status === 413 && !body?.error) msg = 'Too large: the server in front of DreyMail (a reverse proxy) refused the upload. Its upload size limit needs raising.';
+      if (xhr.status === 423) window.dispatchEvent(new Event('dreymail:locked'));
+      reject(new ApiError(msg, xhr.status, !!body?.stale));
+    };
+    xhr.send(form);
+  });
+}
 
 function composeForm(payload: ComposePayload, files: File[], sendAt?: Date): FormData {
   const form = new FormData();
