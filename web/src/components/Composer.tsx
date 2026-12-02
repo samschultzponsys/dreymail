@@ -8,6 +8,7 @@
 // Modified by samschultzponsys, 2026-11-17: address bubbles; suggestions per mailbox; Cc/Bcc lines pinned per mailbox, group or all.
 // Modified by samschultzponsys, 2026-11-18: importance (high / low) and asking for a read receipt; S/MIME sign and encrypt.
 // Modified by samschultzponsys, 2026-12-01: phones: the fields fold away while typing the message, and it stays above the keyboard.
+// Modified by samschultzponsys, 2026-12-02: phones: the bottom buttons wrap so Attach stays in view; Attach in the title bar while typing.
 
 import {
   ArrowDown,
@@ -368,6 +369,9 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     >
       <div className="composer-head">
         <span className="title">{subject || 'New message'}</span>
+        <button className="icon-btn phone-attach" title="Attach files" aria-label="Attach files" onMouseDown={(e) => e.preventDefault()} onClick={() => fileInput.current?.click()}>
+          <Paperclip size={18} />
+        </button>
         <button className="icon-btn phone-send" title="Send" aria-label="Send" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={busy !== null}>
           <Send size={18} />
         </button>

@@ -13,6 +13,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Fix: no way to attach files on phones.** The composer's bottom row (Send, Schedule, Save
+  draft, then Attach, importance, read receipt, Discard) ran off the right edge of a phone screen,
+  hiding Attach. The row now wraps onto a second line on phones, and while typing the message a
+  paperclip sits next to Send in the title bar. Changed: `web/src/components/Composer.tsx`,
+  `web/src/styles.css`.
+
 ## 2026-12-02 (v26.12.4): Outlook events can be changed again
 
 - **Fix: every change to an Outlook event failed with "Bad Request"** (moving it, saving an

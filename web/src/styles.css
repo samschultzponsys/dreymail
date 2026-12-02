@@ -53,7 +53,8 @@
    Modified by samschultzponsys, 2026-11-27: the reminder window fits a phone (Snooze on its own line).
    Modified by samschultzponsys, 2026-11-30: Show original dialog.
    Modified by samschultzponsys, 2026-12-01: phones: the composer's fields fold away while typing; it stays above the keyboard.
-   Modified by samschultzponsys, 2026-12-01: calendar: drag chips to another day; the drop target highlighted. */
+   Modified by samschultzponsys, 2026-12-01: calendar: drag chips to another day; the drop target highlighted.
+   Modified by samschultzponsys, 2026-12-02: phones: the composer's bottom buttons wrap; Attach in its title bar while typing. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -517,7 +518,7 @@ legend { padding: 0 6px; font-weight: 600; font-size: 13px; }
 .composer-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .composer-head .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Phones only (below): Send in the title bar and the folded fields while typing the message. */
-.composer-head .phone-send, .composer-summary { display: none; }
+.composer-head .phone-send, .composer-head .phone-attach, .composer-summary { display: none; }
 .composer-summary { align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .composer-summary-to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-summary svg { flex-shrink: 0; margin-left: auto; color: var(--muted); }
@@ -658,6 +659,9 @@ select option, select optgroup { background-color: var(--surface); color: var(--
   .composer.typing > .composer-summary { display: flex; }
   .composer.typing .composer-head { padding-top: 4px; padding-bottom: 4px; }
   .composer.typing .composer-head .phone-send { display: inline-flex; color: var(--accent); }
+  .composer.typing .composer-head .phone-attach { display: inline-flex; }
+  /* The bottom buttons don't fit one phone-wide row: wrap so Attach and the rest stay reachable. */
+  .composer-foot { flex-wrap: wrap; row-gap: 6px; }
   .grid2, .grid3 { grid-template-columns: 1fr; }
 }
 /* Touch screens: checkboxes always visible (no hover). */
