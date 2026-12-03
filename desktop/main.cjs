@@ -6,6 +6,7 @@
 // know how this copy was installed (flatpak, deb, rpm or the Windows installer).
 // Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (password through pkexec, then a restart).
 // Modified by samschultzponsys, 2026-12-01: the flatpak updates in one click too (installed on the host through flatpak-spawn).
+// Modified by samschultzponsys, 2026-12-03: a right-click menu (copy, paste, links, pictures, spelling).
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require('electron');
@@ -15,6 +16,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const update = require('./update.cjs');
+const { contextMenuTemplate } = require('./contextMenu.cjs');
 const notify = require('./notify.cjs');
 const dbus = require('./dbus.cjs');
 
@@ -169,6 +171,7 @@ function createWindow() {
     else openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('context-menu', (_e, params) => showContextMenu(params));
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return; // -3: aborted (e.g. a redirect)
     void dialog
@@ -199,6 +202,19 @@ function createWindow() {
     }
   });
   showServer();
+}
+
+/** The right-click menu (26.12.5; built in contextMenu.cjs). The page's own menus take the click first. */
+function showContextMenu(params) {
+  const wc = win.webContents;
+  const items = contextMenuTemplate(params, {
+    replaceMisspelling: (w) => wc.replaceMisspelling(w),
+    addToDictionary: (w) => wc.session.addWordToSpellCheckerDictionary(w),
+    openLink: (url) => openExternal(url),
+    copyText: (t) => clipboard.writeText(t),
+    copyImage: (x, y) => wc.copyImageAt(x, y),
+  });
+  if (items.length) Menu.buildFromTemplate(items).popup({ window: win, frame: params.frame ?? undefined });
 }
 
 function openExternal(url) {

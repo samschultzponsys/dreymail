@@ -12,6 +12,7 @@
 // Modified by samschultzponsys, 2026-11-23: rows show their mailbox wherever the list holds several; quick results while searching.
 // Modified by samschultzponsys, 2026-11-25: a row's message fetched ahead while the mouse rests on it.
 // Modified by samschultzponsys, 2026-11-30: right-click a row for Show original.
+// Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
 
 import { MailboxIcon } from './MailboxIcon';
 import { PaneResizer } from './PaneResizer';
@@ -440,6 +441,8 @@ export function MessageList(p: Props) {
               onSwipe={(d) => p.onSwipe(m, d)}
               onHover={p.onWarm ? () => p.onWarm!(m) : undefined}
               onContextMenu={(e) => {
+                // Text selected: the usual menu, with Copy (26.12.5).
+                if (window.getSelection()?.toString().trim()) return;
                 e.preventDefault();
                 setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m) });
               }}

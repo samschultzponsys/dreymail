@@ -830,6 +830,9 @@ server…*) and then shows DreyMail in its own window:
     gives you the one-line `flatpak` command. This arrived in 26.12.2, so updating *to* 26.12.2 is
     the last time you need the command.
   - **Windows:** it downloads the new installer and runs it.
+- **Right-click menu:** Copy for selected text, Cut/Copy/Paste while writing, spelling
+  suggestions (and *Add to dictionary*), *Open link in browser* / *Copy link address* (*Copy email
+  address* for mail links) and *Copy image*.
 - Links in mail open in your normal browser; the window only shows your DreyMail server and its
   sign-in. *Help → Source code* links to this repository.
 

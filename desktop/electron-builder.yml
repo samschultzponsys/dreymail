@@ -15,6 +15,7 @@ files:
   - main.cjs
   - preload.cjs
   - update.cjs
+  - contextMenu.cjs
   - notify.cjs
   - dbus.cjs
   - setup.html

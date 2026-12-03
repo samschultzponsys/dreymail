@@ -15,6 +15,7 @@
 // Modified by samschultzponsys, 2026-11-24: phones: a clear Back button that stays put, the other buttons scroll sideways.
 // Modified by samschultzponsys, 2026-11-24: conversations newest first (or oldest first, a setting); pictures fill in after the message shows.
 // Modified by samschultzponsys, 2026-11-30: Show original (toolbar button; right-click on a message header).
+// Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -661,6 +662,8 @@ function MessageCard({
             className={`msg-head ${headOpen ? 'open' : ''} ${onToggle ? 'foldable' : ''}`}
             onClick={onToggle}
             onContextMenu={(e) => {
+              // Text selected (an address to copy): the usual menu, with Copy (26.12.5).
+              if (window.getSelection()?.toString().trim()) return;
               e.preventDefault();
               setHeadMenu({ x: e.clientX, y: e.clientY });
             }}
