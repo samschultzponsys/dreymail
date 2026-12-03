@@ -11,7 +11,7 @@ const { contextMenuTemplate } = createRequire(import.meta.url)('../../desktop/co
 const act = () => ({ replaceMisspelling: vi.fn(), addToDictionary: vi.fn(), openLink: vi.fn(), copyText: vi.fn(), copyImage: vi.fn() });
 const labels = (items: Item[]) => items.map((i) => i.label ?? i.type);
 
-describe('desktop right-click menu (26.12.5)', () => {
+describe('desktop right-click menu (26.12.8)', () => {
   it('offers Copy for selected text in a message', () => {
     expect(labels(contextMenuTemplate({ selectionText: 'Order 4471', isEditable: false, editFlags: {} }, act()))).toEqual(['Copy']);
   });

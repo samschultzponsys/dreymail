@@ -441,7 +441,7 @@ export function MessageList(p: Props) {
               onSwipe={(d) => p.onSwipe(m, d)}
               onHover={p.onWarm ? () => p.onWarm!(m) : undefined}
               onContextMenu={(e) => {
-                // Text selected: the usual menu, with Copy (26.12.5).
+                // Text selected: the usual menu, with Copy (26.12.8).
                 if (window.getSelection()?.toString().trim()) return;
                 e.preventDefault();
                 setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m) });

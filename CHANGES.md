@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Right-click menu in the desktop app:** Electron shows no menu of its own, so right-clicking
+  did nothing and text could only be copied with Ctrl+C. Now: *Copy* for selected text;
+  *Undo*, *Redo*, *Cut*, *Copy*, *Paste*, *Paste as plain text* and *Select all* while writing;
+  spelling suggestions and *Add to dictionary* for a misspelled word; *Open link in browser* and
+  *Copy link address* (or *Copy email address* for a mail link); *Copy image*. New:
+  `desktop/contextMenu.cjs`, `web/test/desktopContextMenu.test.ts`. Changed: `desktop/main.cjs`,
+  `desktop/electron-builder.yml`.
+- **Right-click with text selected** on a message's header or a row of the message list now
+  shows the usual menu (with Copy) instead of the *Show original* menu. Changed:
+  `web/src/components/Reader.tsx`, `web/src/components/MessageList.tsx`, `README.md`,
+  `ROADMAP.md`.
+
 ## 2026-12-02 (v26.12.7): attachments you can see, with size checks
 
 - **Fix: attached files didn't show on phones while typing.** The attachments row was one of the

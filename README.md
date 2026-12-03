@@ -118,7 +118,8 @@
      Modified by samschultzponsys, 2026-12-02: v26.12.4 (Outlook events can be changed again).
      Modified by samschultzponsys, 2026-12-02: v26.12.5 (phones: Attach reachable in the composer).
      Modified by samschultzponsys, 2026-12-02: v26.12.6 (Android app: several pictures attach at once).
-     Modified by samschultzponsys, 2026-12-02: v26.12.7 (composer attachments: thumbnails, size checks, upload progress). -->
+     Modified by samschultzponsys, 2026-12-02: v26.12.7 (composer attachments: thumbnails, size checks, upload progress).
+     Modified by samschultzponsys, 2026-12-03: the desktop app's right-click menu. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail

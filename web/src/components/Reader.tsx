@@ -662,7 +662,7 @@ function MessageCard({
             className={`msg-head ${headOpen ? 'open' : ''} ${onToggle ? 'foldable' : ''}`}
             onClick={onToggle}
             onContextMenu={(e) => {
-              // Text selected (an address to copy): the usual menu, with Copy (26.12.5).
+              // Text selected (an address to copy): the usual menu, with Copy (26.12.8).
               if (window.getSelection()?.toString().trim()) return;
               e.preventDefault();
               setHeadMenu({ x: e.clientX, y: e.clientY });

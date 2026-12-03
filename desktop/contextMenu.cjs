@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// The desktop app's right-click menu (26.12.5): Electron shows none of its own, so copying with
+// The desktop app's right-click menu (26.12.8): Electron shows none of its own, so copying with
 // the mouse did nothing. Builds the menu template from Electron's context-menu params; no Electron
 // here, so it can be tested on its own. `act` performs the actions:
 //   replaceMisspelling(word), addToDictionary(word), openLink(url), copyText(text), copyImage(x, y)

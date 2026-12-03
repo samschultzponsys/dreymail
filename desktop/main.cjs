@@ -204,7 +204,7 @@ function createWindow() {
   showServer();
 }
 
-/** The right-click menu (26.12.5; built in contextMenu.cjs). The page's own menus take the click first. */
+/** The right-click menu (26.12.8; built in contextMenu.cjs). The page's own menus take the click first. */
 function showContextMenu(params) {
   const wc = win.webContents;
   const items = contextMenuTemplate(params, {
