@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-03 (v26.12.8): standard right-click menus
 
 - **Right-click menu in the desktop app:** Electron shows no menu of its own, so right-clicking
   did nothing and text could only be copied with Ctrl+C. Now: *Copy* for selected text;
