@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 type Item = { label?: string; role?: string; type?: string; enabled?: boolean; click?: () => void };
 const { contextMenuTemplate } = createRequire(import.meta.url)('../../desktop/contextMenu.cjs') as {
-  contextMenuTemplate(params: Record<string, unknown>, act: Record<string, (...a: unknown[]) => void>): Item[];
+  contextMenuTemplate(params: Record<string, unknown>, act: Record<string, unknown>): Item[];
 };
-const act = () => ({ replaceMisspelling: vi.fn(), addToDictionary: vi.fn(), openLink: vi.fn(), copyText: vi.fn(), copyImage: vi.fn() });
+const act = () => ({ replaceMisspelling: vi.fn(), addToDictionary: vi.fn(), openLink: vi.fn(), copyText: vi.fn(), copyImage: vi.fn(), goBack: vi.fn(), goForward: vi.fn(), reload: vi.fn(), canGoBack: false, canGoForward: false });
 const labels = (items: Item[]) => items.map((i) => i.label ?? i.type);
 
 describe('desktop right-click menu (26.12.8)', () => {
@@ -33,6 +33,16 @@ describe('desktop right-click menu (26.12.8)', () => {
     expect(a.addToDictionary).toHaveBeenCalledWith('recieve');
   });
 
+  it('offers Back, Forward, Reload and Select all on the page itself, as a browser does', () => {
+    const a = { ...act(), goBack: vi.fn(), goForward: vi.fn(), reload: vi.fn(), canGoBack: true, canGoForward: false };
+    const items = contextMenuTemplate({ selectionText: '', isEditable: false, editFlags: {} }, a as never);
+    expect(labels(items)).toEqual(['Back', 'Forward', 'Reload', 'separator', 'Select all']);
+    expect(items[0]!.enabled).toBe(true);
+    expect(items[1]!.enabled).toBe(false);
+    items[2]!.click!();
+    expect(a.reload).toHaveBeenCalled();
+  });
+
   it('opens and copies links, copies just the address of a mailto link, and copies pictures', () => {
     const a = act();
     const web = contextMenuTemplate({ linkURL: 'https://example.com/a', selectionText: '', editFlags: {} }, a);
@@ -44,7 +54,7 @@ describe('desktop right-click menu (26.12.8)', () => {
     mail[0]!.click!();
     expect(a.copyText).toHaveBeenLastCalledWith('ada@example.com');
     // Other link kinds aren't offered.
-    expect(labels(contextMenuTemplate({ linkURL: 'javascript:alert(1)', selectionText: '', editFlags: {} }, a))).toEqual(['Select all']);
+    expect(labels(contextMenuTemplate({ linkURL: 'javascript:alert(1)', selectionText: '', editFlags: {} }, a))).toEqual(['Back', 'Forward', 'Reload', 'separator', 'Select all']);
     const img = contextMenuTemplate({ mediaType: 'image', hasImageContents: true, x: 10, y: 20, selectionText: '', editFlags: {} }, a);
     expect(labels(img)).toEqual(['Copy image']);
     img[0]!.click!();

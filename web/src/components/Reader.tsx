@@ -73,6 +73,7 @@ import { downloadFile, downloadLabel, downloadPercent, isViewableImage, type Dow
 import { ImageViewer } from './ImageViewer';
 import { OriginalDialog } from './OriginalDialog';
 import { ContextMenu } from './MailboxMenu';
+import { copyText } from '../clipboard';
 
 /**
  * Plain-text body: React escapes everything; only http(s) URLs, mailto: links and email addresses
@@ -638,7 +639,12 @@ function MessageCard({
         <ContextMenu
           x={headMenu.x}
           y={headMenu.y}
-          items={[{ label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setShowOriginal(true) }]}
+          // The usual things first, then DreyMail's own (26.12.8).
+          items={[
+            ...(d?.from[0]?.address ? [{ label: "Copy sender's address", icon: <Copy size={15} />, onClick: () => void copyText(d.from[0]!.address) }] : []),
+            ...(d?.subject ? [{ label: 'Copy subject', icon: <Copy size={15} />, onClick: () => void copyText(d.subject) }] : []),
+            { label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setShowOriginal(true) },
+          ]}
           onClose={() => setHeadMenu(null)}
         />
       )}

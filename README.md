@@ -833,7 +833,9 @@ server…*) and then shows DreyMail in its own window:
   - **Windows:** it downloads the new installer and runs it.
 - **Right-click menu:** Copy for selected text, Cut/Copy/Paste while writing, spelling
   suggestions (and *Add to dictionary*), *Open link in browser* / *Copy link address* (*Copy email
-  address* for mail links) and *Copy image*.
+  address* for mail links), *Copy image*, and on the page itself *Back*, *Forward*, *Reload* and
+  *Select all*. A message in the list or its header offers *Copy sender's address*, *Copy
+  subject* and *Show original*.
 - Links in mail open in your normal browser; the window only shows your DreyMail server and its
   sign-in. *Help → Source code* links to this repository.
 

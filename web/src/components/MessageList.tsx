@@ -27,6 +27,7 @@ import type { Direction } from '../swipe';
 import { SwipeRow } from './SwipeRow';
 import { displayName, formatListDate, refKey, toRef } from '../util';
 import { ContextMenu } from './MailboxMenu';
+import { copyText } from '../clipboard';
 import { OriginalDialog } from './OriginalDialog';
 import { MoveMenu } from './MoveMenu';
 import { SnoozeMenu } from './SnoozeMenu';
@@ -118,7 +119,7 @@ function CodeChip({ subject, snippet }: { subject: string; snippet: string }) {
 export function MessageList(p: Props) {
   const [q, setQ] = useState(p.query);
   // Right-click on a row: Show original.
-  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; ref: MessageRef } | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; ref: MessageRef; m: ConversationRow } | null>(null);
   const [original, setOriginal] = useState<MessageRef | null>(null);
   const [panel, setPanel] = useState(false);
   const [saveName, setSaveName] = useState<string | null>(null);
@@ -444,7 +445,7 @@ export function MessageList(p: Props) {
                 // Text selected: the usual menu, with Copy (26.12.8).
                 if (window.getSelection()?.toString().trim()) return;
                 e.preventDefault();
-                setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m) });
+                setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m), m });
               }}
               style={marked && acc ? ({ ['--acct-color' as string]: acc.color } as React.CSSProperties) : undefined}
               className={`row ${marked && acc ? 'mailbox-marked' : ''} ${m.seen ? '' : 'unread'} ${isOpen ? 'selected' : ''} ${has(p.lastOpenKey) && !isOpen ? 'recent' : ''} ${p.checked.has(key) ? 'checked' : ''} ${p.unreadOnly && m.seen ? 'read-in-filter' : ''}`}
@@ -527,7 +528,13 @@ export function MessageList(p: Props) {
         <ContextMenu
           x={rowMenu.x}
           y={rowMenu.y}
-          items={[{ label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setOriginal(rowMenu.ref) }]}
+          // The usual things first, then DreyMail's own (26.12.8).
+          items={[
+            { label: 'Open', icon: <MailOpen size={15} />, onClick: () => p.onOpen(rowMenu.m) },
+            ...(rowMenu.m.from[0]?.address ? [{ label: "Copy sender's address", icon: <Copy size={15} />, onClick: () => void copyText(rowMenu.m.from[0]!.address) }] : []),
+            ...(rowMenu.m.subject ? [{ label: 'Copy subject', icon: <Copy size={15} />, onClick: () => void copyText(rowMenu.m.subject) }] : []),
+            { label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setOriginal(rowMenu.ref) },
+          ]}
           onClose={() => setRowMenu(null)}
         />
       )}

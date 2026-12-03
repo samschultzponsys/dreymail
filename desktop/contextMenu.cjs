@@ -4,7 +4,8 @@
 // The desktop app's right-click menu (26.12.8): Electron shows none of its own, so copying with
 // the mouse did nothing. Builds the menu template from Electron's context-menu params; no Electron
 // here, so it can be tested on its own. `act` performs the actions:
-//   replaceMisspelling(word), addToDictionary(word), openLink(url), copyText(text), copyImage(x, y)
+//   replaceMisspelling(word), addToDictionary(word), openLink(url), copyText(text), copyImage(x, y),
+//   goBack(), goForward(), reload(); and tells canGoBack, canGoForward.
 'use strict';
 
 function contextMenuTemplate(params, act) {
@@ -36,7 +37,14 @@ function contextMenuTemplate(params, act) {
   } else if ((params.selectionText || '').trim()) {
     items.push({ label: 'Copy', role: 'copy' });
   } else if (!items.length) {
-    items.push({ label: 'Select all', role: 'selectAll' });
+    // On the page itself, as in a browser: Back, Forward, Reload, Select all.
+    items.push(
+      { label: 'Back', enabled: !!act.canGoBack, click: () => act.goBack() },
+      { label: 'Forward', enabled: !!act.canGoForward, click: () => act.goForward() },
+      { label: 'Reload', click: () => act.reload() },
+      { type: 'separator' },
+      { label: 'Select all', role: 'selectAll' },
+    );
   }
   while (items.length && items[items.length - 1].type === 'separator') items.pop();
   return items;

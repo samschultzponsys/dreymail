@@ -213,6 +213,11 @@ function showContextMenu(params) {
     openLink: (url) => openExternal(url),
     copyText: (t) => clipboard.writeText(t),
     copyImage: (x, y) => wc.copyImageAt(x, y),
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    goBack: () => wc.navigationHistory.goBack(),
+    goForward: () => wc.navigationHistory.goForward(),
+    reload: () => wc.reload(),
   });
   if (items.length) Menu.buildFromTemplate(items).popup({ window: win, frame: params.frame ?? undefined });
 }
