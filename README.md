@@ -119,7 +119,8 @@
      Modified by samschultzponsys, 2026-12-02: v26.12.5 (phones: Attach reachable in the composer).
      Modified by samschultzponsys, 2026-12-02: v26.12.6 (Android app: several pictures attach at once).
      Modified by samschultzponsys, 2026-12-02: v26.12.7 (composer attachments: thumbnails, size checks, upload progress).
-     Modified by samschultzponsys, 2026-12-03: v26.12.8 (standard right-click menus). -->
+     Modified by samschultzponsys, 2026-12-03: v26.12.8 (standard right-click menus).
+     Modified by samschultzponsys, 2026-12-03: Android: attachments saved into Downloads and opened with a tap. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -863,6 +864,11 @@ browser to install apps when Android asks). It asks for your DreyMail server's a
   sends new mail as Android conversations, in the Conversations section above other apps
   (long-press one to make that mailbox a priority conversation). A mailbox that is just a color dot
   shows an envelope in its color, and the group's icon falls back to the mailbox's.
+- **Attachments go to Downloads.** Tapping an attachment saves it into the phone's Downloads
+  folder (with a notification when it's done, and its progress on the attachment). The attachment
+  then shows *Open*: tap it again to open the file in the app for its type (a PDF viewer,
+  Photos, …). In a browser, a saved PDF, picture, text, audio or video file opens in a new tab the
+  same way.
 - **Private.** Notifications are end-to-end encrypted to the phone (Web Push encryption,
   RFC 8291): Google relays only ciphertext.
 - **Updates built in.** The app checks for a newer release when it starts, when you come back to it

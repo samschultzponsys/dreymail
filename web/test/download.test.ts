@@ -1,13 +1,14 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-17: pictures for the image viewer.
+// Modified by samschultzponsys, 2026-12-03: the Android app's downloads; opening a saved file.
 
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AttachmentView } from '../../shared/types';
 import { AttachmentChip } from '../src/components/Reader';
-import { downloadFile, downloadLabel, fetchAttachmentBlob, isViewableImage, type DownloadState } from '../src/download';
+import { downloadFile, downloadLabel, fetchAttachmentBlob, isViewableImage, type AndroidDownloads, type DownloadState } from '../src/download';
 
 /** A response whose body arrives in the given chunks. */
 function streamed(chunks: string[], headers: Record<string, string> = {}): Response {
@@ -132,5 +133,63 @@ describe('attached pictures (image viewer)', () => {
   it('gives null when the download fails', async () => {
     const fetchStub = (async () => new Response(JSON.stringify({ error: 'Message gone' }), { status: 404 })) as typeof fetch;
     expect(await fetchAttachmentBlob('/x', 'image/png', () => {}, { fetch: fetchStub })).toBeNull();
+  });
+});
+
+describe('downloading in the Android app (26.12.9)', () => {
+  const phone = (statuses: object[]) => {
+    const calls: unknown[][] = [];
+    let i = 0;
+    const android: AndroidDownloads = {
+      download: (...a: unknown[]) => (calls.push(a), 7),
+      downloadStatus: () => JSON.stringify(statuses[Math.min(i++, statuses.length - 1)]),
+      openDownload: vi.fn(() => true),
+    };
+    return { android, calls };
+  };
+
+  it('has the phone download it into Downloads, shows its progress, then opens it with a tap', async () => {
+    vi.useFakeTimers();
+    try {
+      const { android, calls } = phone([{ status: 'running', received: 0, total: -1 }, { status: 'running', received: 50, total: 100 }, { status: 'done', received: 100, total: 100 }]);
+      const states: DownloadState[] = [];
+      const done = downloadFile('https://mail.example.com/api/attachment?x', 'report.pdf', (s) => states.push(s), { android, mimeType: 'application/pdf' });
+      await vi.runAllTimersAsync();
+      await done;
+      expect(calls).toEqual([['https://mail.example.com/api/attachment?x', 'report.pdf', 'application/pdf']]);
+      expect(states.map((s) => s.status)).toEqual(['preparing', 'receiving', 'done']);
+      expect(downloadLabel(states[1]!)).toBe('50%');
+      const last = states.at(-1)!;
+      expect(downloadLabel(last)).toBe('Open');
+      expect(last.status === 'done' && last.open?.()).toBe(true);
+      expect(android.openDownload).toHaveBeenCalledWith(7);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says so when the phone refuses or the download fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const refused: DownloadState[] = [];
+      await downloadFile('https://elsewhere.example/x', 'x.pdf', (s) => refused.push(s), { android: { download: () => -1, downloadStatus: () => '{}', openDownload: () => false } });
+      expect(refused.at(-1)).toMatchObject({ status: 'error' });
+      const { android } = phone([{ status: 'failed' }]);
+      const failed: DownloadState[] = [];
+      const p = downloadFile('https://mail.example.com/api/attachment?x', 'x.pdf', (s) => failed.push(s), { android });
+      await vi.runAllTimersAsync();
+      await p;
+      expect(failed.at(-1)).toEqual({ status: 'error', message: 'The download failed' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the browser way (fetch, then save) outside the app', async () => {
+    const states: DownloadState[] = [];
+    const saved: string[] = [];
+    await downloadFile('/api/attachment?x', 'a.txt', (s) => states.push(s), { android: null, fetch: async () => streamed(['hi']), save: (_b, f) => saved.push(f) });
+    expect(saved).toEqual(['a.txt']);
+    expect(states.at(-1)).toEqual({ status: 'done' });
   });
 });

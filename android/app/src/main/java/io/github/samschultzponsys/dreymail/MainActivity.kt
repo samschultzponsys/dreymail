@@ -3,6 +3,7 @@
 // Modified by samschultzponsys, 2026-11-19: the conversation-notifications setting in the bridge; which icon on each side (11.5).
 // Modified by samschultzponsys, 2026-11-19: Back asks the web app, so it stays within the mailbox you are in.
 // Modified by samschultzponsys, 2026-12-02: picking several files to attach hands all of them to the page (not none).
+// Modified by samschultzponsys, 2026-12-03: attachments download into Downloads through the bridge, with progress, and open with a tap.
 
 package io.github.samschultzponsys.dreymail
 
@@ -11,6 +12,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -32,6 +34,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.MimeTypeMap
 import android.widget.EditText
 import android.widget.FrameLayout
 import com.google.firebase.messaging.FirebaseMessaging
@@ -321,6 +324,71 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun changeServer() {
             if (onServer()) runOnUiThread { askForServer() }
+        }
+
+        /**
+         * An attachment downloaded into Downloads with the login cookie (26.12.9). The page used to
+         * hand over the file as a blob: link, which Android's download manager can't fetch, so
+         * nothing was saved. Only addresses on the server. Returns the download's id, or -1.
+         */
+        @JavascriptInterface
+        fun download(url: String, filename: String, mimeType: String): Long {
+            if (!onServer() || originOf(url) != serverOrigin()) return -1
+            return runCatching {
+                val name = URLUtil.guessFileName(url, "attachment; filename=\"${filename.replace("\"", "")}\"", mimeType)
+                val req = DownloadManager.Request(Uri.parse(url))
+                    .addRequestHeader("cookie", CookieManager.getInstance().getCookie(url))
+                    .addRequestHeader("x-dreymail", "1")
+                    .setMimeType(mimeType.ifBlank { "application/octet-stream" })
+                    .setTitle(name)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+                getSystemService(DownloadManager::class.java).enqueue(req)
+            }.getOrDefault(-1)
+        }
+
+        /** JSON { status: running | done | failed | gone, received, total }: how a download() is going. */
+        @JavascriptInterface
+        fun downloadStatus(id: Long): String {
+            val out = JSONObject().put("status", "gone").put("received", 0).put("total", -1)
+            if (!onServer()) return out.toString()
+            runCatching {
+                getSystemService(DownloadManager::class.java).query(DownloadManager.Query().setFilterById(id))?.use { c ->
+                    if (!c.moveToFirst()) return@use
+                    val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    out.put("status", when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> "done"
+                        DownloadManager.STATUS_FAILED -> "failed"
+                        else -> "running"
+                    })
+                    out.put("received", c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)))
+                    out.put("total", c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)))
+                }
+            }
+            return out.toString()
+        }
+
+        /** Opens a finished download() in the app for its type. False when no app on the phone opens it. */
+        @JavascriptInterface
+        fun openDownload(id: Long): Boolean {
+            if (!onServer()) return false
+            val dm = getSystemService(DownloadManager::class.java)
+            val uri = runCatching { dm.getUriForDownloadedFile(id) }.getOrNull() ?: return false
+            var type = runCatching { dm.getMimeTypeForDownloadedFile(id) }.getOrNull()
+            if (type.isNullOrBlank() || type == "application/octet-stream") {
+                // The server sends attachments as octet-stream: go by the file's extension instead.
+                val name = runCatching {
+                    dm.query(DownloadManager.Query().setFilterById(id))?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) else null }
+                }.getOrNull() ?: ""
+                type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "*/*"
+            }
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            return try {
+                startActivity(intent)
+                true
+            } catch (e: ActivityNotFoundException) {
+                false
+            }
         }
     }
 }

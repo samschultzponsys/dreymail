@@ -16,6 +16,7 @@
 // Modified by samschultzponsys, 2026-11-24: conversations newest first (or oldest first, a setting); pictures fill in after the message shows.
 // Modified by samschultzponsys, 2026-11-30: Show original (toolbar button; right-click on a message header).
 // Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
+// Modified by samschultzponsys, 2026-12-03: a downloaded attachment opens with another tap; the Android app saves it into Downloads.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -423,13 +424,33 @@ export function AttachmentChip({
   const start = () => {
     if (active) return;
     clearTimeout(resetTimer.current);
-    void downloadFile(url, a.filename, (s) => {
-      setState(s);
-      // "Saved" and errors fade back to the normal chip after a while.
-      if (s.status === 'done' || s.status === 'error') resetTimer.current = setTimeout(() => setState({ status: 'idle' }), s.status === 'done' ? 4000 : 8000);
-    });
+    // Downloaded already (26.12.9): a tap opens it (the Android app's saved file, or a tab).
+    if (state.status === 'done' && state.open) {
+      if (!state.open()) {
+        setState({ status: 'error', message: 'Nothing on this device opens this kind of file' });
+        resetTimer.current = setTimeout(() => setState({ status: 'idle' }), 8000);
+      }
+      return;
+    }
+    void downloadFile(
+      url,
+      a.filename,
+      (s) => {
+        setState(s);
+        // "Saved" and errors fade back to the normal chip after a while; a file that opens stays "Open".
+        if ((s.status === 'done' && !s.open) || s.status === 'error') resetTimer.current = setTimeout(() => setState({ status: 'idle' }), s.status === 'done' ? 4000 : 8000);
+      },
+      { mimeType: a.mimeType },
+    );
   };
-  const title = state.status === 'error' ? `Couldn't download ${a.filename}: ${state.message}` : active ? `Downloading ${a.filename}…` : `${a.filename} (${a.mimeType})`;
+  const title =
+    state.status === 'error'
+      ? `Couldn't download ${a.filename}: ${state.message}`
+      : active
+        ? `Downloading ${a.filename}…`
+        : state.status === 'done' && state.open
+          ? `Open ${a.filename}`
+          : `${a.filename} (${a.mimeType})`;
   const stateIcon = active ? (
     <LoaderCircle size={14} className="spin" />
   ) : state.status === 'done' ? (

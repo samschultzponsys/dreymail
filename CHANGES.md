@@ -13,6 +13,23 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Fix: attachments downloaded in the Android app were saved nowhere.** The page fetched the
+  file and handed it over as a `blob:` link, which Android's download manager can't fetch, so it
+  was dropped while the attachment said "Saved". Now the app downloads the attachment itself,
+  straight from the server with your sign-in, into the phone's **Downloads** folder (a
+  notification when done), and the attachment shows its progress. Apps from before this release
+  save through a plain link to the file instead, which they handle.
+- **A downloaded attachment opens with another tap:** it then shows *Open*; in the Android app
+  that opens the saved file in the app for its type (by its extension when the server sent no
+  type), and says so when nothing on the phone opens it. In a browser, a saved PDF, picture,
+  text, audio or video file opens in a new tab (other types, which could run scripts on the page,
+  don't).
+- Changed: `android/app/src/main/java/io/github/samschultzponsys/dreymail/MainActivity.kt`
+  (`download`, `downloadStatus`, `openDownload` on the bridge), `web/src/download.ts`,
+  `web/src/components/Reader.tsx`, `web/test/download.test.ts`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-03 (v26.12.8): standard right-click menus
 
 - **Right-click menu in the desktop app:** Electron shows no menu of its own, so right-clicking
