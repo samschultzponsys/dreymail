@@ -3,6 +3,7 @@
 // Modified by samschultzponsys, 2026-11-13: DreyMail cyan first in the preset account colours; more presets.
 // Modified by samschultzponsys, 2026-11-17: formatDelay for send delays.
 // Modified by samschultzponsys, 2026-11-17: formatSize goes up to GB.
+// Modified by samschultzponsys, 2026-12-04: dates formatted with reused formatters (much faster).
 
 import type { Address, MessageRef, MessageSummary } from '../../shared/types';
 
@@ -23,19 +24,33 @@ export function formatAddress(a: Address): string {
 
 export const displayName = (a: Address | undefined) => (a ? a.name || a.address : '');
 
+/**
+ * Date formatters made once and reused (26.12): toLocaleString() with options builds a new one on
+ * every call, which made drawing the list and each opened message noticeably slower on phones.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function fmt(options: Intl.DateTimeFormatOptions): { format: (d: Date) => string } {
+  const key = JSON.stringify(options);
+  let f = formatters.get(key);
+  if (!f) formatters.set(key, (f = new Intl.DateTimeFormat(undefined, options)));
+  const formatter = f;
+  // A message with a broken date: "Invalid Date" as before, where format() would throw.
+  return { format: (d) => (Number.isNaN(d.getTime()) ? 'Invalid Date' : formatter.format(d)) };
+}
+
 export function formatListDate(iso: string, now = new Date()): string {
   const d = new Date(iso);
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return fmt({ hour: '2-digit', minute: '2-digit' }).format(d);
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  if (now.getTime() - d.getTime() < 6 * 86400e3 && d < now) return d.toLocaleDateString(undefined, { weekday: 'short' });
-  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  if (now.getTime() - d.getTime() < 6 * 86400e3 && d < now) return fmt({ weekday: 'short' }).format(d);
+  if (d.getFullYear() === now.getFullYear()) return fmt({ month: 'short', day: 'numeric' }).format(d);
+  return fmt({ year: 'numeric', month: 'short', day: 'numeric' }).format(d);
 }
 
 export const formatFullDate = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  fmt({ weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

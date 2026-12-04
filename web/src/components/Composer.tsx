@@ -11,6 +11,7 @@
 // Modified by samschultzponsys, 2026-12-02: phones: the bottom buttons wrap so Attach stays in view; Attach in the title bar while typing.
 // Modified by samschultzponsys, 2026-12-02: the attachments' total size, a warning over 20 MB, and no upload over the server's limit.
 // Modified by samschultzponsys, 2026-12-02: attachments under the message (also while typing): picture thumbnails, file chips, upload progress.
+// Modified by samschultzponsys, 2026-12-04: opens faster: keyboard room set on the composer only when it changes; editor set up once per page.
 
 import {
   ArrowDown,
@@ -72,6 +73,9 @@ export interface ComposerInit {
   /** Ask for a read receipt (DreyMail). */
   readReceipt?: boolean;
 }
+
+/** defaultParagraphSeparator is set once per page (26.12). */
+let paragraphsSet = false;
 
 function Tool({ title, cmd, arg, children, onRun }: { title: string; cmd?: string; arg?: string; children: ReactNode; onRun?: () => void }) {
   return (
@@ -151,13 +155,22 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   }, []);
   // Where the page doesn't shrink for the on-screen keyboard (phone browsers), the composer ends
   // above it instead of behind it.
+  // Set on the composer itself and only when they change (26.12): set on the page's root, every
+  // opening restyled the whole app.
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const vv = window.visualViewport;
-    if (!vv) return;
-    const root = document.documentElement;
+    const el = box.current;
+    if (!vv || !el) return;
+    let last = '';
     const update = () => {
-      root.style.setProperty('--keyboard-inset', `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`);
-      root.style.setProperty('--viewport-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+      const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const top = Math.max(0, Math.round(vv.offsetTop));
+      const now = `${inset} ${top}`;
+      if (now === last || (!last && !inset && !top)) return; // unchanged, or the CSS default (0)
+      last = now;
+      el.style.setProperty('--keyboard-inset', `${inset}px`);
+      el.style.setProperty('--viewport-top', `${top}px`);
     };
     update();
     vv.addEventListener('resize', update);
@@ -165,8 +178,6 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     return () => {
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
-      root.style.removeProperty('--keyboard-inset');
-      root.style.removeProperty('--viewport-top');
     };
   }, []);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -180,7 +191,11 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
 
   useEffect(() => {
     // Enter starts a new <div> line, not a <p> (which every mail client shows with a blank line around it).
-    document.execCommand('defaultParagraphSeparator', false, 'div');
+    // A setting of the page: once is enough (each call restyled the page, 26.12).
+    if (!paragraphsSet) {
+      document.execCommand('defaultParagraphSeparator', false, 'div');
+      paragraphsSet = true;
+    }
     if (editor.current) editor.current.innerHTML = init.html;
     sigShown.current = undefined;
     if (init.to) {
@@ -378,6 +393,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
 
   return (
     <div
+      ref={box}
       className={`composer ${maximized ? 'maximized' : ''} ${typing ? 'typing' : ''} ${selecting ? 'selecting' : ''}`}
       style={fromPalette as CSSProperties}
       onKeyDown={(e) => {

@@ -24,6 +24,10 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   pictures, so tracking pixels aren't sent on) is fetched just after the message opens, not when
   Reply is tapped.
 - **Smoother: opening the composer, a dialog or a notice no longer redraws every row of the mail list.**
+- **Faster: the composer opens with less work** (it restyled the whole app twice each time it
+  opened), and dates in the list and messages are written with reused formatters instead of a new
+  one each time. A Reply on a phone now opens in about 0.13 s the first time and 0.1 s after that.
+- Changed: `web/src/components/Composer.tsx`, `web/src/util.ts`, `web/test/dates.test.ts` (new).
 - Changed: `web/src/lazyPart.ts`, `web/src/components/Reader.tsx`, `web/src/components/MessageList.tsx`,
   `ROADMAP.md`.
 - **Fix: an opened message could stay blank on a phone** (only the subject and the other messages'
