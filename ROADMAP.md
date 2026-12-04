@@ -216,12 +216,12 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,
       restart; checked against the release's SHA-256 (26.11.7).
 - [x] Android: attachments are saved into Downloads (they were lost) with progress, and open with a
-      second tap; in a browser, saved PDFs, pictures and text open in a tab (Unreleased).
+      second tap; in a browser, saved PDFs, pictures and text open in a tab (26.12.9).
 - [x] An opened message never stays blank on a phone: requests no longer wait for the device to
-      report being online; a spinner until it loads, Try again when it can't (Unreleased).
+      report being online; a spinner until it loads, Try again when it can't (26.12.9).
 - [x] Snappier phone taps: the first Reply/dialog opens without React's suspense wait, the quoted
-      copy is fetched ahead, and list rows don't redraw for unrelated changes (Unreleased).
-- [x] The composer opens without restyling the whole app; reused date formatters (Unreleased).
+      copy is fetched ahead, and list rows don't redraw for unrelated changes (26.12.9).
+- [x] The composer opens without restyling the whole app; reused date formatters (26.12.9).
 - [x] Desktop right-click menu: copy, cut/paste, spelling suggestions, links, pictures, Back/Forward/Reload; DreyMail's own menus lead with Copy sender's address and Copy subject (26.12.8).
 - [x] The flatpak updates in one click too: installed with the host's flatpak, then a restart
       (26.12.2).

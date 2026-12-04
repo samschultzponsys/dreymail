@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-04 (v26.12.9): Android downloads, no blank messages, faster Reply
 
 - **Faster: the first Reply, Settings or other dialog after starting.** These parts of the app are
   downloaded in the background, but the first opening of each still paused for up to 0.3 s (React
