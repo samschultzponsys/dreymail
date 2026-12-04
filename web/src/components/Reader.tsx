@@ -17,6 +17,7 @@
 // Modified by samschultzponsys, 2026-11-30: Show original (toolbar button; right-click on a message header).
 // Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
 // Modified by samschultzponsys, 2026-12-03: a downloaded attachment opens with another tap; the Android app saves it into Downloads.
+// Modified by samschultzponsys, 2026-12-04: an opened message never stays blank: a spinner until it loads, Try again on an error.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -670,12 +671,20 @@ function MessageCard({
         />
       )}
       {showOriginal && <OriginalDialog messageRef={msgRef} onClose={() => setShowOriginal(false)} />}
-      {q.isLoading && (
+      {/* Until it arrives, whatever holds the request up: never a blank card (26.12). */}
+      {!d && !q.error && (
         <div className="center">
           <div className="spinner" />
         </div>
       )}
-      {q.error && <div className="banner error">{(q.error as Error).message}</div>}
+      {q.error && (
+        <div className="banner error msg-error">
+          <span>{(q.error as Error).message}</span>
+          <button className="btn" disabled={q.isFetching} onClick={() => void q.refetch()}>
+            {q.isFetching ? 'Trying…' : 'Try again'}
+          </button>
+        </div>
+      )}
       {d && (
         <>
           {buttons.length > 0 && buttonStyle.place === 'bar' && (

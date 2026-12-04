@@ -15,6 +15,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ## Unreleased
 
+- **Fix: an opened message could stay blank on a phone** (only the subject and the other messages'
+  names showed). When the phone briefly reported being offline (switching Wi-Fi, mobile data or a
+  VPN), the app held every new request until the phone said it was online again, which didn't
+  always happen, and the message card showed nothing while it waited. Requests now always go out;
+  the card shows a spinner until the message arrives, and if the server can't be reached it says
+  so with a **Try again** button.
+- Changed: `web/src/main.tsx`, `web/src/api.ts`, `web/src/components/Reader.tsx`,
+  `web/src/styles.css`, `ROADMAP.md`.
 - **Fix: attachments downloaded in the Android app were saved nowhere.** The page fetched the
   file and handed it over as a `blob:` link, which Android's download manager can't fetch, so it
   was dropped while the attachment said "Saved". Now the app downloads the attachment itself,

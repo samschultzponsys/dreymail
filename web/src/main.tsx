@@ -5,6 +5,7 @@
 // Modified by samschultzponsys, 2026-11-15: Sign in with Google for Gmail.
 // Modified by samschultzponsys, 2026-11-15: message after connecting single sign-on.
 // Modified by samschultzponsys, 2026-11-16: links to other sites never replace the app.
+// Modified by samschultzponsys, 2026-12-04: requests never wait for the device to report being online.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
@@ -59,7 +60,10 @@ if (opened) {
 }
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } },
+  // networkMode 'always' (26.12): a phone's "offline" signal (a Wi-Fi, mobile data or VPN switch) held
+  // every new request until an "online" signal that didn't always come, so an opened message stayed
+  // blank. Now requests always go out, and a real lack of connection shows as an error instead.
+  defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1, networkMode: 'always' }, mutations: { networkMode: 'always' } },
 });
 
 createRoot(document.getElementById('root')!).render(

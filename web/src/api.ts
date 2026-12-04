@@ -27,6 +27,7 @@
 // Modified by samschultzponsys, 2026-11-30: Show original (message source).
 // Modified by samschultzponsys, 2026-12-02: a reverse proxy refusing a large upload (413) gets a message that says so.
 // Modified by samschultzponsys, 2026-12-02: sending and saving drafts report upload progress.
+// Modified by samschultzponsys, 2026-12-04: a request that can't reach the server says so plainly.
 
 import type { AiConnectionView } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -125,7 +126,13 @@ export async function request<T>(method: string, url: string, body?: unknown, si
     const pre = takePreload(url);
     if (pre) res = await pre.catch(() => null);
   }
-  res ??= await fetch(url, { method, headers, body: payload, credentials: 'same-origin', signal });
+  try {
+    res ??= await fetch(url, { method, headers, body: payload, credentials: 'same-origin', signal });
+  } catch (err) {
+    // A cancelled request stays a cancellation; anything else means the server wasn't reached.
+    if ((err as Error).name === 'AbortError') throw err;
+    throw new Error("Can't reach DreyMail right now. Check your connection and try again.");
+  }
   if (!res.ok) {
     let msg = res.statusText;
     let stale = false;
