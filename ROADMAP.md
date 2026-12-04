@@ -222,9 +222,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Snappier phone taps: the first Reply/dialog opens without React's suspense wait, the quoted
       copy is fetched ahead, and list rows don't redraw for unrelated changes (26.12.9).
 - [x] The composer opens without restyling the whole app; reused date formatters (26.12.9).
-- [x] Codes: picked from what the message shows; first in notifications, with a Copy button on Android (Unreleased).
-- [x] Clean notification previews (no "&nbsp;" runs or invisible padding) (Unreleased).
-- [x] The first messages of the list and those around the open one fetched into the app ahead (Unreleased).
+- [x] Codes: picked from what the message shows; first in notifications, with a Copy button on Android (26.12.10).
+- [x] Clean notification previews (no "&nbsp;" runs or invisible padding) (26.12.10).
+- [x] The first messages of the list and those around the open one fetched into the app ahead (26.12.10).
 - [x] Desktop right-click menu: copy, cut/paste, spelling suggestions, links, pictures, Back/Forward/Reload; DreyMail's own menus lead with Copy sender's address and Copy subject (26.12.8).
 - [x] The flatpak updates in one click too: installed with the host's flatpak, then a restart
       (26.12.2).

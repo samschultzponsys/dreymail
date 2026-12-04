@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-04 (v26.12.10): the right codes, code-first notifications, messages fetched ahead
 
 - **Fix: the wrong one-time code could be picked** (a member number near a "code" word, a number
   in a link). Codes are now found in what the message shows (its HTML) before its plain-text
