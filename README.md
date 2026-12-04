@@ -121,7 +121,8 @@
      Modified by samschultzponsys, 2026-12-02: v26.12.7 (composer attachments: thumbnails, size checks, upload progress).
      Modified by samschultzponsys, 2026-12-03: v26.12.8 (standard right-click menus).
      Modified by samschultzponsys, 2026-12-03: Android: attachments saved into Downloads and opened with a tap.
-     Modified by samschultzponsys, 2026-12-04: v26.12.9 (Android downloads, no blank messages, faster Reply). -->
+     Modified by samschultzponsys, 2026-12-04: v26.12.9 (Android downloads, no blank messages, faster Reply).
+     Modified by samschultzponsys, 2026-12-04: codes first in notifications with a Copy button; messages fetched ahead. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -395,7 +396,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
 - **Inbox tabs** (off by default): Personal, Updates and Newsletters, sorted automatically from the
   mail's own headers without AI. Turn them on in Settings → General.
 - **One-time codes:** sign-in and verification codes get a copy button, on the message row and in
-  the open message.
+  the open message. With notifications that show the message's text, the code comes first, and the
+  Android app's notification has a **Copy** button for it.
 - **Unsubscribe** with one click on mailing-list mail (DreyMail does it for you where the sender
   supports it). **Block sender** sends an address or a whole domain to Junk, now and in future;
   manage blocked senders in Settings → General. In Junk, **Not spam** (in the message's toolbar,

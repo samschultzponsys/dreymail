@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-15: calendar invitations in the message detail.
 // Modified by samschultzponsys, 2026-11-18: importance and read-receipt requests of a message.
 // Modified by samschultzponsys, 2026-11-21: a text/plain part that is really HTML is shown as HTML.
+// Modified by samschultzponsys, 2026-12-04: the code is taken from what the message shows (its HTML) when it has one.
 
 import { looksLikeHtml } from '../imap/snippet.js';
 import { convert } from 'html-to-text';
@@ -12,7 +13,7 @@ import PostalMime from 'postal-mime';
 import type { Address as PmAddress, Attachment, Email } from 'postal-mime';
 import type { Address, AttachmentView, DomainName, MessageDetail } from '../../../shared/types.js';
 import { sanitizeEmailHtml, type SanitizeOptions } from './sanitize.js';
-import { findCode } from '../../../shared/codes.js';
+import { findCode, mightHaveCode } from '../../../shared/codes.js';
 import { parseUnsubscribe } from '../../../shared/unsubscribe.js';
 import { findInvite, inviteView } from '../calendar/invites.js';
 
@@ -163,7 +164,7 @@ export function buildMessageDetail(email: ParsedEmail, meta: DetailMeta, opts: D
     remoteContentLoaded: opts.allowRemote,
     senderDomain: opts.allowlist?.senderDomain ?? null,
     unsubscribe: unsubscribeOf(email),
-    code: findCode(email.subject ?? '', plainText ?? ''),
+    code: codeOf(email.subject ?? '', plainText ?? '', sourceHtml),
     invite: safeInvite(email),
     imagesAllowedBy: opts.allowlist?.allowedBy ?? null,
     allowlistSkipped: opts.allowlist?.skipped ?? null,
@@ -172,4 +173,19 @@ export function buildMessageDetail(email: ParsedEmail, meta: DetailMeta, opts: D
     // Asked for a read receipt that wasn't answered yet ($MDNSent, RFC 3503), and not your own mail.
     receiptTo: receiptTo && !meta.flags.has('$MDNSent') && !meta.flags.has('\\Draft') ? receiptTo : null,
   };
+}
+
+const HTML_AS_TEXT = { wordwrap: false as const, selectors: [{ selector: 'a', options: { ignoreHref: true } }, { selector: 'img', format: 'skip' }, { selector: 'style', format: 'skip' }, { selector: 'head', format: 'skip' }] };
+
+/**
+ * The one-time code (26.12): looked for in what the message shows (its HTML, as text), and only in
+ * its plain-text version when it has no HTML or nothing was found there. Senders' plain-text
+ * versions can differ from what is shown (a member number where the code is).
+ */
+function codeOf(subject: string, plainText: string, sourceHtml: string): string | null {
+  if (sourceHtml && mightHaveCode(subject, plainText || sourceHtml)) {
+    const shown = findCode(subject, convert(sourceHtml.slice(0, 200_000), HTML_AS_TEXT));
+    if (shown) return shown;
+  }
+  return findCode(subject, plainText);
 }

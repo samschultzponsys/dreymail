@@ -3,6 +3,7 @@
 // Modified by samschultzponsys, 2026-11-15: mailbox icons.
 // Modified by samschultzponsys, 2026-11-15: your own picture as a mailbox icon.
 // Modified by samschultzponsys, 2026-11-16: notifications can show the start of the message.
+// Modified by samschultzponsys, 2026-12-04: a one-time code leads the notification.
 
 import type { Address, NotificationContent } from '../../../shared/types.js';
 
@@ -16,6 +17,8 @@ export interface NewMail {
   messageId?: string | null;
   /** The start of the message's text, fetched only when notifications show it. */
   snippet?: string;
+  /** A one-time code in it (sign-in, verification), found with the preview (26.12). */
+  code?: string | null;
 }
 
 /** A snoozed message that is back in INBOX. Its new UID is null if the server didn't report it. */
@@ -36,6 +39,8 @@ export interface NotificationPayload {
   url: string;
   /** Unread count for the app icon badge, if known. */
   badge?: number;
+  /** A one-time code in the message: first in the notification, and a Copy button in the Android app (26.12). */
+  code?: string;
   /** The mailbox's colour and icon (a 24x24 SVG path), for the service worker to draw (DreyMail). */
   color?: string;
   iconPath?: string;
@@ -91,9 +96,14 @@ export function buildNotification(
     const m = newest[0]!;
     const subject = clip(m.subject) || '(no subject)';
     const snippet = content === 'preview' && m.snippet ? clipLines(m.snippet, 1000) : '';
+    // A sign-in code is what you open the notification for: it comes first (26.12). Only where the
+    // notification shows the message's text anyway.
+    const code = content === 'preview' && m.code ? m.code : undefined;
+    const text = snippet ? `${subject}\n${snippet}` : subject;
     return {
       title: content === 'minimal' ? 'New message' : senderName(m.from),
-      body: content === 'minimal' ? accountName : snippet ? `${subject}\n${snippet}` : subject,
+      body: content === 'minimal' ? accountName : code ? `Code ${code}\n${text}` : text,
+      ...(code ? { code } : {}),
       tag: `${account.id}:${m.uid}`,
       url: `/?open=${encodeURIComponent(account.id)}.${m.uidValidity}.${m.uid}`,
     };

@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-19: notifications as conversations, with the mailbox's icon on the left.
 // Modified by samschultzponsys, 2026-11-19: which icon on each side: the mailbox's, its group's or its color (11.5).
+// Modified by samschultzponsys, 2026-12-04: a Copy code button when the message holds a one-time code.
 
 package io.github.samschultzponsys.dreymail
 
@@ -226,6 +227,15 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .apply { d["badge"]?.toIntOrNull()?.let { setNumber(it) } }
+            .apply {
+                // A sign-in code: copied with one tap, without opening the app (26.12).
+                val code = d["code"]?.takeIf { it.isNotBlank() }
+                if (code != null) {
+                    val copy = Intent(context, CopyCodeReceiver::class.java).putExtra(CopyCodeReceiver.EXTRA_CODE, code)
+                    val copyPending = PendingIntent.getBroadcast(context, "copy:$tag".hashCode(), copy, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    addAction(0, "Copy $code", copyPending)
+                }
+            }
             .build()
         m.notify(tag, 0, n)
     }

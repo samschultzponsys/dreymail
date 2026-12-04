@@ -41,6 +41,7 @@
 // Modified by samschultzponsys, 2026-11-25: the loading screen doesn't wait for the folder list.
 // Modified by samschultzponsys, 2026-11-25: Settings, Calendar, the composer and other windows load when first needed.
 // Modified by samschultzponsys, 2026-11-25: startup time reported; the list kept on this device cleared when signing out.
+// Modified by samschultzponsys, 2026-12-04: the first messages of the list and those around the open one fetched into the app ahead.
 
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -83,7 +84,7 @@ import { removesFromList, swipeToAction, type Direction, type UndoStep } from '.
 import { formatSnoozeTime } from './snooze';
 import { planRun, runFor, runSpeed, SLIDE_MS, slideKeyframes, type PaneView } from './squirrel';
 import { refKey, toRef } from './util';
-import { rowRefs, warm } from './warm';
+import { prefetchMessages, rowRefs, warm } from './warm';
 import { lazyPart, preloadParts } from './lazyPart';
 import { clearSnapshot, setSnapshotUser } from './listSnapshot';
 
@@ -524,8 +525,21 @@ export function App() {
     if (!open) return;
     const i = rowIndex(open);
     if (i === -1) return;
-    warm([rows[i + 1], rows[i + 2], rows[i - 1]].flatMap((r) => (r ? rowRefs(r) : [])));
-  }, [open, rows, rowIndex]);
+    const around = [rows[i + 1], rows[i + 2], rows[i - 1]].flatMap((r) => (r ? rowRefs(r) : []));
+    warm(around);
+    // Into the app too, so moving on to one of them shows it at once (26.12).
+    prefetchMessages(qc, around.slice(0, 4));
+  }, [open, rows, rowIndex, qc]);
+
+  // The top of the list, fetched ahead into the app once it shows (26.12): opening one of the
+  // first messages doesn't wait for the server.
+  const topKeys = rows.slice(0, 8).map((r) => refKey(r.thread.at(-1) ?? r)).join(' ');
+  useEffect(() => {
+    if (!topKeys) return;
+    const id = window.setTimeout(() => prefetchMessages(qc, rows.slice(0, 8).map((r) => toRef(r.thread.at(-1) ?? r))), 1000);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the top rows change
+  }, [topKeys, qc]);
 
   const runUndo = useCallback(
     async (steps: UndoStep[]) => {

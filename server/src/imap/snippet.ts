@@ -2,10 +2,12 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-16: longer previews that keep their paragraphs (notifications).
 // Modified by samschultzponsys, 2026-11-21: HTML sent as text/plain is read as HTML in previews.
+// Modified by samschultzponsys, 2026-12-04: previews without HTML references written as text or invisible padding.
 
 import type { MessageStructureObject } from 'imapflow';
 import { convert } from 'html-to-text';
 import { joinSurrogateReferences } from '../mail/sanitize.js';
+import { readableText } from '../../../shared/previewText.js';
 
 export interface TextPart {
   part: string;
@@ -128,6 +130,8 @@ export function snippetFromPart(raw: Buffer, part: TextPart, alreadyDecoded = fa
       ],
     });
   }
+  // "&zwnj;&nbsp;" written as text and invisible preview padding read as nothing (26.12).
+  text = readableText(text);
   const length = opts.length ?? SNIPPET_LENGTH;
   if (opts.keepLines) {
     // Longer previews (notifications): keep the paragraphs, and stop where the signature or the

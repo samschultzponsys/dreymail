@@ -1,6 +1,8 @@
 // DreyMail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
+// Modified by samschultzponsys, 2026-12-04: the one-time code goes to the app (its Copy button).
+
 // Firebase Cloud Messaging (HTTP v1) for the DreyMail Android app. The server watches the inboxes
 // with IMAP IDLE (instant) and wakes the phone through FCM, the same way Spark and Gmail do.
 // Messages are data-only: the app builds the notification itself, so each account gets its own
@@ -133,6 +135,7 @@ export function fcmData(payload: NotificationPayload | ClearPayload, account: { 
     accountId: account?.id ?? '',
     accountName: account?.name ?? '',
     color: account?.color ?? '#22d3ee',
+    ...(payload.code ? { code: payload.code } : {}),
     ...(typeof payload.badge === 'number' ? { badge: String(payload.badge) } : {}),
   };
 }

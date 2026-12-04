@@ -13,6 +13,30 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Fix: the wrong one-time code could be picked** (a member number near a "code" word, a number
+  in a link). Codes are now found in what the message shows (its HTML) before its plain-text
+  version, numbers in links, addresses and after "#" are never taken, and of several numbers the
+  one on a line of its own or right after "code:" wins.
+- **Fix: notifications full of "&zwnj;&nbsp;" and similar.** Marketing mail pads its preview with
+  invisible characters, often written out as HTML references in its plain-text version; previews in
+  notifications and the list now read without them.
+- **Codes first in notifications:** when notifications show the message's text, a sign-in code
+  leads (*Code 123227*), and the Android app adds a **Copy 123227** button that copies it without
+  opening the app (marked sensitive, so Android doesn't preview it).
+- **Faster opening, like Gmail and Outlook:** the first eight messages of the list and the ones
+  around the open message are fetched into the app ahead (two at a time, when idle; not with the
+  device's data saver on), so tapping one shows it without waiting for the server. With 150 ms of
+  network delay: about 80 ms instead of 240 ms.
+- Changed: `shared/codes.ts`, `shared/previewText.ts` (new), `server/src/mail/parse.ts`,
+  `server/src/imap/snippet.ts`, `server/src/imap/pool.ts`, `server/src/push/notify.ts`,
+  `server/src/push/fcm.ts`, `web/src/warm.ts`, `web/src/App.tsx`,
+  `android/app/src/main/java/io/github/samschultzponsys/dreymail/Notifier.kt`,
+  `android/app/src/main/java/io/github/samschultzponsys/dreymail/CopyCodeReceiver.kt` (new),
+  `android/app/src/main/AndroidManifest.xml`, `server/test/codes.test.ts` (new), `README.md`,
+  `ROADMAP.md`.
+
 ## 2026-12-04 (v26.12.9): Android downloads, no blank messages, faster Reply
 
 - **Faster: the first Reply, Settings or other dialog after starting.** These parts of the app are

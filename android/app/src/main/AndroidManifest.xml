@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- DreyMail. Copyright (C) 2026 samschultzponsys.
-     Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE. -->
+     Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+     Modified by samschultzponsys, 2026-12-04: the Copy code button of notifications. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -55,5 +56,9 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- A notification's Copy code button (26.12). -->
+        <receiver
+            android:name=".CopyCodeReceiver"
+            android:exported="false" />
     </application>
 </manifest>

@@ -11,6 +11,7 @@
 // Modified by samschultzponsys, 2026-11-25: an older folder list is used at once while a fresh one is fetched.
 // Modified by samschultzponsys, 2026-11-25: at most so many connections per mailbox; extra ones close after a minute unused.
 // Modified by samschultzponsys, 2026-11-27: slow sign-ins and waits for a connection logged.
+// Modified by samschultzponsys, 2026-12-04: a one-time code found for the new-mail notification.
 
 import type { ImapFlow, ListResponse, MailboxObject } from 'imapflow';
 import type { ServerEvent } from '../../../shared/types.js';
@@ -18,9 +19,12 @@ import type { AccountSecret, Store } from '../db.js';
 import type { NewMail } from '../push/notify.js';
 import { connectImap, MailServerError } from './connect.js';
 import { fetchSnippets } from './summary.js';
+import { findCode } from '../../../shared/codes.js';
 
 /** How much of a new message's text a notification preview shows (the payload has room for it). */
 const NOTIFICATION_PREVIEW_CHARS = 1000;
+/** Text looked through for a one-time code (26.12). */
+const NOTIFICATION_CODE_CHARS = 5000;
 
 /** Signing in, or waiting for a connection and folder, longer than this is logged (DreyMail 26.11). */
 const SLOW_MS = 2000;
@@ -615,8 +619,12 @@ export class ImapPool {
         try {
           const withParts = await client.fetchAll(String(unread[0]!.uid), { uid: true, bodyStructure: true }, { uid: true });
           // Enough for an expanded notification (about 1,000 characters), keeping its paragraphs.
-          const snippet = (await fetchSnippets(client, withParts, { bytes: 16_384, length: NOTIFICATION_PREVIEW_CHARS, keepLines: true })).get(unread[0]!.uid);
-          if (snippet) unread[0]!.snippet = snippet;
+          // More text than is shown, so a code further down is found too (26.12).
+          const snippet = (await fetchSnippets(client, withParts, { bytes: 16_384, length: NOTIFICATION_CODE_CHARS, keepLines: true })).get(unread[0]!.uid);
+          if (snippet) {
+            unread[0]!.snippet = snippet.slice(0, NOTIFICATION_PREVIEW_CHARS);
+            unread[0]!.code = findCode(unread[0]!.subject, snippet);
+          }
         } catch (err) {
           this.opts.log?.('notification preview failed', { accountId, error: (err as Error).message });
         }
