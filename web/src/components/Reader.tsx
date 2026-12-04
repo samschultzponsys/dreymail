@@ -18,6 +18,7 @@
 // Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
 // Modified by samschultzponsys, 2026-12-03: a downloaded attachment opens with another tap; the Android app saves it into Downloads.
 // Modified by samschultzponsys, 2026-12-04: an opened message never stays blank: a spinner until it loads, Try again on an error.
+// Modified by samschultzponsys, 2026-12-04: the copy a reply quotes is fetched ahead, so Reply opens at once.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -229,6 +230,14 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
     retry,
   });
   const d = q.data;
+
+  // With its pictures loaded, a reply quotes a copy without them (quotableDetail): fetched ahead once
+  // the message is shown, so Reply doesn't wait for the server (26.12).
+  useEffect(() => {
+    if (!d?.remoteContentLoaded) return;
+    const id = window.setTimeout(() => void qc.prefetchQuery({ queryKey: ['message', refKey(d), 'block'], queryFn: () => api.message(d, 'block'), staleTime: 5 * 60_000 }), 300);
+    return () => window.clearTimeout(id);
+  }, [d, qc]);
 
   // Mark the conversation read when opened (once per opening).
   const marked = useRef('');

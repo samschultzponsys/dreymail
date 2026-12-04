@@ -15,6 +15,17 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ## Unreleased
 
+- **Faster: the first Reply, Settings or other dialog after starting.** These parts of the app are
+  downloaded in the background, but the first opening of each still paused for up to 0.3 s (React
+  holds back a part that had to load, even when its file is already there). Now a part that's
+  already downloaded opens at once: the first Reply on a phone went from about 0.47 s to 0.2 s.
+  The Android app benefits most, since it restarts whenever the phone frees memory.
+- **Faster: Reply on a message with its pictures loaded.** The copy a reply quotes (without the
+  pictures, so tracking pixels aren't sent on) is fetched just after the message opens, not when
+  Reply is tapped.
+- **Smoother: opening the composer, a dialog or a notice no longer redraws every row of the mail list.**
+- Changed: `web/src/lazyPart.ts`, `web/src/components/Reader.tsx`, `web/src/components/MessageList.tsx`,
+  `ROADMAP.md`.
 - **Fix: an opened message could stay blank on a phone** (only the subject and the other messages'
   names showed). When the phone briefly reported being offline (switching Wi-Fi, mobile data or a
   VPN), the app held every new request until the phone said it was online again, which didn't

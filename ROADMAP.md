@@ -219,6 +219,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       second tap; in a browser, saved PDFs, pictures and text open in a tab (Unreleased).
 - [x] An opened message never stays blank on a phone: requests no longer wait for the device to
       report being online; a spinner until it loads, Try again when it can't (Unreleased).
+- [x] Snappier phone taps: the first Reply/dialog opens without React's suspense wait, the quoted
+      copy is fetched ahead, and list rows don't redraw for unrelated changes (Unreleased).
 - [x] Desktop right-click menu: copy, cut/paste, spelling suggestions, links, pictures, Back/Forward/Reload; DreyMail's own menus lead with Copy sender's address and Copy subject (26.12.8).
 - [x] The flatpak updates in one click too: installed with the host's flatpak, then a restart
       (26.12.2).

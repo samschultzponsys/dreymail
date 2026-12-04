@@ -13,11 +13,12 @@
 // Modified by samschultzponsys, 2026-11-25: a row's message fetched ahead while the mouse rests on it.
 // Modified by samschultzponsys, 2026-11-30: right-click a row for Show original.
 // Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
+// Modified by samschultzponsys, 2026-12-04: a row's contents redraw only when that row changes.
 
 import { MailboxIcon } from './MailboxIcon';
 import { PaneResizer } from './PaneResizer';
 import { AlarmClock, ArrowDown, CircleAlert, Archive, Bookmark, Check, Copy, FileCode2, Inbox, Plus, Flag, FolderInput, Mail, MailCheck, MailOpen, Menu, Paperclip, PenSquare, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Star, Trash2, X, Reply } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { findCode } from '../../../shared/codes';
 import { CATEGORY_TABS, type MailCategory } from '../../../shared/categories';
 import { filterChips, filterCount, hasFilters, scopeOf, withoutFilter, withoutScope, withScope, type SearchFilters, type SearchScope } from '../../../shared/search';
@@ -116,8 +117,91 @@ function CodeChip({ subject, snippet }: { subject: string; snippet: string }) {
   );
 }
 
+/**
+ * What a row shows (26.12): drawn again only when its message or its state changes, not every time
+ * the app redraws (opening the composer, a dialog or a toast redrew every row of the list).
+ */
+const RowBody = memo(function RowBody({
+  m,
+  who,
+  acc,
+  marked,
+  checked,
+  onCheck,
+}: {
+  m: ConversationRow;
+  who: string;
+  acc: AccountView | undefined;
+  marked: boolean;
+  checked: boolean;
+  onCheck: (m: MessageSummary, on: boolean) => void;
+}) {
+  return (
+    <>
+    {marked && acc && <span className="acct-bar" style={{ background: acc.color }} title={acc.name} />}
+    <div className="row-check" onClick={(e) => e.stopPropagation()}>
+      <input type="checkbox" checked={checked} onChange={(e) => onCheck(m, e.target.checked)} aria-label="Select" />
+    </div>
+    <div className="row-main">
+      <div className="row-top">
+        <span className="row-from">
+          {m.draft && <span style={{ color: 'var(--danger)', fontWeight: 600 }}>Draft </span>}
+          {who}
+          {m.thread.length > 1 && <span className="row-count">{m.thread.length}</span>}
+        </span>
+        {m.importance === 'high' && (
+          <span className="ind importance-high" title="High importance">
+            <CircleAlert size={13} />
+          </span>
+        )}
+        {m.importance === 'low' && (
+          <span className="ind" title="Low importance">
+            <ArrowDown size={13} />
+          </span>
+        )}
+        {m.answered && <Reply size={13} className="ind" />}
+        {m.hasAttachments && <Paperclip size={13} className="ind" />}
+        {m.flagged && <Star size={13} className="flag" fill="currentColor" />}
+        {m.labels?.map((l) => (
+          <span key={l} className="row-label" title={`Label: ${l === 'INBOX' ? 'Inbox' : l}`}>
+            {l === 'INBOX' ? 'Inbox' : l.split('/').pop()}
+          </span>
+        ))}
+        {m.followUp?.due && (
+          <span className={`row-due ${Date.parse(m.followUp.due) < Date.now() ? 'overdue' : ''}`} title={`Follow up by ${new Date(m.followUp.due).toLocaleString()}`}>
+            Due {formatSnoozeTime(m.followUp.due)}
+          </span>
+        )}
+        {m.snoozedUntil ? (
+          <span className="row-date snoozed" title={`Snoozed until ${new Date(m.snoozedUntil).toLocaleString()}`}>
+            <AlarmClock size={12} /> {formatSnoozeTime(m.snoozedUntil)}
+          </span>
+        ) : (
+          <span className="row-date">{formatListDate(m.date)}</span>
+        )}
+      </div>
+      <div className="row-subject">
+        {marked && acc && (
+          <span className="row-mailbox" title={`In ${acc.name}`}>
+            <MailboxIcon icon={acc.icon} image={acc.iconImage} color={acc.color} size={12} />
+            {acc.name}
+          </span>
+        )}
+        <span>{m.subject || '(no subject)'}</span>
+      </div>
+      {m.snippet && <div className="row-snippet">{m.snippet}</div>}
+      <CodeChip subject={m.subject} snippet={m.snippet} />
+    </div>
+    </>
+  );
+});
+
 export function MessageList(p: Props) {
   const [q, setQ] = useState(p.query);
+  // The same function every time, so rows' contents aren't redrawn for a new one (RowBody).
+  const onCheckLatest = useRef(p.onCheck);
+  onCheckLatest.current = p.onCheck;
+  const onCheck = useCallback((m: MessageSummary, on: boolean) => onCheckLatest.current(m, on), []);
   // Right-click on a row: Show original.
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; ref: MessageRef; m: ConversationRow } | null>(null);
   const [original, setOriginal] = useState<MessageRef | null>(null);
@@ -454,60 +538,7 @@ export function MessageList(p: Props) {
                 else p.onOpen(m);
               }}
             >
-              {marked && acc && <span className="acct-bar" style={{ background: acc.color }} title={acc.name} />}
-              <div className="row-check" onClick={(e) => e.stopPropagation()}>
-                <input type="checkbox" checked={p.checked.has(key)} onChange={(e) => p.onCheck(m, e.target.checked)} aria-label="Select" />
-              </div>
-              <div className="row-main">
-                <div className="row-top">
-                  <span className="row-from">
-                    {m.draft && <span style={{ color: 'var(--danger)', fontWeight: 600 }}>Draft </span>}
-                    {who}
-                    {m.thread.length > 1 && <span className="row-count">{m.thread.length}</span>}
-                  </span>
-                  {m.importance === 'high' && (
-                    <span className="ind importance-high" title="High importance">
-                      <CircleAlert size={13} />
-                    </span>
-                  )}
-                  {m.importance === 'low' && (
-                    <span className="ind" title="Low importance">
-                      <ArrowDown size={13} />
-                    </span>
-                  )}
-                  {m.answered && <Reply size={13} className="ind" />}
-                  {m.hasAttachments && <Paperclip size={13} className="ind" />}
-                  {m.flagged && <Star size={13} className="flag" fill="currentColor" />}
-                  {m.labels?.map((l) => (
-                    <span key={l} className="row-label" title={`Label: ${l === 'INBOX' ? 'Inbox' : l}`}>
-                      {l === 'INBOX' ? 'Inbox' : l.split('/').pop()}
-                    </span>
-                  ))}
-                  {m.followUp?.due && (
-                    <span className={`row-due ${Date.parse(m.followUp.due) < Date.now() ? 'overdue' : ''}`} title={`Follow up by ${new Date(m.followUp.due).toLocaleString()}`}>
-                      Due {formatSnoozeTime(m.followUp.due)}
-                    </span>
-                  )}
-                  {m.snoozedUntil ? (
-                    <span className="row-date snoozed" title={`Snoozed until ${new Date(m.snoozedUntil).toLocaleString()}`}>
-                      <AlarmClock size={12} /> {formatSnoozeTime(m.snoozedUntil)}
-                    </span>
-                  ) : (
-                    <span className="row-date">{formatListDate(m.date)}</span>
-                  )}
-                </div>
-                <div className="row-subject">
-                  {marked && acc && (
-                    <span className="row-mailbox" title={`In ${acc.name}`}>
-                      <MailboxIcon icon={acc.icon} image={acc.iconImage} color={acc.color} size={12} />
-                      {acc.name}
-                    </span>
-                  )}
-                  <span>{m.subject || '(no subject)'}</span>
-                </div>
-                {m.snippet && <div className="row-snippet">{m.snippet}</div>}
-                <CodeChip subject={m.subject} snippet={m.snippet} />
-              </div>
+              <RowBody m={m} who={who} acc={acc} marked={marked} checked={p.checked.has(key)} onCheck={onCheck} />
             </SwipeRow>
           );
         })}
