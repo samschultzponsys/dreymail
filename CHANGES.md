@@ -13,6 +13,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Today stands out in the calendar.** In the month view today's cell is tinted and outlined in the
+  accent color with a bigger day number and a **Today** tag; in the week and day views its header
+  and whole column are tinted and outlined, and the red "now" line is thicker with a dot; in the
+  agenda, today's row is highlighted and tagged. (`web/src/components/CalendarDialog.tsx`,
+  `web/src/styles.css`)
+
 ## 2026-12-04 (v26.12.10): the right codes, code-first notifications, messages fetched ahead
 
 - **Fix: the wrong one-time code could be picked** (a member number near a "code" word, a number

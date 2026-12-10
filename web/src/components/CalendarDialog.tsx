@@ -10,6 +10,7 @@
 // Modified by samschultzponsys, 2026-11-23: names of your own for calendars; colors that follow the mailbox; Microsoft 365 group calendars.
 // Modified by samschultzponsys, 2026-11-18: drag events to another time or day in the week and day views; show-as.
 // Modified by samschultzponsys, 2026-12-01: a dragged event with guests asks whether to send them the update; drag in the month view and all-day row; why group calendars are missing.
+// Modified by samschultzponsys, 2026-12-10: today stands out: a "Today" tag, a tinted, outlined cell and column.
 // Modified by samschultzponsys, 2026-12-02: a drag sends only the new time; a failed move says so.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -407,6 +408,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
               >
                 {d.getDate()}
               </button>
+              {k === today && <span className="cal-today-tag">Today</span>}
               {items.slice(0, 3).map((o) => chip(o, true))}
               {items.length > 3 && (
                 <button
@@ -432,7 +434,10 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
         {days.length === 0 && <div className="muted">Nothing in the next {AGENDA_DAYS} days.</div>}
         {days.map((d) => (
           <div key={keyOf(d)} className="cal-agenda-day">
-            <div className={`cal-agenda-date ${keyOf(d) === today ? 'today' : ''}`}>{d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</div>
+            <div className={`cal-agenda-date ${keyOf(d) === today ? 'today' : ''}`}>
+              {keyOf(d) === today && <span className="cal-today-tag">Today</span>}
+              {d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+            </div>
             <div className="cal-agenda-items">
               {(byDay.get(keyOf(d)) ?? []).map((o) => (
                 <button key={`${o.id}-${o.occurrenceStart}`} className="cal-agenda-item" onClick={() => open(o)}>
@@ -471,7 +476,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
           ))}
           <div className="cal-tg-label muted">All day</div>
           {days.map((d) => (
-            <div key={keyOf(d)} data-drop={d.getTime()} className={`cal-tg-allday ${chipDrag?.over === d.getTime() ? 'drop-here' : ''}`}>
+            <div key={keyOf(d)} data-drop={d.getTime()} className={`cal-tg-allday ${keyOf(d) === today ? 'today' : ''} ${chipDrag?.over === d.getTime() ? 'drop-here' : ''}`}>
               {(byDay.get(keyOf(d)) ?? []).filter((o) => o.allDay).map((o) => chip(o, true))}
             </div>
           ))}
@@ -670,7 +675,7 @@ function DayColumn({
   };
   const now = Date.now();
   return (
-    <div className="cal-tg-col" ref={col} data-day={dayStart}>
+    <div className={`cal-tg-col ${now >= dayStart && now < dayEnd ? 'today' : ''}`} ref={col} data-day={dayStart}>
       {Array.from({ length: 24 }, (_, h) => (
         <div key={h} className="cal-tg-slot" onClick={() => onNew(h)} />
       ))}
