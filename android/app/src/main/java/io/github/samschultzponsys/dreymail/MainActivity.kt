@@ -5,6 +5,7 @@
 // Modified by samschultzponsys, 2026-12-02: picking several files to attach hands all of them to the page (not none).
 // Modified by samschultzponsys, 2026-12-03: attachments download into Downloads through the bridge, with progress, and open with a tap.
 // Modified by samschultzponsys, 2026-12-14: a notification tapped while the app is open goes to its message without reloading the app.
+// Modified by samschultzponsys, 2026-12-14: its own page when the server can't be reached (no proxy error pages), retrying by itself.
 
 package io.github.samschultzponsys.dreymail
 
@@ -32,7 +33,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.MimeTypeMap
@@ -86,6 +89,9 @@ class MainActivity : Activity() {
                 val url = request.url.toString()
                 return when {
                     url.startsWith("mailto:") -> { openMailto(url); true }
+                    // The "can't reach the server" page's buttons (26.12.18).
+                    url.startsWith("dreymail-app://retry") -> { retryServer(request.url.getQueryParameter("attempt")?.toIntOrNull() ?: 1); true }
+                    url.startsWith("dreymail-app://server") -> { askForServer(); true }
                     // The app and its sign-in (an OIDC provider and back) load here.
                     url.startsWith("http://") || url.startsWith("https://") -> false
                     else -> { openExternal(url); true }
@@ -98,6 +104,21 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 currentOrigin = originOf(url)
+            }
+
+            // The server can't be reached (26.12.18): DreyMail's own page, not the WebView's error
+            // page or the reverse proxy's "502 Bad Gateway". With a copy of the app kept on the phone
+            // (the web app's service worker) the app opens offline instead and this isn't reached.
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame && originOf(request.url.toString()) == serverOrigin()) showUnreachable(error.description?.toString() ?: "", 0)
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                val code = response.statusCode
+                val gateway = code == 502 || code == 503 || code == 504 || code in 520..530
+                if (request.isForMainFrame && gateway && originOf(request.url.toString()) == serverOrigin()) {
+                    showUnreachable("The server in front of DreyMail answered $code.", 0)
+                }
             }
         }
 
@@ -195,6 +216,36 @@ class MainActivity : Activity() {
 
     private fun openExternal(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
+    /** DreyMail's page while the server can't be reached: counts down, then asks to try again (dreymail-app://retry). */
+    private fun showUnreachable(detail: String, attempt: Int) {
+        val wait = minOf(60, 5 shl minOf(attempt, 4))
+        val esc = { t: String -> t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") }
+        val html = UNREACHABLE_PAGE
+            .replace("{SERVER}", esc(Prefs.serverUrl(this) ?: ""))
+            .replace("{DETAIL}", esc(detail))
+            .replace("{WAIT}", wait.toString())
+            .replace("{NEXT}", (attempt + 1).toString())
+        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+    }
+
+    /** Asks the server first (off the main thread); loads it once it answers, else the page again with a longer wait. */
+    private fun retryServer(attempt: Int) {
+        val origin = serverOrigin() ?: return askForServer()
+        Thread {
+            val detail = try {
+                val c = java.net.URL("$origin/auth/methods").openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 10_000
+                c.readTimeout = 10_000
+                val code = c.responseCode
+                c.disconnect()
+                if (code == 502 || code == 503 || code == 504 || code in 520..530) "The server in front of DreyMail answered $code." else null
+            } catch (e: Exception) {
+                e.message ?: "No answer."
+            }
+            runOnUiThread { if (detail == null) web.loadUrl(Prefs.serverUrl(this)!!) else showUnreachable(detail, attempt) }
+        }.start()
     }
 
     private fun askForServer() {
@@ -406,3 +457,28 @@ class MainActivity : Activity() {
         }
     }
 }
+
+/** Shown while the server can't be reached (26.12.18). {SERVER}, {DETAIL}, {WAIT} and {NEXT} are filled in. */
+private const val UNREACHABLE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: light dark; --bg: #f6f6f4; --card: #fff; --text: #1d1d1b; --muted: #6b6a65; --border: #d3d2cc; }
+@media (prefers-color-scheme: dark) { :root { --bg: #141517; --card: #1b1c1f; --text: #ececea; --muted: #a1a09a; --border: #383940; } }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; padding: 20px; box-sizing: border-box; }
+.card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; text-align: center; box-sizing: border-box; }
+h1 { margin: 0 0 6px; font-size: 20px; } p { margin: 0 0 10px; color: var(--muted); }
+.server { font-family: monospace; color: var(--text); word-break: break-all; } .detail { font-size: 13px; }
+.countdown { margin: 14px 0 4px; font-weight: 600; }
+a { display: block; margin-top: 10px; padding: 11px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--text); }
+a.primary { border: 0; background: #22d3ee; color: #141b34; }
+</style></head><body><div class="card">
+<h1>Can't reach your DreyMail server</h1>
+<p class="server">{SERVER}</p><p class="detail">{DETAIL}</p>
+<p>It may be restarting or updating, or the phone may be offline. DreyMail opens by itself as soon as the server answers.</p>
+<div class="countdown" id="c"></div>
+<a class="primary" href="dreymail-app://retry?attempt={NEXT}">Try again now</a>
+<a href="dreymail-app://server">Connect to a different server…</a>
+</div><script>
+var left = {WAIT};
+function tick() { document.getElementById('c').textContent = 'Trying again in ' + left + ' s…'; if (left-- <= 0) location.href = 'dreymail-app://retry?attempt={NEXT}'; else setTimeout(tick, 1000); }
+tick();
+</script></body></html>"""

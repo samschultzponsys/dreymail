@@ -9,9 +9,11 @@
 // default in the installed app (Android, desktop, an installed web app), off in a browser tab,
 // where others may use the computer. Only for the same person; never in a device backup; gone
 // when signing out or switching it off.
+// Since 26.12.18 also who you are, your mailboxes and their folders, so the app opens with the mail
+// kept here while the server can't be reached (offline.ts).
 
 import type { Query, QueryClient } from '@tanstack/react-query';
-import type { ListResponse, MessageDetail } from '../../shared/types';
+import type { AccountFolders, AccountView, ListResponse, Me, MessageDetail } from '../../shared/types';
 import { runningAsApp } from './install';
 
 const ON_KEY = 'dreymail.instantList';
@@ -147,16 +149,16 @@ export function clearSnapshot() {
     .catch(() => undefined);
 }
 
-function keep(k: string, at: number, data: unknown) {
-  if (!userId || !instantListOn()) return;
+function keep(k: string, at: number, data: unknown, user = userId) {
+  if (!user || !instantListOn()) return;
   const was = mem.get(k);
-  if (was && was.user === userId && was.at === at) return;
+  if (was && was.user === user && was.at === at) return;
   try {
     if (JSON.stringify(data).length > MAX_CHARS) return;
   } catch {
     return;
   }
-  mem.set(k, { k, user: userId, at, data });
+  mem.set(k, { k, user, at, data });
   dirty.add(k);
   timer ??= setTimeout(flush, WRITE_DELAY_MS);
 }
@@ -217,6 +219,12 @@ export function saveMessage(key: string, d: MessageDetail, at = Date.now()) {
 export function restoreMessages(qc: QueryClient) {
   if (!userId || !instantListOn()) return;
   for (const e of mem.values()) {
+    // Mailboxes and folders (26.12.18): the sidebar is there while the server can't be reached.
+    if (e.user === userId && Date.now() - e.at <= MAX_AGE_MS && (e.k === 'app:accounts' || e.k.startsWith('app:folders:'))) {
+      const queryKey = e.k === 'app:accounts' ? ['accounts'] : ['folders', e.k.slice('app:folders:'.length)];
+      if (qc.getQueryData(queryKey) === undefined) qc.setQueryData(queryKey, e.data, { updatedAt: e.at });
+      continue;
+    }
     if (!e.k.startsWith('msg:') || e.user !== userId || Date.now() - e.at > MAX_AGE_MS) continue;
     const queryKey = ['message', e.k.slice(4), 'auto'];
     if (qc.getQueryData(queryKey) === undefined) qc.setQueryData(queryKey, e.data, { updatedAt: e.at });
@@ -227,11 +235,39 @@ export function restoreMessages(qc: QueryClient) {
 export function noteQuery(query: Query) {
   const key = query.queryKey;
   const { data, dataUpdatedAt } = query.state;
+  // Who is signed in: kept with their own id (the person isn't set yet when it first arrives).
+  if (key[0] === 'me' && key.length === 1 && data) {
+    const me = data as Me;
+    if (me.id) keep('app:me', dataUpdatedAt, me, me.id);
+    return;
+  }
   if (!data || !userId) return;
   if (key[0] === 'messages' && key[3] === '' && (key[5] ?? '') === '') {
     const page = (data as { pages?: ListResponse[] }).pages?.[0];
     if (page) saveSnapshot(key, page, dataUpdatedAt);
   } else if (key[0] === 'message' && key[2] === 'auto' && typeof key[1] === 'string') {
     saveMessage(key[1], data as MessageDetail, dataUpdatedAt);
+  } else if (key[0] === 'accounts' && key.length === 1) {
+    keep('app:accounts', dataUpdatedAt, data as AccountView[]);
+  } else if (key[0] === 'folders' && typeof key[1] === 'string' && key.length === 2) {
+    keep(`app:folders:${key[1]}`, dataUpdatedAt, data as AccountFolders);
   }
+}
+
+/**
+ * Who was signed in last, as kept on this device (26.12.18): the app opens with it, and the mail
+ * kept here, while the server can't be reached. Only when mail is kept on this device.
+ */
+export async function keptMe(): Promise<Me | undefined> {
+  if (!instantListOn()) return undefined;
+  await loadDeviceMail();
+  const e = mem.get('app:me');
+  return e && Date.now() - e.at <= MAX_AGE_MS ? (e.data as Me) : undefined;
+}
+
+/** Mailboxes (`app:accounts`) or a mailbox's folders (`app:folders:<id>`) kept on this device, for the person signed in. */
+export function keptFor<T>(k: string): T | undefined {
+  if (!userId || !instantListOn()) return undefined;
+  const e = mem.get(k);
+  return e && e.user === userId && Date.now() - e.at <= MAX_AGE_MS ? (e.data as T) : undefined;
 }

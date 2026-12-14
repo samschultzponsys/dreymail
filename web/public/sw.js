@@ -3,13 +3,119 @@
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
 // Modified by samschultzponsys, 2026-11-15: notification icon drawn in the mailbox's colour with its icon.
 // Modified by samschultzponsys, 2026-11-15: your own picture as a mailbox icon.
+// Modified by samschultzponsys, 2026-12-14: keeps a copy of the app itself, for when the server can't be reached.
 
-// DreyMail service worker: phone/desktop notifications only. It deliberately has no fetch handler
-// and caches nothing, so the app stays a thin client that always talks to the server.
+// DreyMail service worker: phone/desktop notifications, and (26.12.18) a copy of the app itself (its
+// page and its files, never mail or anything from /api) for when the server can't be reached. The
+// page always comes from the server when it answers; the copy is only used when it doesn't (no
+// connection, or the reverse proxy saying 502/503/504 because DreyMail is down). The app then
+// opens with the mail kept on this device (web/src/offline.ts).
 // The payload formats are NotificationPayload and ClearPayload in server/src/push/notify.ts.
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// The page the app was opened with came before this worker: keep a copy straight away.
+self.addEventListener('activate', (event) => event.waitUntil(Promise.all([self.clients.claim(), refreshPage()])));
+
+async function refreshPage() {
+  try {
+    const res = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' });
+    if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) await keepPage(res);
+  } catch {
+    /* offline now: kept next time */
+  }
+}
+
+const SHELL = 'dreymail-page-v1';
+const FILES = 'dreymail-files-v1';
+const PAGE_KEY = '/__dreymail_page';
+const gateway = (status) => status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (/^\/(api|auth)(\/|$)/.test(url.pathname) || url.pathname === '/sw.js') return;
+  if (req.mode === 'navigate') event.respondWith(page(event));
+  else if (/^\/(assets|icons)\//.test(url.pathname)) event.respondWith(file(req));
+});
+
+/** The app's page: from the server whenever it answers, else the copy kept from last time. */
+async function page(event) {
+  const req = event.request;
+  const kept = async () => (await caches.open(SHELL)).match(PAGE_KEY);
+  let res;
+  try {
+    res = await fetch(req);
+  } catch (err) {
+    const copy = await kept();
+    if (copy) return copy;
+    throw err;
+  }
+  if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+    event.waitUntil(keepPage(res.clone()).catch(() => {}));
+    return res;
+  }
+  if (gateway(res.status) && !(res.headers.get('content-type') || '').includes('json')) return (await kept()) || res;
+  return res;
+}
+
+// The page's files (each version has its own names): kept as they load, dropped once a new
+// version's page no longer names them.
+async function file(req) {
+  const cache = await caches.open(FILES);
+  try {
+    const res = await fetch(req);
+    if (res.ok) await cache.put(req, res.clone()).catch(() => {});
+    return res;
+  } catch (err) {
+    const copy = await cache.match(req);
+    if (copy) return copy;
+    throw err;
+  }
+}
+
+async function keepPage(res) {
+  const html = await res.clone().text();
+  const shell = await caches.open(SHELL);
+  const before = await shell.match(PAGE_KEY);
+  const changed = !before || (await before.text()) !== html;
+  await shell.put(PAGE_KEY, res);
+  const named = new Set([...html.matchAll(/["'(](\/assets\/[^"'()\s?#]+)/g)].map((m) => m[1]));
+  const files = await caches.open(FILES);
+  if (changed) {
+    // A new version: its own files stay (and the icons), the old version's go.
+    for (const key of await files.keys()) {
+      const p = new URL(key.url).pathname;
+      if (p.startsWith('/assets/') && !named.has(p) && !(await isNewer(files, key))) await files.delete(key);
+    }
+  }
+  // The files the page names, and the parts of the app they load later (a dialog, the editor):
+  // about a megabyte in all, so everything opens without the server.
+  for (const p of [...named]) {
+    if (!p.endsWith('.js')) continue;
+    const r = (await files.match(p)) || (await fetch(p).catch(() => null));
+    const text = r && r.ok ? await r.clone().text() : '';
+    for (const m of text.matchAll(/["'`](?:\.?\/)?(assets\/[^"'`\s]+\.(?:js|css))["'`]/g)) named.add('/' + m[1]);
+    for (const m of text.matchAll(/["'`]\.\/([^"'`\s/]+\.(?:js|css))["'`]/g)) named.add('/assets/' + m[1]);
+  }
+  for (const p of named) {
+    if (await files.match(p)) continue;
+    try {
+      const r = await fetch(p);
+      if (r.ok) await files.put(p, r);
+    } catch {
+      /* fetched when the page loads it */
+    }
+  }
+}
+
+/** Kept within the last day: a file the new version loaded itself (a part of it opened later). */
+async function isNewer(cache, key) {
+  const res = await cache.match(key);
+  const date = Date.parse(res?.headers.get('date') || '');
+  return Number.isFinite(date) && Date.now() - date < 86_400_000;
+}
 
 function sameOriginPath(url) {
   try {

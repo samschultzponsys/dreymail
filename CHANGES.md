@@ -13,6 +13,31 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **The apps keep going while the server is down, and never show a proxy's error page.** When
+  the DreyMail server can't be reached (no answer, or the reverse proxy in front of it answering
+  502, 503, 504 or Cloudflare's 520-530 with a page that isn't DreyMail's), the app goes offline:
+  it opens with a copy of itself kept by the service worker and the mail kept on this device (who
+  you are, your mailboxes and folders, the lists you looked at, the messages you opened), shows an
+  *Offline* banner, keeps asking the server (5 s, then up to every 30 s, at once when the network
+  or window comes back) and switches back online by itself, fetching everything fresh. A message
+  kept on the device shows without an error over it. DreyMail's own 502 (a mail server failed) is
+  still an ordinary error. The service worker, which until now only showed notifications, keeps
+  the app's page and its files (all of them, about 1 MB, so later parts open too; never mail or
+  anything under `/api` or `/auth`); the page always comes from the server when it answers.
+- **The desktop app's own page when the server can't be reached,** instead of the reverse proxy's
+  "502 Bad Gateway" or a message box: it counts down and tries again by itself (5 s, doubling up
+  to a minute), checks that DreyMail answers before loading it, and offers *Try again now* and
+  *Connect to a different server…*. The Android app does the same. With nothing kept on the
+  device, the web app shows *Can't reach DreyMail right now* and tries again by itself too.
+- Files: `web/src/offline.ts` (new), `web/src/components/Offline.tsx` (new), `web/src/api.ts`,
+  `web/src/hooks.ts`, `web/src/listSnapshot.ts`, `web/src/App.tsx`, `web/src/components/Reader.tsx`,
+  `web/src/styles.css`, `web/public/sw.js`, `web/test/offline.test.ts` (new),
+  `desktop/main.cjs`, `desktop/unreachable.html` (new), `desktop/electron-builder.yml`,
+  `android/app/src/main/java/io/github/samschultzponsys/dreymail/MainActivity.kt`, `README.md`,
+  `ROADMAP.md`.
+
 ## 2026-12-14 (v26.12.17): the desktop apps run DreyMail by themselves; updates wait for their file
 
 - **The desktop apps run DreyMail by themselves, without a server.** On first start (or *DreyMail →

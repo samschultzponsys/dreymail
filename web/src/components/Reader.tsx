@@ -19,6 +19,7 @@
 // Modified by samschultzponsys, 2026-12-03: a downloaded attachment opens with another tap; the Android app saves it into Downloads.
 // Modified by samschultzponsys, 2026-12-04: an opened message never stays blank: a spinner until it loads, Try again on an error.
 // Modified by samschultzponsys, 2026-12-04: the copy a reply quotes is fetched ahead, so Reply opens at once.
+// Modified by samschultzponsys, 2026-12-14: no error over a message kept on this device while offline.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -27,6 +28,7 @@ import { ReadReceipt } from './ReadReceipt';
 import { printMessage } from '../print';
 import { FollowUpMenu } from './FollowUpMenu';
 import { fetchJson } from '../api';
+import { unreachable } from '../offline';
 import {
   AlarmClock,
   Archive,
@@ -686,7 +688,8 @@ function MessageCard({
           <div className="spinner" />
         </div>
       )}
-      {q.error && (
+      {/* Offline with the message kept on this device: the offline banner says so, not an error here (26.12.18). */}
+      {q.error && !(d && unreachable(q.error)) && (
         <div className="banner error msg-error">
           <span>{(q.error as Error).message}</span>
           <button className="btn" disabled={q.isFetching} onClick={() => void q.refetch()}>

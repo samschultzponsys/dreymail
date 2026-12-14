@@ -9,9 +9,10 @@
 // Modified by samschultzponsys, 2026-12-03: a right-click menu (copy, paste, links, pictures, spelling).
 // Modified by samschultzponsys, 2026-12-14: an update is offered once its file is attached; checks every 6 hours.
 // Modified by samschultzponsys, 2026-12-14: "Run on this computer": the app runs DreyMail's server itself.
+// Modified by samschultzponsys, 2026-12-14: its own page when the server can't be reached (no proxy error pages), retrying by itself.
 'use strict';
 
-const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
 const { execFile, spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -181,6 +182,33 @@ function showServer(startPath) {
         });
     });
 }
+/** Answers from a reverse proxy or CDN with nothing behind it: DreyMail itself never sends these as pages. */
+const gatewayStatus = (code) => code === 502 || code === 503 || code === 504 || (code >= 520 && code <= 530);
+
+/**
+ * The server can't be reached (26.12.18): DreyMail's own page instead of an error page (or the
+ * reverse proxy's "502 Bad Gateway"). It counts down, then asks here to try again; a server that
+ * answers is loaded, one that doesn't brings this page back with a longer wait.
+ */
+function showUnreachable(detail, attempt = 0) {
+  const icon = nativeImage.createFromPath(ICON).resize({ width: 128 }).toDataURL();
+  const server = serverUrl() || '';
+  void win.loadFile(path.join(__dirname, 'unreachable.html'), { query: { icon, server, detail: detail || '', attempt: String(attempt) } });
+}
+
+/** Whether DreyMail (not only a proxy in front of it) answers at the configured address. */
+async function serverAnswers() {
+  const origin = serverOrigin();
+  if (!origin) return { ok: false, detail: 'No server address is set.' };
+  try {
+    const res = await net.fetch(`${origin}/auth/methods`, { signal: AbortSignal.timeout(10_000), bypassCustomProtocolHandlers: true });
+    if (gatewayStatus(res.status)) return { ok: false, detail: `The server in front of DreyMail answered ${res.status} (DreyMail isn't running behind it).` };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, detail: err.name === 'TimeoutError' ? 'No answer within 10 seconds.' : err.message };
+  }
+}
+
 /** A page to open once the on-device sign-in has landed on the inbox (a dreymail:// link). */
 let startAfterSignIn = null;
 
@@ -223,6 +251,12 @@ function createWindow() {
     if (url.startsWith('dreymail-setup://')) {
       e.preventDefault();
       const target = new URL(url);
+      if (target.hostname === 'retry') {
+        const attempt = Number(target.searchParams.get('attempt')) || 0;
+        void serverAnswers().then((r) => (r.ok ? showServer() : showUnreachable(r.detail, attempt)));
+        return;
+      }
+      if (target.hostname === 'setup') return void showSetup();
       if (target.hostname === 'local') {
         writeConfig({ ...readConfig(), mode: 'local' });
         showServer();
@@ -250,7 +284,12 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('context-menu', (_e, params) => showContextMenu(params));
-  win.webContents.on('did-navigate', (_e, url) => onLocalPage(url));
+  win.webContents.on('did-navigate', (_e, url, code) => {
+    // The reverse proxy's error page (DreyMail is down behind it), with no copy of the app kept here
+    // to open instead (the app's service worker opens that copy when there is one).
+    if (!localMode() && isServerPage(url) && gatewayStatus(code)) return void showUnreachable(`The server in front of DreyMail answered ${code}.`);
+    onLocalPage(url);
+  });
   win.webContents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
     if (isMainFrame) onLocalPage(url);
   });
@@ -258,11 +297,14 @@ function createWindow() {
     if (!isMainFrame || code === -3) return; // -3: aborted (e.g. a redirect)
     // On this computer: the engine stopped; it starts again by itself, then the page comes back.
     if (localMode() && isServerPage(url) && !local?.child) return void setTimeout(() => showServer(), 3000);
+    // The server's own pages get DreyMail's page with Try again; anything else (a sign-in provider)
+    // keeps the message box.
+    if (isServerPage(url)) return void showUnreachable(desc);
     void dialog
       .showMessageBox(win, {
         type: 'error',
         message: `Couldn't reach ${url}`,
-        detail: `${desc}. Check the address and that the server is running.`,
+        detail: `${desc}. Check your connection.`,
         buttons: ['Try again', 'Change server…'],
       })
       .then(({ response }) => (response === 0 ? showServer() : showSetup()));

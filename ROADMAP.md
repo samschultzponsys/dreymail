@@ -18,6 +18,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       the inbox, with the assistant moving each message into the inbox once sorted.
 - [ ] Move a desktop app's on-device mail and settings to a server (and back): export and import
       of accounts, rules and calendars.
+- [ ] Offline actions: archive, delete, mark read and send while the server is down, done once
+      it's back.
 - [ ] A macOS desktop app (it would also run on its own, like Linux and Windows).
 - [ ] Stop attaching the two-part copies of the desktop files (`DreyMail-26.11-…`) once every desktop
       install runs 26.11 or later (they are there so apps older than 26.11 find their update).
@@ -223,6 +225,10 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Desktop apps for Linux (deb, rpm, flatpak) and Windows, with per-account colored
       notifications and an updater that knows how it was installed (1.6).
 - [x] Desktop apps run DreyMail by themselves, without a server ("Run on this computer"; 26.12.17).
+- [x] Offline: while the server can't be reached the apps open with a copy of the app and the mail
+      kept on the device, say so in a banner and switch back online by themselves; with nothing
+      kept, the desktop and Android apps show their own retrying page instead of a proxy's
+      "502 Bad Gateway" (unreleased).
 - [x] Desktop and Android apps offer an update once its file is attached; the release page says
       when the apps are still being built (26.12.17).
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,

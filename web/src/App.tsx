@@ -44,6 +44,7 @@
 // Modified by samschultzponsys, 2026-12-04: the first messages of the list and those around the open one fetched into the app ahead.
 // Modified by samschultzponsys, 2026-12-14: Android notifications open in the running app; a notification's message shows before the list; fuller row menu; r/a/f wait for the message.
 // Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner while they run.
+// Modified by samschultzponsys, 2026-12-14: offline: the mail kept on this device while the server can't be reached.
 
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -89,6 +90,7 @@ import { planRun, runFor, runSpeed, SLIDE_MS, slideKeyframes, type PaneView } fr
 import { refKey, toRef } from './util';
 import { prefetchMessages, rowRefs, warm } from './warm';
 import { lazyPart, preloadParts } from './lazyPart';
+import { OfflineBanner, ServerUnreachable } from './components/Offline';
 import { clearSnapshot, loadDeviceMail, restoreMessages, setSnapshotUser } from './listSnapshot';
 
 // Not needed to show your mail: loaded when first opened, or in the background once idle (DreyMail 14.4).
@@ -829,7 +831,7 @@ export function App() {
   if (me.error) {
     if (me.error instanceof ApiError && me.error.status === 401) return <Login />;
     if (me.error instanceof ApiError && me.error.status === 423) return <AppLock enabled />;
-    return <div className="center error-text">Could not reach the server: {(me.error as Error).message}</div>;
+    return <ServerUnreachable error={me.error as Error} retry={() => me.refetch()} />;
   }
 
   const logout = async () => {
@@ -1184,6 +1186,7 @@ export function App() {
       </Suspense>
       {run && <SquirrelRun key={run.id} run={run} appRef={appRef} onDone={() => setRun(null)} />}
       {/* Versions out of step (DreyMail 13.8): reload, or update the app. */}
+      <OfflineBanner />
       <VersionBanner busy={() => !!composerRef.current} isAdmin={!!me.data?.permissions.includes('server.manage')} />
       <ReminderWindow
         enabled={loggedIn && accounts.length > 0}

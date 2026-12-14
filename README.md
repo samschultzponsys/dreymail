@@ -131,7 +131,8 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.16 (cleanups, unsorted new mail and the mail cache go on after a restart).
      Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup).
      Modified by samschultzponsys, 2026-12-14: two ways to run it (a server, or the desktop app on its own), compared.
-     Modified by samschultzponsys, 2026-12-14: v26.12.17 (the desktop apps run DreyMail by themselves; updates wait for their file). -->
+     Modified by samschultzponsys, 2026-12-14: v26.12.17 (the desktop apps run DreyMail by themselves; updates wait for their file).
+     Modified by samschultzponsys, 2026-12-14: offline: the apps keep going while the server is down, and say so instead of an error page. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -177,6 +178,7 @@ own accounts and settings: nothing moves between the two yet.
 | Sign in with Microsoft or Google | ✅ after a one-time setup by the admin | ✅ the same setup, done by you (Settings → Outlook / Google) |
 | Gmail and others with an app password, any IMAP account | ✅ | ✅ right away |
 | Updates | pull the new image | the app updates itself, server included |
+| While the server is down (restarting, updating, no connection) | the apps keep showing the mail kept on the device, offline, and switch back by themselves | never down while the app runs |
 | Needs | a machine that's always on, Docker, a reverse proxy for HTTPS | nothing else |
 
 With *Run on this computer*, the data lives in the app's settings folder, in `server`:
@@ -571,6 +573,22 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   switch folders, then updated. On by default in the installed app, off in a browser tab; removed
   when you sign out. A tapped notification asks for its message first thing, and in the Android app
   it opens in the running app instead of reloading it.
+- **Offline: works while the server is down.** When your DreyMail server can't be reached (it's
+  restarting or updating, the machine is off, or you have no connection) the installed apps keep
+  going: they open with a copy of the app kept on the device and show the mail kept there (who you
+  are, your mailboxes and folders, the lists you looked at and the messages you opened), with an
+  *Offline* banner at the bottom. DreyMail keeps asking the server (after 5 seconds, then less
+  often, up to every 30 seconds, and at once when the network or the window comes back) and,
+  once it answers, switches back online by itself and fetches everything fresh. Reading works
+  offline; actions (archive, delete, send) need the server and say so. The copy of the app is kept
+  by its service worker: the page always comes from the server when it answers, and only the app's
+  own files are kept (about 1 MB, never mail). With nothing kept yet (the first start, or mail kept
+  on this device switched off) the desktop and Android apps show their own *Can't reach your
+  DreyMail server* page instead of an error page or the reverse proxy's "502 Bad Gateway": it
+  tries again by itself (after 5 seconds, then waiting longer, up to a minute), with *Try again
+  now* and *Connect to a different server…*. In a browser, once the app has opened there once,
+  the same copy is used; if the page loads but DreyMail doesn't answer, it says *Can't reach
+  DreyMail right now* and tries again by itself.
 - **Interface size** per device (Settings → This device): Automatic is larger in the Android app and
   follows the phone's font size; or pick 90–150%.
 - **Privacy page** at `/privacy`, describing what a DreyMail server keeps and what leaves it, for
@@ -1409,7 +1427,9 @@ Every message is assumed to be hostile.
   works), but only on the standard port, without credentials, IP literals or reserved names. It
   resolves DNS itself, refuses internal addresses, connects to the address it checked and never
   follows redirects. Payloads are encrypted for the receiving device. The service worker
-  only shows notifications. It caches nothing and only opens paths of the app itself.
+  shows notifications and keeps a copy of the app's own page and files (never mail, never
+  anything under `/api` or `/auth`), used only when the server can't be reached; it only opens
+  paths of the app itself.
 - **Sessions** are encrypted, HttpOnly, SameSite=Lax cookies. State-changing API calls also
   require a custom header, which cross-site pages can't send. WebSocket upgrades check
   `Origin`.

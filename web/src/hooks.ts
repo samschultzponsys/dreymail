@@ -14,6 +14,7 @@
 // Modified by samschultzponsys, 2026-11-25: the list kept on this device shown at once (when switched on).
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
 // Modified by samschultzponsys, 2026-12-14: the list kept on this device is saved from the app's cache (listSnapshot.ts).
+// Modified by samschultzponsys, 2026-12-14: the app opens with who was signed in, and the lists kept on this device, while the server can't be reached.
 
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,10 +24,38 @@ import { desktopBridge } from './desktop';
 import { actionsPending, fetchMessageList, runMessageAction, type ActionOutcome } from './messageActions';
 import { closeNotifications } from './push';
 import { applyThemeColor } from './themeColor';
-import { snapshotFor } from './listSnapshot';
+import { keptFor, keptMe, snapshotFor } from './listSnapshot';
+import { unreachable } from './offline';
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: Infinity });
-export const useAccounts = (enabled = true) => useQuery({ queryKey: ['accounts'], queryFn: api.accounts, staleTime: 60_000, enabled });
+/** Who is signed in. While the server can't be reached, who was signed in last on this device (26.12.18). */
+export const useMe = () =>
+  useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      try {
+        return await api.me();
+      } catch (err) {
+        const kept = unreachable(err) ? await keptMe() : undefined;
+        if (kept) return kept;
+        throw err;
+      }
+    },
+    retry: false,
+    staleTime: Infinity,
+  });
+/** Falls back to what's kept on this device while the server can't be reached (26.12.18). */
+const orKept =
+  <T,>(fn: () => Promise<T>, key: string) =>
+  async (): Promise<T> => {
+    try {
+      return await fn();
+    } catch (err) {
+      const kept = unreachable(err) ? keptFor<T>(key) : undefined;
+      if (kept !== undefined) return kept;
+      throw err;
+    }
+  };
+export const useAccounts = (enabled = true) => useQuery({ queryKey: ['accounts'], queryFn: orKept(api.accounts, 'app:accounts'), staleTime: 60_000, enabled });
 export const useSignatures = (enabled = true) => useQuery({ queryKey: ['signatures'], queryFn: api.signatures, staleTime: 60_000, enabled });
 /**
  * Every mailbox's folders, each asked for on its own, so one slow mailbox doesn't hold up the others'
@@ -36,7 +65,7 @@ export function useFolders(accountIds: string[], enabled: boolean): { data: Acco
   const results = useQueries({
     queries: accountIds.map((id) => ({
       queryKey: ['folders', id],
-      queryFn: async () => (await api.folders(id))[0] ?? null,
+      queryFn: orKept(async () => (await api.folders(id))[0] ?? null, `app:folders:${id}`),
       enabled,
       staleTime: 30_000,
       // The server answered with the last known list while it fetches a fresh one: ask again soon.
@@ -62,7 +91,14 @@ export function useMessages(sel: MailboxSel, q: string, unread: boolean, enabled
     queryKey,
     queryFn: async ({ pageParam, signal }) => {
       // Settings → This device: the first page is kept to show at once next time (noteQuery in listSnapshot.ts, 26.12.11).
-      return fetchMessageList(qc, () => api.messages(sel, pageParam, q, unread, filter, false, q || filter ? signal : undefined));
+      try {
+        return await fetchMessageList(qc, () => api.messages(sel, pageParam, q, unread, filter, false, q || filter ? signal : undefined));
+      } catch (err) {
+        // The server can't be reached (26.12.18): the list kept on this device, if there is one.
+        const kept = unreachable(err) && pageParam === null && !q && !filter ? snapshotFor(queryKey) : undefined;
+        if (kept) return kept;
+        throw err;
+      }
     },
     // Until the server answers: the list kept from last time, if there is one for this view.
     placeholderData: () => {
