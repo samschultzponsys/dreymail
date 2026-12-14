@@ -124,7 +124,8 @@
      Modified by samschultzponsys, 2026-12-04: v26.12.9 (Android downloads, no blank messages, faster Reply).
      Modified by samschultzponsys, 2026-12-04: codes first in notifications with a Copy button; messages fetched ahead.
      Modified by samschultzponsys, 2026-12-04: v26.12.10 (the right codes, code-first notifications, messages fetched ahead).
-     Modified by samschultzponsys, 2026-12-14: v26.12.11 (faster notifications and Reply, a full right-click menu, recent mail kept on the device). -->
+     Modified by samschultzponsys, 2026-12-14: v26.12.11 (faster notifications and Reply, a full right-click menu, recent mail kept on the device).
+     Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -136,7 +137,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.11**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.12**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows, and an Android app with instant, end-to-end
@@ -698,6 +699,11 @@ Built point-and-click in the **Rules** tab:
     Outlook category (click *Allow Outlook categories* once in the rule to give DreyMail permission
     to change mail); in other mailboxes it becomes a label.
 
+**Show new mail once it's sorted** (Setup, on by default): new mail stays out of DreyMail's inbox,
+and doesn't notify, until your rules have run, so it lands already labeled, or not at all if a rule
+moved it. If the AI takes longer than 90 seconds it shows anyway. Other mail apps on the same
+account still show mail as it arrives.
+
 Rules are checked from the top; the first that applies wins. **Test this rule** shows what it would
 do with your newest messages before you save it.
 
@@ -720,8 +726,11 @@ applies one. **History** lists everything the assistant did, with **Undo**.
 
 ### Clean up
 
-- **Sort existing mail:** runs your rules once over the newest 50–2,500 inbox messages, with
-  progress and Stop.
+- **Sort existing mail:** runs your rules once over the newest 50–5,000 inbox messages, with
+  progress and Stop. Each message the AI decides counts toward the connection's daily limit; a run
+  that stops at the limit (or when you press Stop) goes on from where it stopped with **Continue
+  cleanup**, so a big inbox gets done over a few days. Brief trouble at the AI service (busy, rate
+  limited) is waited out and retried.
 - **Senders:** your inbox grouped by sender, biggest first, with no AI involved. For each sender:
   - **Archive all** (undo in History).
   - **Always archive** (adds a rule that needs no AI).

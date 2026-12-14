@@ -179,18 +179,36 @@ export class AssistantStore {
 
   mailbox(userId: string, accountId: string): MailboxAssistantSettings {
     const r = this.db.prepare('SELECT * FROM ai_mailboxes WHERE account_id = ? AND user_id = ?').get(accountId, userId) as
-      | { enabled: number; connection_id: string | null; accuracy: number }
+      | { enabled: number; connection_id: string | null; accuracy: number; hold_new?: number }
       | undefined;
-    return { accountId, enabled: r?.enabled === 1, connectionId: r?.connection_id ?? null, accuracy: r?.accuracy ?? 4 };
+    return { accountId, enabled: r?.enabled === 1, connectionId: r?.connection_id ?? null, accuracy: r?.accuracy ?? 4, holdNew: (r?.hold_new ?? 1) === 1 };
   }
 
   saveMailbox(userId: string, s: MailboxAssistantSettings) {
     this.db
       .prepare(
-        `INSERT INTO ai_mailboxes (account_id, user_id, connection_id, enabled, accuracy) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (account_id) DO UPDATE SET connection_id = excluded.connection_id, enabled = excluded.enabled, accuracy = excluded.accuracy`,
+        `INSERT INTO ai_mailboxes (account_id, user_id, connection_id, enabled, accuracy, hold_new) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (account_id) DO UPDATE SET connection_id = excluded.connection_id, enabled = excluded.enabled, accuracy = excluded.accuracy, hold_new = excluded.hold_new`,
       )
-      .run(s.accountId, userId, s.connectionId, s.enabled ? 1 : 0, Math.min(4, Math.max(1, Math.round(s.accuracy))));
+      .run(s.accountId, userId, s.connectionId, s.enabled ? 1 : 0, Math.min(4, Math.max(1, Math.round(s.accuracy))), s.holdNew === false ? 0 : 1);
+  }
+
+  /**
+   * Where "Sort existing mail" stopped in this mailbox's inbox (26.12.12): messages below UID
+   * `below` (of that UIDVALIDITY) are still to be checked; `checked` were checked so far.
+   */
+  scanCursor(userId: string, accountId: string): { uidValidity: string; below: number; checked: number } | null {
+    const r = this.db.prepare('SELECT scan_uidvalidity, scan_below, scan_checked FROM ai_mailboxes WHERE account_id = ? AND user_id = ?').get(accountId, userId) as
+      | { scan_uidvalidity: string; scan_below: number; scan_checked: number }
+      | undefined;
+    return r && r.scan_uidvalidity ? { uidValidity: r.scan_uidvalidity, below: r.scan_below, checked: r.scan_checked } : null;
+  }
+
+  setScanCursor(userId: string, accountId: string, c: { uidValidity: string; below: number; checked: number } | null) {
+    this.saveMailbox(userId, this.mailbox(userId, accountId)); // the row exists
+    this.db
+      .prepare('UPDATE ai_mailboxes SET scan_uidvalidity = ?, scan_below = ?, scan_checked = ? WHERE account_id = ? AND user_id = ?')
+      .run(c?.uidValidity ?? '', c?.below ?? 0, c?.checked ?? 0, accountId, userId);
   }
 
   /** Points these mailboxes at a connection (others that used it keep it unless listed in `release`). */

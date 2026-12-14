@@ -13,6 +13,32 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-14 (v26.12.12): new mail shows once the assistant has sorted it; cleanup of big inboxes goes on where it stopped
+
+- **New mail shows once it's sorted** (AI assistant → Setup, on by default when *Sort new mail
+  automatically* is on and the mailbox has a rule). New mail is kept out of DreyMail's inbox, and
+  doesn't notify, until your rules have run: it appears already labeled, read or flagged, or not at
+  all if a rule moved, archived or deleted it. If the AI takes longer than 90 seconds, the mail shows
+  anyway. This is DreyMail's own view; other mail apps (Gmail's, Outlook's) still show mail as it
+  arrives.
+- **Fixed: new mail arriving while the assistant was still sorting earlier mail was never sorted.**
+  It was skipped; it now waits its turn.
+- **Cleanup of big inboxes** (Clean up → Sort existing mail):
+  - A run that stops (at the AI connection's daily limit, or when you press Stop) goes on from where
+    it stopped next time (*Continue cleanup*), instead of starting again from the newest and spending
+    the day's limit on mail already done. *Start over from the newest* is there too.
+  - At the daily limit it stops and says so, rather than failing on every remaining message.
+  - Brief trouble at the AI service (busy, rate limited, a dropped connection) is waited out and
+    retried (after 5 s, 20 s, then a minute) instead of ending the run; a wrong key or a service that
+    can't be reached still stops it, with the reason.
+  - Up to 5,000 messages per run; the tab shows the connection's daily limit.
+- Files: `shared/assistant.ts`, `server/src/ai/engine.ts`, `server/src/ai/store.ts`,
+  `server/src/db.ts` (a migration adding the hold and cleanup position to `ai_mailboxes`),
+  `server/src/imap/pool.ts`, `server/src/app.ts`, `server/src/routes/api.ts`,
+  `server/src/routes/assistant.ts`, `web/src/api.ts`, `web/src/components/AssistantDialog.tsx`,
+  `server/test/assistantHold.test.ts`, `server/test/migrations.test.ts`, `README.md`, `ROADMAP.md`,
+  `package.json`, `package-lock.json`.
+
 ## 2026-12-14 (v26.12.11): faster notifications and Reply, a full right-click menu, recent mail kept on the device
 
 - **Faster: tapping a notification in the Android app while DreyMail is open.** It reloaded the

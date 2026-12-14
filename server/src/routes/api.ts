@@ -36,6 +36,7 @@
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
 // Modified by samschultzponsys, 2026-11-30: Show original (message source and .eml download).
 // Modified by samschultzponsys, 2026-12-02: attachment size errors name the limit, also for one file over it; /api/me tells the composer the limit.
+// Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the AI assistant has sorted it.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -58,9 +59,10 @@ const isPublicMailDomain = (d: string) => PUBLIC_MAIL_DOMAINS.has(d) || isFreema
 import { decodeFilters, normalizeFilters } from '../../../shared/search.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { AccountInput, ActionResult, ComposePayload, Me, MessageAction, MessageRef, OriginalMessage, VersionInfo } from '../../../shared/types.js';
+import type { AccountInput, ActionResult, ComposePayload, Me, MessageAction, MessageRef, MessageSummary, OriginalMessage, VersionInfo } from '../../../shared/types.js';
 import { ORIGINAL_SHOWN_BYTES, summarizeOriginal } from '../mail/original.js';
 import { DEFAULT_MESSAGE_BUTTONS, MESSAGE_BUTTONS, type MessageButton } from '../../../shared/types.js';
+import { HOLD_MAX_MS } from '../../../shared/assistant.js';
 import { DEFAULT_ADDRESS_LINES } from '../../../shared/addressLines.js';
 import { accountDefaultsFor, withDefaultPassword, type TemplateValues } from '../accountDefaults.js';
 import type { Config } from '../config.js';
@@ -272,6 +274,31 @@ export interface ApiDeps {
   addressBook?: AddressBook;
   /** How fast DreyMail is for the people using it (DreyMail 14.5). */
   speed?: SpeedStats;
+  /** New inbox mail held back until the AI assistant has sorted it (DreyMail 26.12.12). */
+  held?: { holds(userId: string, accountId: string): boolean; isHeld(userId: string, accountId: string, uid: number): boolean };
+}
+
+/** What heldBack needs to know about one user's mailboxes. */
+export interface HeldCheck {
+  holds(accountId: string): boolean;
+  isHeld(accountId: string, uid: number): boolean;
+  /** The newest inbox UID the new-mail check has seen. */
+  checkedUpTo(accountId: string): { uidValidity: string; lastUid: number } | null;
+}
+
+/**
+ * New inbox mail stays out of the list until the AI assistant has sorted it (26.12.12), so it
+ * appears already labeled, or not at all if a rule moved it: while the assistant works on it, and
+ * for a fresh message the new-mail check hasn't even seen yet. Never longer than HOLD_MAX_MS.
+ */
+export function heldBack(m: Pick<MessageSummary, 'accountId' | 'folder' | 'uid' | 'uidValidity' | 'date'>, h: HeldCheck, now = Date.now()): boolean {
+  if (m.folder !== 'INBOX' || !h.holds(m.accountId)) return false;
+  if (h.isHeld(m.accountId, m.uid)) return true;
+  const seen = h.checkedUpTo(m.accountId);
+  if (!seen || seen.uidValidity !== m.uidValidity || m.uid <= seen.lastUid) return false;
+  // Not seen by the new-mail check yet: held while recent (an unreadable date too, until it's checked).
+  const age = now - Date.parse(m.date);
+  return !(age >= HOLD_MAX_MS);
 }
 
 export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
@@ -865,6 +892,17 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
       const list = await mail.listMessages(userId, sources, q.cursor ?? null, limit, { text: q.q ?? '', unread: q.unread === '1', filters }, { fresh: q.fresh === '1', quick: q.quick === '1', signal: gone.signal, timing });
       // Where the time went (DreyMail 26.11), for the browser's developer tools and the slow-request log.
       reply.header('server-timing', Object.entries(timing).map(([k, v]) => (typeof v === 'number' ? `${k};dur=${v}` : `${k};desc="${v}"`)).join(', '));
+      if (deps.held) {
+        const held = deps.held;
+        const holds = new Map<string, boolean>();
+        const check: HeldCheck = {
+          holds: (accountId) => holds.get(accountId) ?? (holds.set(accountId, held.holds(userId, accountId)), holds.get(accountId)!),
+          isHeld: (accountId, u) => held.isHeld(userId, accountId, u),
+          checkedUpTo: (accountId) => store.getInboxState(userId, accountId),
+        };
+        list.messages = list.messages.filter((m) => !heldBack(m, check));
+        list.related = list.related.filter((m) => !heldBack(m, check));
+      }
       const until = snoozedUntil(userId);
       const follow = deps.followups?.lookup(userId);
       for (const m of [...list.messages, ...list.related]) {

@@ -12,6 +12,7 @@
 // Modified by samschultzponsys, 2026-11-25: at most so many connections per mailbox; extra ones close after a minute unused.
 // Modified by samschultzponsys, 2026-11-27: slow sign-ins and waits for a connection logged.
 // Modified by samschultzponsys, 2026-12-04: a one-time code found for the new-mail notification.
+// Modified by samschultzponsys, 2026-12-14: onArriving, so new mail can be held until the assistant has sorted it.
 
 import type { ImapFlow, ListResponse, MailboxObject } from 'imapflow';
 import type { ServerEvent } from '../../../shared/types.js';
@@ -100,6 +101,8 @@ export class ImapPool {
   private readonly sweeper: NodeJS.Timeout;
   onEvent: (userId: string, event: ServerEvent) => void = () => {};
   onNewMail: (userId: string, accountId: string, messages: NewMail[]) => void = () => {};
+  /** New unread inbox mail was found (before onNewMail, before anything else may list it): the assistant holds it until sorted (DreyMail 26.12.12). */
+  onArriving: (userId: string, accountId: string, uids: number[]) => void = () => {};
   /** Flags changed or messages left INBOX (also called after reconnecting, since changes may have been missed). */
   onInboxChanged: (userId: string, accountId: string) => void = () => {};
   /** A watcher (re)connected to an account's INBOX: anything may have changed while it wasn't. */
@@ -600,6 +603,8 @@ export class ImapPool {
       const msgs = (await client.fetchAll(`${state.lastUid + 1}:*`, { uid: true, flags: true, envelope: true }, { uid: true }))
         .filter((m) => m.uid > state.lastUid);
       if (msgs.length === 0) return;
+      // Held first: once the mark below moves, the inbox list no longer hides these as unchecked.
+      this.onArriving(userId, accountId, msgs.filter((m) => !m.flags?.has('\\Seen')).map((m) => m.uid));
       this.store.setInboxState(userId, accountId, uidValidity, Math.max(...msgs.map((m) => m.uid)));
       const unread: NewMail[] = msgs
         .filter((m) => !m.flags?.has('\\Seen'))

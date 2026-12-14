@@ -14,6 +14,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 
 - [ ] A command palette (Ctrl+K) to run any action or open any folder by typing.
 - [ ] Long-press a message on a phone for the same menu as right-click.
+- [ ] Hold new mail for every app, not only DreyMail: a Gmail filter (or Outlook rule) that skips
+      the inbox, with the assistant moving each message into the inbox once sorted.
 - [ ] Stop attaching the two-part copies of the desktop files (`DreyMail-26.11-…`) once every desktop
       install runs 26.11 or later (they are there so apps older than 26.11 find their update).
 
@@ -250,6 +252,10 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       all, always archive and one-click unsubscribe (3.2).
 - [x] Learning mode: per mailbox for up to a month, suggested rules with evidence, review when it
       ends (3.3).
+- [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
+      mid-sort is no longer skipped (26.12.12).
+- [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,
+      up to 5,000 per run (26.12.12).
 
 ### Administration and security
 - [x] Backups: your own password-protected file (restores here or on another server) and

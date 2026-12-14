@@ -219,11 +219,12 @@ export function registerAssistantRoutes(
     const user = mailbox(req, reply);
     if (!user) return reply;
     if (needsTerms(user.id, reply)) return reply;
-    const body = z.object({ enabled: z.boolean(), connectionId: z.string().max(64).nullable(), accuracy: z.number().int().min(1).max(4) }).safeParse(req.body);
+    const body = z.object({ enabled: z.boolean(), connectionId: z.string().max(64).nullable(), accuracy: z.number().int().min(1).max(4), holdNew: z.boolean().optional() }).safeParse(req.body);
     if (!body.success) return bad(reply, 'Invalid request');
     if (body.data.connectionId && !ai.connection(user.id, body.data.connectionId, true)) return bad(reply, 'AI connection not found', 404);
     if (body.data.enabled && !body.data.connectionId) return bad(reply, 'Choose an AI connection before switching the assistant on');
-    ai.saveMailbox(user.id, { accountId: req.params.accountId, ...body.data });
+    // An app from before 26.12.12 doesn't send holdNew: it stays as it was.
+    ai.saveMailbox(user.id, { accountId: req.params.accountId, ...body.data, holdNew: body.data.holdNew ?? ai.mailbox(user.id, req.params.accountId).holdNew });
     engine.syncWatching(user.id);
     return ai.mailbox(user.id, req.params.accountId);
   });
@@ -362,9 +363,11 @@ export function registerAssistantRoutes(
     const user = mailbox(req, reply);
     if (!user) return reply;
     if (needsTerms(user.id, reply)) return reply;
-    const body = z.object({ limit: z.number().int().min(1).max(5000) }).safeParse(req.body);
+    // restart: from the newest message again, instead of going on where the last run stopped (26.12.12).
+    const body = z.object({ limit: z.number().int().min(1).max(5000), restart: z.boolean().optional() }).safeParse(req.body);
     if (!body.success) return bad(reply, 'Invalid request');
     try {
+      if (body.data.restart) engine.resetScan(user.id, req.params.accountId);
       return engine.startScan(user.id, req.params.accountId, body.data.limit);
     } catch (err) {
       return bad(reply, (err as Error).message);

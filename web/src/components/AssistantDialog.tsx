@@ -470,7 +470,7 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
 }
 
 /** Clean up: run the rules over older mail once, and tidy up by sender (no AI needed for that). */
-function CleanupTab({ accountId, hasConnection, hasRules, onRules }: { accountId: string; hasConnection: boolean; hasRules: boolean; onRules: (r: AssistantRule[]) => void }) {
+function CleanupTab({ accountId, hasConnection, hasRules, dailyLimit, onRules }: { accountId: string; hasConnection: boolean; hasRules: boolean; dailyLimit: number; onRules: (r: AssistantRule[]) => void }) {
   const qc = useQueryClient();
   const [limit, setLimit] = useState(250);
   const scan = useQuery({
@@ -499,10 +499,14 @@ function CleanupTab({ accountId, hasConnection, hasRules, onRules }: { accountId
     <div className="stack">
       <div>
         <label className="label">Sort existing mail</label>
-        <div className="hint">Run your rules once over mail already in the inbox, newest first. Each message is one AI request (rules with only exact conditions are free).</div>
+        <div className="hint">
+          Run your rules once over mail already in the inbox, newest first. Each message is one AI request (rules with only exact conditions are
+          free){dailyLimit > 0 ? `, and this mailbox's AI connection allows ${dailyLimit.toLocaleString()} a day (Settings → AI connections)` : ''}. A run that
+          stops (at that limit, or when you stop it) goes on from where it stopped next time.
+        </div>
         <div className="row-buttons" style={{ marginTop: 8 }}>
           <select className="input" style={{ width: 'auto' }} value={limit} disabled={s?.running} onChange={(e) => setLimit(Number(e.target.value))}>
-            {[50, 100, 250, 500, 1000, 2500].map((n) => (
+            {[50, 100, 250, 500, 1000, 2500, 5000].map((n) => (
               <option key={n} value={n}>
                 Newest {n.toLocaleString()}
               </option>
@@ -513,9 +517,16 @@ function CleanupTab({ accountId, hasConnection, hasRules, onRules }: { accountId
               <Square size={14} /> Stop
             </button>
           ) : (
-            <button className="btn primary" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit)), undefined))}>
-              <Eraser size={14} /> Start cleanup
-            </button>
+            <>
+              <button className="btn primary" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit)), undefined))}>
+                <Eraser size={14} /> {s?.resumeChecked ? 'Continue cleanup' : 'Start cleanup'}
+              </button>
+              {!!s?.resumeChecked && (
+                <button className="btn" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit, true)), undefined))}>
+                  Start over from the newest
+                </button>
+              )}
+            </>
           )}
         </div>
         {(!hasConnection || !hasRules) && <div className="hint">Needs an AI connection (Setup) and at least one rule.</div>}
@@ -529,6 +540,10 @@ function CleanupTab({ accountId, hasConnection, hasRules, onRules }: { accountId
               {s.done} of {s.total} checked · {s.acted} sorted{s.errors ? ` · ${s.errors} problem${s.errors === 1 ? '' : 's'}` : ''}
               {s.lastError && <span className="error-text"> · {s.lastError}</span>}
             </div>
+            {!s.running && s.stoppedAtLimit && (
+              <div className="hint">Stopped at the daily limit. Continue tomorrow, or raise the limit in Settings → AI connections and continue now: it picks up where it stopped.</div>
+            )}
+            {!s.running && !!s.resumeChecked && !s.stoppedAtLimit && <div className="hint">{s.resumeChecked.toLocaleString()} checked so far; Continue goes on with older mail.</div>}
           </div>
         )}
       </div>
@@ -649,7 +664,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
     const connections = conns.data!;
     const save = (s: Partial<typeof settings>) =>
       void run(async () => {
-        const next = await api.saveAssistantSettings(account.id, { enabled: settings.enabled, connectionId: settings.connectionId, accuracy: settings.accuracy, ...s });
+        const next = await api.saveAssistantSettings(account.id, { enabled: settings.enabled, connectionId: settings.connectionId, accuracy: settings.accuracy, holdNew: settings.holdNew ?? true, ...s });
         qc.setQueryData(['ai', 'mailbox', account.id], { settings: next, rules });
         void qc.invalidateQueries({ queryKey: ['ai', 'connections'] });
       });
@@ -723,6 +738,16 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
                 <span>
                   <strong>Sort new mail automatically</strong>
                   <span className="hint">New mail in this mailbox's inbox goes through your rules as it arrives, even while DreyMail isn't open.</span>
+                </span>
+              </label>
+              <label className="check assistant-switch">
+                <input type="checkbox" checked={settings.holdNew ?? true} disabled={!settings.enabled || busy} onChange={(e) => save({ holdNew: e.target.checked })} />
+                <span>
+                  <strong>Show new mail once it's sorted</strong>
+                  <span className="hint">
+                    New mail appears in DreyMail's inbox (and notifies you) only after your rules have run: already labeled, or not at all if a rule
+                    moved it. If the AI takes longer than 90 seconds, the mail shows anyway. Other mail apps show it as it arrives.
+                  </span>
                 </span>
               </label>
               {!rules.length && <div className="hint">Next: add rules in the Rules tab, then try them in Test.</div>}
@@ -841,7 +866,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
 
           {tab === 'learning' && <LearningTab accountId={account.id} hasConnection={!!settings.connectionId} folders={folderPaths} onRules={setRules} />}
 
-          {tab === 'cleanup' && <CleanupTab accountId={account.id} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} onRules={setRules} />}
+          {tab === 'cleanup' && <CleanupTab accountId={account.id} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} />}
 
           {tab === 'history' && (
             <div className="stack">

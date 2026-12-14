@@ -70,7 +70,15 @@ export interface MailboxAssistantSettings {
   connectionId: string | null;
   /** 1–4, see ACCURACY_LEVELS in shared/aiProviders.ts. */
   accuracy: number;
+  /**
+   * New mail stays out of the inbox list until the assistant has sorted it (26.12.12), at most
+   * HOLD_MAX_MS; on by default.
+   */
+  holdNew: boolean;
 }
+
+/** New mail waits this long at most for the assistant before it shows in the inbox anyway. */
+export const HOLD_MAX_MS = 90_000;
 
 /** Learning mode of a mailbox. */
 export interface LearningStatus {
@@ -136,6 +144,13 @@ export interface ScanStatus {
   lastError: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  /**
+   * Messages checked by earlier runs that a new run skips (26.12.12): it goes on from the oldest
+   * one checked. 0 when it starts from the newest.
+   */
+  resumeChecked?: number;
+  /** The run stopped at the AI connection's daily limit; it can go on tomorrow, or with a higher limit. */
+  stoppedAtLimit?: boolean;
 }
 
 /** Inbox mail of one sender (the senders cleanup). */

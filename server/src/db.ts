@@ -37,6 +37,7 @@
 // Modified by samschultzponsys, 2026-11-18: phone transitions default to a plain slide; follow-up flags; show-as on events; contacts and tasks; shared mailboxes; S/MIME certificates.
 // Modified by samschultzponsys, 2026-11-22: device settings backups (device_backups); inbox tabs off by default; folders pinned to the top bar; images from everyone you know, or from all mail; calendar nicknames and mailbox colors.
 // Modified by samschultzponsys, 2026-11-25: one known address looked up without reading the whole address book (the read-all version removed).
+// Modified by samschultzponsys, 2026-12-14: ai_mailboxes.hold_new (new mail shown once the assistant has sorted it) and where a cleanup stopped.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -648,6 +649,15 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
       db.exec('ALTER TABLE calendars ADD COLUMN color_set INTEGER NOT NULL DEFAULT 0');
       db.exec("UPDATE calendars SET color_set = 1 WHERE source = 'local'");
     }
+  },
+  // DreyMail 26.12.12: new mail stays out of the inbox list until the assistant has sorted it (on by default).
+  (db) => {
+    const cols = (db.prepare("SELECT name FROM pragma_table_info('ai_mailboxes')").all() as { name: string }[]).map((c) => c.name);
+    if (!cols.includes('hold_new')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN hold_new INTEGER NOT NULL DEFAULT 1');
+    // Where "Sort existing mail" stopped (it goes newest first), so the next run continues there.
+    if (!cols.includes('scan_uidvalidity')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN scan_uidvalidity TEXT NOT NULL DEFAULT ''");
+    if (!cols.includes('scan_below')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN scan_below INTEGER NOT NULL DEFAULT 0');
+    if (!cols.includes('scan_checked')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN scan_checked INTEGER NOT NULL DEFAULT 0');
   },
 ];
 

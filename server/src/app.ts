@@ -32,6 +32,7 @@
 // Modified by samschultzponsys, 2026-11-27: slow listings, searches and actions logged with their route.
 // Modified by samschultzponsys, 2026-11-27: slow mail cache steps and a blocked server logged.
 // Modified by samschultzponsys, 2026-12-02: long ids in addresses (Outlook events) accepted.
+// Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the assistant has sorted it.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -358,28 +359,41 @@ export async function buildApp(
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
     alsoWatch: () => [...blocklist.users(), ...autoReplies.users()],
     // Forwarding, reply drafts and Outlook categories (compose and Microsoft sign-in are made below).
+    // Mail held back until sorted (26.12.12) shows: the cache looks again and open apps ask for the list.
+    changed: (userId, accountId) => {
+      cacheSync?.syncSoon(userId, accountId, 'INBOX', 'inbox', 0);
+      pool.onEvent(userId, { type: 'mailbox', accountId, folder: 'INBOX' });
+    },
     outgoing: assistantOutgoing({ store, mail, compose: () => compose, microsoft: { addCategory: (...a: Parameters<MicrosoftAuth['addCategory']>) => microsoft.addCategory(...a) } as MicrosoftAuth, maxMessageBytes: config.maxMessageBytes }),
   });
+  // New inbox mail is held out of the list until the assistant has sorted it (26.12.12; its setting).
+  pool.onArriving = (userId, accountId, uids) => assistant.hold(userId, accountId, uids);
   pool.onNewMail = (userId, accountId, messages) => {
+    const all = messages.map((m) => m.uid);
     // Snoozed mail coming back gets its own notification from the snooze service.
     let fresh = messages.filter((m) => !snooze.wasResurfaced(userId, accountId, m.messageId));
-    if (fresh.length === 0) return;
+    if (fresh.length === 0) return assistant.release(userId, accountId, all);
     void (async () => {
-      // Blocked senders go to Junk first, without a notification.
-      const unblocked = await blocklist.handleNew(userId, accountId, fresh).catch(() => fresh.map((m) => m.uid));
-      fresh = fresh.filter((m) => unblocked.includes(m.uid));
-      if (fresh.length === 0) return;
-      // Auto-replies read the headers before anything moves the mail; they send in the background.
-      await autoReplies.handleNew(userId, accountId, fresh).catch((err: Error) => app.log.warn({ accountId, error: err.message }, 'auto-reply check failed'));
-      // Mail the assistant moves out of the inbox doesn't need a notification.
-      const stays = await assistant.handleNew(userId, accountId, fresh.map((m) => m.uid)).catch(() => null);
-      if (stays) fresh = fresh.filter((m) => stays.includes(m.uid));
-      // Learning mode looks at what stayed in the inbox, without holding up the notification.
-      void assistant.learnArrivals(userId, accountId, fresh.map((m) => m.uid)).catch(() => undefined);
-      if (fresh.length === 0 || !pool.notifiesNewMail(userId)) return;
-      liveNotify(userId, accountId, (account, content) => buildNotification(account, fresh, content));
-      if (!store.notifiesFor(userId, accountId)) return; // its group's notifications are off
-      await push.notifyNewMail(userId, accountId, fresh);
+      try {
+        // Blocked senders go to Junk first, without a notification.
+        const unblocked = await blocklist.handleNew(userId, accountId, fresh).catch(() => fresh.map((m) => m.uid));
+        fresh = fresh.filter((m) => unblocked.includes(m.uid));
+        if (fresh.length === 0) return;
+        // Auto-replies read the headers before anything moves the mail; they send in the background.
+        await autoReplies.handleNew(userId, accountId, fresh).catch((err: Error) => app.log.warn({ accountId, error: err.message }, 'auto-reply check failed'));
+        // Mail the assistant moves out of the inbox doesn't need a notification.
+        const stays = await assistant.handleNew(userId, accountId, fresh.map((m) => m.uid)).catch(() => null);
+        if (stays) fresh = fresh.filter((m) => stays.includes(m.uid));
+        // Learning mode looks at what stayed in the inbox, without holding up the notification.
+        void assistant.learnArrivals(userId, accountId, fresh.map((m) => m.uid)).catch(() => undefined);
+        if (fresh.length === 0 || !pool.notifiesNewMail(userId)) return;
+        liveNotify(userId, accountId, (account, content) => buildNotification(account, fresh, content));
+        if (!store.notifiesFor(userId, accountId)) return; // its group's notifications are off
+        await push.notifyNewMail(userId, accountId, fresh);
+      } finally {
+        // Whatever happened above (blocked, sorted, nothing to do), held mail shows now.
+        assistant.release(userId, accountId, all);
+      }
     })();
   };
   // Mail read (or moved away) elsewhere: close its notifications on the user's devices.
@@ -483,6 +497,7 @@ export async function buildApp(
     updates: opts.updates,
     access,
     onAction: (userId, accountId, folder, uids, action) => assistant.observeAction(userId, accountId, folder, uids, action),
+    held: assistant,
     blocklist,
     onBlocklistChanged: (userId) => assistant.syncWatching(userId),
     scheduled,

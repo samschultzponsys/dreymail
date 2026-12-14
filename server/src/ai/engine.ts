@@ -11,7 +11,7 @@
 import { convert } from 'html-to-text';
 import type { ImapFlow, MessageStructureObject } from 'imapflow';
 import { z } from 'zod';
-import type { AssistantDecision, AssistantRule, MailboxAssistantSettings, RuleAction, RuleSuggestion, ScanStatus, SenderGroup } from '../../../shared/assistant.js';
+import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
 import type { MessageAction, MessageRef } from '../../../shared/types.js';
 import type { Access } from '../access.js';
 import type { Store, User } from '../db.js';
@@ -100,9 +100,17 @@ export function systemPrompt(rules: AssistantRule[]): string {
 
 export { parseUnsubscribe };
 
+/**
+ * A failure that passes if you wait (26.12.12): the AI service busy or rate-limited, a timeout,
+ * the mail server dropping or throttling the connection (Outlook does this on long runs).
+ */
+export function passing(err: unknown): boolean {
+  const message = (err as Error)?.message ?? '';
+  if (/daily limit/i.test(message)) return false;
+  return /rate limit|overload|too many|throttl|timed? ?out|timeout|temporar|try again|ECONNRESET|ETIMEDOUT|EPIPE|socket|connection (?:not available|closed|lost)|unexpected close|BYE|\((?:429|500|502|503|504|529)\)|error 5\d\d/i.test(message);
+}
+
 export class AssistantEngine {
-  /** Mailboxes being worked on, so the same message isn't handled twice at once. */
-  private readonly busy = new Set<string>();
   /** One-time cleanups, per user and mailbox. */
   private readonly scans = new Map<string, ScanStatus & { stop: boolean }>();
 
@@ -124,8 +132,52 @@ export class AssistantEngine {
       };
       /** Users whose inboxes are watched for other reasons (blocked senders). */
       alsoWatch?: () => string[];
+      /** The inbox changed: mail held back is sorted (26.12.12), so open apps ask for the list again. */
+      changed?: (userId: string, accountId: string) => void;
+      /** Waits before trying again (tests make it instant). */
+      sleep?: (ms: number) => Promise<void>;
     },
   ) {}
+
+  // ---- holding new mail until it is sorted (26.12.12) --------------------------------------
+
+  /** New inbox mail the assistant hasn't finished with, per user and mailbox: UID → shown anyway after. */
+  private readonly held = new Map<string, Map<number, number>>();
+
+  /** New mail is held back from the inbox list here (the assistant on, with rules, and the setting on). */
+  holds(userId: string, accountId: string): boolean {
+    const act = this.active(userId, accountId);
+    return !!act && act.settings.holdNew && this.deps.ai.listRules(userId, accountId).some((r) => r.enabled);
+  }
+
+  /** New mail found in the inbox: keep it out of the list until the assistant is done with it (or HOLD_MAX_MS). */
+  hold(userId: string, accountId: string, uids: number[]) {
+    if (uids.length === 0 || !this.holds(userId, accountId)) return;
+    const key = `${userId}:${accountId}`;
+    const map = this.held.get(key) ?? new Map<number, number>();
+    const until = Date.now() + HOLD_MAX_MS;
+    for (const uid of uids) map.set(uid, until);
+    this.held.set(key, map);
+    // Shown anyway once the time is up: the open apps are told to look again.
+    setTimeout(() => this.release(userId, accountId, uids), HOLD_MAX_MS + 1000).unref?.();
+  }
+
+  /** This inbox message is still held back. */
+  isHeld(userId: string, accountId: string, uid: number): boolean {
+    const until = this.held.get(`${userId}:${accountId}`)?.get(uid);
+    return until !== undefined && until > Date.now();
+  }
+
+  /** Done with these (sorted, or nothing to do): they show, and open apps ask for the list again. */
+  release(userId: string, accountId: string, uids: number[]) {
+    const key = `${userId}:${accountId}`;
+    const map = this.held.get(key);
+    if (!map) return;
+    let any = false;
+    for (const uid of uids) any = map.delete(uid) || any;
+    if (map.size === 0) this.held.delete(key);
+    if (any) this.deps.changed?.(userId, accountId);
+  }
 
   /** The user may use the assistant: an administrator's per-user switch, else the role. */
   allowed(user: User): boolean {
@@ -406,11 +458,28 @@ export class AssistantEngine {
    * notifications), or null if the assistant isn't active there.
    */
   async handleNew(userId: string, accountId: string, uids: number[]): Promise<number[] | null> {
-    const act = this.active(userId, accountId);
-    if (!act || uids.length === 0) return null;
+    if (!this.active(userId, accountId) || uids.length === 0) return null;
+    // One batch at a time per mailbox, in order. Before 26.12.12 mail that arrived while a batch was
+    // being sorted was skipped (never sorted); now it waits its turn.
     const key = `${userId}:${accountId}`;
-    if (this.busy.has(key)) return null;
-    this.busy.add(key);
+    const before = this.queues.get(key) ?? Promise.resolve();
+    const mine = before.then(
+      () => this.sortNew(userId, accountId, uids),
+      () => this.sortNew(userId, accountId, uids),
+    );
+    const tail = mine.catch(() => undefined);
+    this.queues.set(key, tail);
+    void tail.then(() => {
+      if (this.queues.get(key) === tail) this.queues.delete(key);
+    });
+    return mine;
+  }
+
+  private readonly queues = new Map<string, Promise<unknown>>();
+
+  private async sortNew(userId: string, accountId: string, uids: number[]): Promise<number[] | null> {
+    const act = this.active(userId, accountId);
+    if (!act) return null;
     const rules = this.deps.ai.listRules(userId, accountId);
     const stays: number[] = [];
     try {
@@ -433,7 +502,7 @@ export class AssistantEngine {
       }
       return stays;
     } finally {
-      this.busy.delete(key);
+      this.release(userId, accountId, uids);
     }
   }
 
@@ -441,9 +510,10 @@ export class AssistantEngine {
 
   scanStatus(userId: string, accountId: string): ScanStatus {
     const s = this.scans.get(`${userId}:${accountId}`);
-    if (!s) return { running: false, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: null, finishedAt: null };
+    const resumeChecked = this.deps.ai.scanCursor(userId, accountId)?.checked ?? 0;
+    if (!s) return { running: false, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: null, finishedAt: null, resumeChecked };
     const { stop: _stop, ...status } = s;
-    return status;
+    return { ...status, resumeChecked };
   }
 
   stopScan(userId: string, accountId: string) {
@@ -451,9 +521,18 @@ export class AssistantEngine {
     if (s) s.stop = true;
   }
 
+  /** "Sort existing mail" starts from the newest message again, forgetting where it stopped. */
+  resetScan(userId: string, accountId: string) {
+    if (this.scans.get(`${userId}:${accountId}`)?.running) return;
+    this.deps.ai.setScanCursor(userId, accountId, null);
+  }
+
   /**
    * Run the rules over existing INBOX mail, newest first, up to `limit` messages, in the
-   * background. Progress: scanStatus. Stops at the daily limit or when asked.
+   * background. Progress: scanStatus. Since 26.12.12 a run goes on from where the last one stopped
+   * (kept in the database, so also after a restart), a hiccup (the mail server dropping the
+   * connection, the AI service busy or rate-limited) is waited out and tried again instead of
+   * ending the run, and the daily limit stops it in a way the next run picks up.
    */
   startScan(userId: string, accountId: string, limit: number): ScanStatus {
     const key = `${userId}:${accountId}`;
@@ -465,32 +544,98 @@ export class AssistantEngine {
     if (!rules.some((r) => r.enabled)) throw new AiError('Add a rule first');
     const job: ScanStatus & { stop: boolean } = { running: true, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: new Date().toISOString(), finishedAt: null, stop: false };
     this.scans.set(key, job);
+    const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    /** Tries `fn` again after a pause when it fails for a passing reason; gives up after a few tries. */
+    const patiently = async <T>(fn: () => Promise<T>): Promise<T> => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await fn();
+        } catch (err) {
+          if (!passing(err) || attempt >= 3 || job.stop) throw err;
+          await sleep([5_000, 20_000, 60_000][attempt]!);
+        }
+      }
+    };
     void (async () => {
+      let uidValidity = '';
+      let checked = 0;
+      let below = 0;
       try {
-        const uids = await this.deps.pool.withMailbox(userId, accountId, 'INBOX', async (client, mailbox) => {
-          if (!mailbox.exists) return [] as number[];
-          return ((await client.search({ all: true }, { uid: true })) || []).sort((a, b) => b - a).slice(0, limit);
-        });
+        const found = await patiently(() =>
+          this.deps.pool.withMailbox(userId, accountId, 'INBOX', async (client, mailbox) => {
+            const uv = mailbox.uidValidity.toString();
+            if (!mailbox.exists) return { uv, uids: [] as number[] };
+            return { uv, uids: ((await client.search({ all: true }, { uid: true })) || []).sort((a, b) => b - a) };
+          }),
+        );
+        uidValidity = found.uv;
+        // Go on below the oldest message the last run checked (the same inbox, not renumbered).
+        const cursor = this.deps.ai.scanCursor(userId, accountId);
+        const resume = cursor && cursor.uidValidity === uidValidity && cursor.below > 0 ? cursor : null;
+        checked = resume?.checked ?? 0;
+        below = resume?.below ?? 0;
+        const uids = (resume ? found.uids.filter((u) => u < resume.below) : found.uids).slice(0, limit);
         job.total = uids.length;
+        const save = () => this.deps.ai.setScanCursor(userId, accountId, { uidValidity, below, checked });
         for (let i = 0; i < uids.length && !job.stop; i += 10) {
-          for (const m of await this.view(userId, accountId, 'INBOX', uids.slice(i, i + 10), settings.accuracy)) {
+          const batch = uids.slice(i, i + 10);
+          let views: MessageView[];
+          try {
+            views = await patiently(() => this.view(userId, accountId, 'INBOX', batch, settings.accuracy));
+          } catch (err) {
+            // This batch can't be read even after waiting: note it and go on with the next.
+            job.errors += batch.length;
+            job.lastError = (err as Error).message;
+            job.done += batch.length;
+            below = Math.min(...batch);
+            checked += batch.length;
+            save();
+            continue;
+          }
+          for (const m of views) {
             if (job.stop) break;
             try {
-              const { rule, reason } = await this.decide(connection, rules, m);
+              const { rule, reason } = await patiently(() => this.decide(connection, rules, m));
               if (rule) {
-                const undo = await this.apply(userId, accountId, m, rule.actions);
+                const undo = await patiently(() => this.apply(userId, accountId, m, rule.actions));
                 this.deps.ai.addHistory(userId, accountId, 'scan', this.toDecision(m, rule, reason), undo);
                 job.acted++;
               }
             } catch (err) {
+              const message = (err as Error).message;
+              if (err instanceof AiError && /daily limit/i.test(message)) {
+                // Not checked: the next run starts with this message.
+                job.stoppedAtLimit = true;
+                job.lastError = message;
+                job.stop = true;
+                break;
+              }
               job.errors++;
-              job.lastError = (err as Error).message;
-              // A spent limit, a refused key or an unreachable service won't fix itself mid-run.
-              if (err instanceof AiError && /limit|key|reach|rate/i.test(err.message)) job.stop = true;
+              job.lastError = message;
+              // A refused key, an unknown model or an unreachable service won't fix itself mid-run.
+              if (err instanceof AiError && /not accepted|key|not found|doesn't know|refused|reach/i.test(message)) {
+                job.stop = true;
+                break;
+              }
             }
             job.done++;
+            checked++;
+            below = m.uid;
+            save();
+          }
+          // Messages of the batch that are gone (moved or deleted meanwhile) count as checked.
+          if (!job.stop) {
+            const missing = batch.length - views.length;
+            if (missing > 0) {
+              job.done += missing;
+              checked += missing;
+              below = Math.min(...batch);
+              save();
+            }
           }
         }
+        // Through the whole inbox: the next run starts from the newest again.
+        if (!job.stop && uids.length < limit) this.deps.ai.setScanCursor(userId, accountId, null);
       } catch (err) {
         job.errors++;
         job.lastError = (err as Error).message;

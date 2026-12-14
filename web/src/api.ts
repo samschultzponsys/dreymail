@@ -28,6 +28,7 @@
 // Modified by samschultzponsys, 2026-12-02: a reverse proxy refusing a large upload (413) gets a message that says so.
 // Modified by samschultzponsys, 2026-12-02: sending and saving drafts report upload progress.
 // Modified by samschultzponsys, 2026-12-04: a request that can't reach the server says so plainly.
+// Modified by samschultzponsys, 2026-12-14: cleanup can go on where it stopped or start over.
 
 import type { AiConnectionView } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -250,7 +251,9 @@ export const api = {
   assistantSuggest: (accountId: string) => request<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`),
   assistantReview: (accountId: string, what: 'done' | 'later') => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/${what}`),
   assistantScan: (accountId: string) => request<ScanStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`),
-  assistantStartScan: (accountId: string, limit: number) => request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`, { limit }),
+  /** restart: from the newest message again instead of where the last run stopped (26.12.12). */
+  assistantStartScan: (accountId: string, limit: number, restart = false) =>
+    request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`, restart ? { limit, restart } : { limit }),
   assistantStopScan: (accountId: string) => request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan/stop`),
   assistantSenders: (accountId: string, limit: number) => request<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`),
   assistantArchiveSender: (accountId: string, address: string) => request<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }),
