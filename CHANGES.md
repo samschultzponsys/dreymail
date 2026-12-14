@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-14 (v26.12.15): the assistant's cleanup in the background, with a card in the corner
 
 - **The assistant's cleanup runs in the background.** *Run in background* in Clean up (or just
   closing the assistant) lets you go on using DreyMail while "Sort existing mail" works through a
