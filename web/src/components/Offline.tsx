@@ -2,15 +2,16 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
 // Offline (26.12.18): while the server can't be reached the app keeps going with the mail kept on
-// this device, says so in a banner and tries again by itself; once the server answers it fetches
-// everything again and the banner goes.
+// this device, says so in a banner and tries again by itself; once the server answers it does
+// what was done meanwhile (outbox.ts, 26.12.19), fetches everything again and the banner goes.
 
 import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { desktopBridge } from '../desktop';
-import { isOffline, useOffline } from '../offline';
+import { isOffline, unreachable, useOffline } from '../offline';
+import { describeOp, flushOutbox, loadOutbox, queued, useQueued, type QueuedOp } from '../outbox';
 
 const FIRST_TRY_MS = 5000;
 const MAX_WAIT_MS = 30_000;
@@ -59,19 +60,44 @@ function useRetry(on: boolean, attempt: () => Promise<unknown>): { tryNow: () =>
   };
 }
 
-/** The banner while offline; it also brings the app back online by itself. */
-export function OfflineBanner() {
+/** Does on the server what waited in the outbox (26.12.19). */
+function runQueued(op: QueuedOp): Promise<unknown> {
+  if (op.kind === 'action') return api.action(op.refs, op.action);
+  // A time that has passed meanwhile: now.
+  const at = op.sendAt && Date.parse(op.sendAt) > Date.now() + 5000 ? new Date(op.sendAt) : undefined;
+  return api.send(op.payload, op.files, at);
+}
+
+/** The banner while offline; it also brings the app back online by itself, and does what waited. */
+export function OfflineBanner({ onToast }: { onToast: (text: string, error?: boolean) => void }) {
   const offline = useOffline();
+  const waiting = useQueued();
   const qc = useQueryClient();
   const was = useRef(false);
+  const flush = useRef<() => void>(() => {});
+  flush.current = () => {
+    // Signed out or locked meanwhile: it waits too, for after signing in again.
+    const notYet = (err: unknown) => unreachable(err) || [401, 423].includes((err as { status?: number }).status ?? 0);
+    void flushOutbox(runQueued, notYet).then((r) => {
+      if (r.done) onToast(r.done === 1 ? 'Done on the server: 1 change made offline.' : `Done on the server: ${r.done} changes made offline.`);
+      for (const f of r.failed) onToast(`${describeOp(f.op)} couldn't be done: ${f.error}`, true);
+      // Everything shown from this device is fetched fresh, with those changes in it.
+      void qc.invalidateQueries();
+    });
+  };
   useEffect(() => {
     if (offline) was.current = true;
     else if (was.current) {
-      // Back online: everything shown from this device is fetched fresh.
       was.current = false;
-      void qc.invalidateQueries();
+      flush.current();
     }
-  }, [offline, qc]);
+  }, [offline]);
+  // Left from last time (the app was closed while offline): done as soon as it's open and online.
+  useEffect(() => {
+    void loadOutbox().then(() => {
+      if (!isOffline() && queued().length) flush.current();
+    });
+  }, []);
   // Any answer from DreyMail switches offline off (api.ts); /auth/methods needs no sign-in.
   const { tryNow, trying } = useRetry(offline, () => (isOffline() ? api.authMethods() : Promise.resolve()));
   if (!offline) return null;
@@ -79,7 +105,8 @@ export function OfflineBanner() {
     <div className="offline-banner" role="status">
       <WifiOff size={16} aria-hidden="true" />
       <span>
-        <strong>Offline.</strong> Showing the mail kept on this device; DreyMail reconnects by itself.
+        <strong>Offline.</strong> Showing the mail kept on this device
+        {waiting.length ? `; ${waiting.length === 1 ? '1 change waits' : `${waiting.length} changes wait`} to be done on the server` : ''}. DreyMail reconnects by itself.
       </span>
       <button type="button" className="btn" onClick={tryNow} disabled={trying}>
         <RefreshCw size={14} className={trying ? 'spin' : undefined} /> {trying ? 'Trying…' : 'Try now'}

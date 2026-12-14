@@ -133,7 +133,8 @@
      Modified by samschultzponsys, 2026-12-14: two ways to run it (a server, or the desktop app on its own), compared.
      Modified by samschultzponsys, 2026-12-14: v26.12.17 (the desktop apps run DreyMail by themselves; updates wait for their file).
      Modified by samschultzponsys, 2026-12-14: offline: the apps keep going while the server is down, and say so instead of an error page.
-     Modified by samschultzponsys, 2026-12-14: v26.12.18 (offline: the apps keep going while the server is down). -->
+     Modified by samschultzponsys, 2026-12-14: v26.12.18 (offline: the apps keep going while the server is down).
+     Modified by samschultzponsys, 2026-12-14: actions while offline; one slow request no longer counts as offline. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -578,10 +579,13 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   restarting or updating, the machine is off, or you have no connection) the installed apps keep
   going: they open with a copy of the app kept on the device and show the mail kept there (who you
   are, your mailboxes and folders, the lists you looked at and the messages you opened), with an
-  *Offline* banner at the bottom. DreyMail keeps asking the server (after 5 seconds, then less
+  *Offline* banner. DreyMail keeps asking the server (after 5 seconds, then less
   often, up to every 30 seconds, and at once when the network or the window comes back) and,
-  once it answers, switches back online by itself and fetches everything fresh. Reading works
-  offline; actions (archive, delete, send) need the server and say so. The copy of the app is kept
+  once it answers, switches back online by itself and fetches everything fresh. Actions work
+  offline too: archive, delete, move, mark read, flag, snooze and send show at once and are done
+  on the server, in order, once it's back (the banner counts the changes waiting). One slow
+  request the reverse proxy gives up on doesn't count as the server being down: DreyMail first
+  checks that the server isn't answering at all. The copy of the app is kept
   by its service worker: the page always comes from the server when it answers, and only the app's
   own files are kept (about 1 MB, never mail). With nothing kept yet (the first start, or mail kept
   on this device switched off) the desktop and Android apps show their own *Can't reach your

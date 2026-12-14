@@ -32,6 +32,7 @@
 // Modified by samschultzponsys, 2026-12-14: Check limits for an AI connection; its pace.
 // Modified by samschultzponsys, 2026-12-14: every mailbox's cleanups (the corner indicator).
 // Modified by samschultzponsys, 2026-12-14: requests say whether the server can be reached (offline mode).
+// Modified by samschultzponsys, 2026-12-14: offline only when the server doesn't answer at all (one slow request is just an error).
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -55,7 +56,7 @@ export interface RolesView {
   defaultRole: string;
 }
 import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
-import { GATEWAY_STATUS, OfflineError, setOffline } from './offline';
+import { GATEWAY_STATUS, OfflineError, confirmOffline, setOffline } from './offline';
 
 export class ApiError extends Error {
   constructor(
@@ -137,13 +138,24 @@ export async function request<T>(method: string, url: string, body?: unknown, si
   } catch (err) {
     // A cancelled request stays a cancellation; anything else means the server wasn't reached.
     if ((err as Error).name === 'AbortError') throw err;
-    setOffline(true);
-    throw new OfflineError("Can't reach DreyMail right now. Check your connection and try again.");
+    // Offline only when DreyMail doesn't answer at all, not for one request that failed.
+    if (await confirmOffline()) {
+      setOffline(true);
+      throw new OfflineError("Can't reach DreyMail right now. Check your connection and try again.");
+    }
+    throw new Error("That didn't reach DreyMail. Try again.");
   }
-  // Nothing from DreyMail itself, only the reverse proxy in front of it: offline too.
+  // Nothing from DreyMail itself, only the reverse proxy in front of it: offline too, if DreyMail
+  // doesn't answer at all; otherwise only this request took too long for the proxy.
   const gateway = GATEWAY_STATUS(res.status) && !(res.headers.get('content-type') ?? '').includes('json');
-  setOffline(gateway);
-  if (gateway) throw new OfflineError("Can't reach DreyMail right now: the server isn't answering. It's tried again by itself.");
+  if (gateway) {
+    if (await confirmOffline()) {
+      setOffline(true);
+      throw new OfflineError("Can't reach DreyMail right now: the server isn't answering. It's tried again by itself.");
+    }
+    throw new ApiError(res.status === 504 ? 'That took too long: the server in front of DreyMail gave up waiting. Try again.' : `The server in front of DreyMail answered ${res.status}. Try again.`, res.status);
+  }
+  setOffline(false);
   if (!res.ok) {
     let msg = res.statusText;
     let stale = false;
@@ -362,8 +374,17 @@ function upload<T>(url: string, form: FormData, onProgress?: (pct: number) => vo
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
     };
-    xhr.onerror = () => reject(new ApiError('Could not reach DreyMail; check the connection and try again', 0));
+    // Only the reverse proxy answered, or nothing did: offline when DreyMail doesn't answer at all, as in request().
+    const failed = (msg: string, status: number) =>
+      void confirmOffline().then((down) => {
+        if (down) setOffline(true);
+        reject(down ? new OfflineError(msg) : new ApiError(status === 504 ? 'That took too long: the server in front of DreyMail gave up waiting. Try again.' : 'Could not reach DreyMail; try again.', status));
+      });
+    xhr.onerror = () => failed('Could not reach DreyMail; check the connection and try again', 0);
     xhr.onload = () => {
+      const gateway = GATEWAY_STATUS(xhr.status) && !(xhr.getResponseHeader('content-type') ?? '').includes('json');
+      if (gateway) return failed("Can't reach DreyMail right now: the server isn't answering.", xhr.status);
+      setOffline(false);
       type Body = { error?: string; stale?: boolean } | null;
       let body: Body = null;
       try {

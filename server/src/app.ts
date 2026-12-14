@@ -34,8 +34,10 @@
 // Modified by samschultzponsys, 2026-12-02: long ids in addresses (Outlook events) accepted.
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the assistant has sorted it.
 // Modified by samschultzponsys, 2026-12-14: after a restart, cleanups, unsorted new mail, cached copies and the search index go on.
+// Modified by samschultzponsys, 2026-12-14: slow answers and a busy server are logged.
 
 import { createHash } from 'node:crypto';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import cookie from '@fastify/cookie';
@@ -225,6 +227,24 @@ export async function buildApp(
   const textPool = new TextPool();
   app.addHook('onClose', async () => textPool.close());
   // Someone is using DreyMail (a request under way, or one in the last few seconds): background
+  // Slow answers and a busy server go into the log (26.12.19), to find what makes a page slow.
+  app.addHook('onResponse', async (req, reply) => {
+    const ms = reply.elapsedTime;
+    if (ms > 3000 && !req.headers.upgrade) req.log.warn({ route: `${req.method} ${req.routeOptions.url ?? req.url.split('?')[0]}`, status: reply.statusCode, ms: Math.round(ms) }, 'Slow answer');
+  });
+  const loopDelay = monitorEventLoopDelay({ resolution: 50 });
+  loopDelay.enable();
+  const loopCheck = setInterval(() => {
+    const worst = Math.round(loopDelay.max / 1e6);
+    if (worst > 1000) app.log.warn({ ms: worst }, 'The server was busy and answered nothing for a while');
+    loopDelay.reset();
+  }, 60_000);
+  loopCheck.unref();
+  app.addHook('onClose', async () => {
+    clearInterval(loopCheck);
+    loopDelay.disable();
+  });
+
   // work that takes the server's time, like filling the search index, waits (DreyMail 12.10).
   let inFlight = 0;
   let lastUse = 0;

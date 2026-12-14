@@ -1,5 +1,11 @@
+// DreyMail. Copyright (C) 2026 samschultzponsys.
+// Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-14: actions done while the server can't be reached wait in the outbox.
+
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { ActionResult, ListResponse, MessageAction, MessageDetail, MessageRef, MessageSummary } from '../../shared/types';
+import { unreachable } from './offline';
+import { enqueue } from './outbox';
 import { undoPlan, type UndoStep } from './swipe';
 import { refKey } from './util';
 
@@ -158,6 +164,16 @@ export async function runMessageAction(
     });
     return { ok: true, result, undo };
   } catch (err) {
+    // The server can't be reached (26.12.19): the change stays as shown and is done on the server
+    // once it answers (outbox.ts). No Undo for it meanwhile.
+    if (unreachable(err)) {
+      try {
+        await enqueue({ kind: 'action', refs, action });
+        return { ok: true, result: null, undo: null };
+      } catch {
+        /* not kept: shown as failed below */
+      }
+    }
     failed = true;
     deps.onError((err as Error).message);
     return { ok: false, result: null, undo: null };

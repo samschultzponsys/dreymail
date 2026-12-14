@@ -45,6 +45,7 @@
 // Modified by samschultzponsys, 2026-12-14: Android notifications open in the running app; a notification's message shows before the list; fuller row menu; r/a/f wait for the message.
 // Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner while they run.
 // Modified by samschultzponsys, 2026-12-14: offline: the mail kept on this device while the server can't be reached.
+// Modified by samschultzponsys, 2026-12-14: offline actions: what's done meanwhile waits in the outbox; gone on sign-out.
 
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -91,6 +92,7 @@ import { refKey, toRef } from './util';
 import { prefetchMessages, rowRefs, warm } from './warm';
 import { lazyPart, preloadParts } from './lazyPart';
 import { OfflineBanner, ServerUnreachable } from './components/Offline';
+import { clearOutbox, setOutboxUser } from './outbox';
 import { clearSnapshot, loadDeviceMail, restoreMessages, setSnapshotUser } from './listSnapshot';
 
 // Not needed to show your mail: loaded when first opened, or in the background once idle (DreyMail 14.4).
@@ -119,6 +121,7 @@ export function App() {
   const loggedIn = !!me.data;
   // Whose mail may be shown at once (Settings → This device, DreyMail 14.5; messages too since 26.12.11).
   setSnapshotUser(me.data?.id ?? null);
+  setOutboxUser(me.data?.id ?? null);
   const meId = me.data?.id;
   useEffect(() => {
     if (meId) void loadDeviceMail().then(() => restoreMessages(qc));
@@ -841,6 +844,7 @@ export function App() {
     const { redirect } = await api.logout();
     qc.clear();
     clearSnapshot();
+    clearOutbox();
     // With automatic single sign-on, the sign-in page waits instead of signing straight back in.
     try {
       sessionStorage.setItem(SIGNED_OUT_KEY, '1');
@@ -1186,7 +1190,7 @@ export function App() {
       </Suspense>
       {run && <SquirrelRun key={run.id} run={run} appRef={appRef} onDone={() => setRun(null)} />}
       {/* Versions out of step (DreyMail 13.8): reload, or update the app. */}
-      <OfflineBanner />
+      <OfflineBanner onToast={push} />
       <VersionBanner busy={() => !!composerRef.current} isAdmin={!!me.data?.permissions.includes('server.manage')} />
       <ReminderWindow
         enabled={loggedIn && accounts.length > 0}

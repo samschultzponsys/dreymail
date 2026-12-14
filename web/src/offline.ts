@@ -46,3 +46,24 @@ export const GATEWAY_STATUS = (status: number) => status === 502 || status === 5
 export function unreachable(err: unknown): boolean {
   return err instanceof OfflineError;
 }
+
+let probing: Promise<boolean> | null = null;
+
+/**
+ * Whether DreyMail is really down, asked once when a request fails without an answer from it
+ * (26.12.19). One slow request that the reverse proxy gave up on (a 504 while a big mailbox
+ * answers slowly) isn't the server being down: going offline for it, then fetching everything
+ * again a moment later, made every page slower. Only when /auth/methods doesn't answer either is
+ * the app offline. Already offline: no need to ask.
+ */
+export function confirmOffline(): Promise<boolean> {
+  if (offline) return Promise.resolve(true);
+  probing ??= fetch('/auth/methods', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6000) })
+    .then((r) => GATEWAY_STATUS(r.status) && !(r.headers.get('content-type') ?? '').includes('json'))
+    .catch(() => true)
+    .finally(() => {
+      probing = null;
+    });
+  return probing;
+}
+

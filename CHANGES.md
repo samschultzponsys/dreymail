@@ -13,6 +13,33 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Actions while offline.** Archive, delete, move, mark read or unread, flag, snooze and send
+  now work while the server can't be reached: the change shows at once, is kept on the device
+  (IndexedDB, per user; cleared on sign-out) and is done on the server, in order, as soon as it
+  answers again, with a note saying how many changes were made. A message sent offline says so
+  in a toast with Undo (back into the composer); a scheduled one keeps its time if that's still
+  ahead. The *Offline* banner counts the changes still waiting. Files: `web/src/outbox.ts` (new),
+  `web/src/messageActions.ts`, `web/src/components/Composer.tsx`, `web/src/components/Offline.tsx`,
+  `web/src/App.tsx`, `web/src/api.ts`, `web/test/outbox.test.ts` (new).
+- **Faster: one slow request no longer takes the whole app offline.** Since 26.12.18 any request
+  the reverse proxy gave up on (a 504 while a big mailbox answered slowly) switched the app
+  offline, and coming back fetched everything again, which made every page slower and could
+  repeat. Now the app first asks the server whether it is there at all (`/auth/methods`, 6 s);
+  only when that gets no answer either does it go offline. Otherwise only that request fails,
+  with "That took too long…". Files: `web/src/offline.ts`, `web/src/api.ts`.
+- **Faster: less work in the service worker.** Requests under `/api` and `/auth` skip it where
+  the browser can route them itself (Static Routing API); the app's files under `/assets`, which
+  never change under their name, come from the copy kept on the device; the app's scripts are no
+  longer read again on every visit when the page hasn't changed. The sidebar's mark and the tab
+  icon are kept too, so they show offline. File: `web/public/sw.js`.
+- **The *Offline* banner sits at the top center** (at the bottom on phones, above the toolbar), so
+  it never covers the composer's Send button. File: `web/src/styles.css`.
+- **The server log says when it is slow:** a warning *Slow answer* (route, status, time) for any
+  request that took more than 3 seconds, and *The server was busy and answered nothing for a
+  while* when it was blocked for more than a second. File: `server/src/app.ts`.
+
 ## 2026-12-14 (v26.12.18): the apps keep going while the server is down
 
 - **The apps keep going while the server is down, and never show a proxy's error page.** When

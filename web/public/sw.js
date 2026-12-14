@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-15: notification icon drawn in the mailbox's colour with its icon.
 // Modified by samschultzponsys, 2026-11-15: your own picture as a mailbox icon.
 // Modified by samschultzponsys, 2026-12-14: keeps a copy of the app itself, for when the server can't be reached.
+// Modified by samschultzponsys, 2026-12-14: less work per request (mail requests skip the worker, files from the copy).
 
 // DreyMail service worker: phone/desktop notifications, and (26.12.18) a copy of the app itself (its
 // page and its files, never mail or anything from /api) for when the server can't be reached. The
@@ -12,7 +13,21 @@
 // opens with the mail kept on this device (web/src/offline.ts).
 // The payload formats are NotificationPayload and ClearPayload in server/src/push/notify.ts.
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  // Requests to the server's API never pass through this worker where the browser can route
+  // them itself (26.12.19): one less step on every click.
+  if (event.addRoutes) {
+    event.waitUntil(
+      event
+        .addRoutes([
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/*' }) }, source: 'network' },
+          { condition: { urlPattern: new URLPattern({ pathname: '/auth/*' }) }, source: 'network' },
+        ])
+        .catch(() => {}),
+    );
+  }
+  self.skipWaiting();
+});
 // The page the app was opened with came before this worker: keep a copy straight away.
 self.addEventListener('activate', (event) => event.waitUntil(Promise.all([self.clients.claim(), refreshPage()])));
 
@@ -28,6 +43,8 @@ async function refreshPage() {
 const SHELL = 'dreymail-page-v1';
 const FILES = 'dreymail-files-v1';
 const PAGE_KEY = '/__dreymail_page';
+// The pictures the app shows from the top folder (its mark in the sidebar, the tab icon).
+const BRAND = ['/brand-day.svg', '/brand-night.svg', '/favicon.svg'];
 const gateway = (status) => status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
 
 self.addEventListener('fetch', (event) => {
@@ -37,7 +54,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (/^\/(api|auth)(\/|$)/.test(url.pathname) || url.pathname === '/sw.js') return;
   if (req.mode === 'navigate') event.respondWith(page(event));
-  else if (/^\/(assets|icons)\//.test(url.pathname)) event.respondWith(file(req));
+  else if (/^\/(assets|icons)\//.test(url.pathname) || BRAND.includes(url.pathname)) event.respondWith(file(req));
 });
 
 /** The app's page: from the server whenever it answers, else the copy kept from last time. */
@@ -61,12 +78,17 @@ async function page(event) {
 }
 
 // The page's files (each version has its own names): kept as they load, dropped once a new
-// version's page no longer names them.
+// version's page no longer names them. A file under /assets never changes under its name, so the
+// kept copy is used straight away (26.12.19); icons come from the server first.
 async function file(req) {
   const cache = await caches.open(FILES);
+  if (new URL(req.url).pathname.startsWith('/assets/')) {
+    const copy = await cache.match(req);
+    if (copy) return copy;
+  }
   try {
     const res = await fetch(req);
-    if (res.ok) await cache.put(req, res.clone()).catch(() => {});
+    if (res.ok) cache.put(req, res.clone()).catch(() => {});
     return res;
   } catch (err) {
     const copy = await cache.match(req);
@@ -81,8 +103,15 @@ async function keepPage(res) {
   const before = await shell.match(PAGE_KEY);
   const changed = !before || (await before.text()) !== html;
   await shell.put(PAGE_KEY, res);
-  const named = new Set([...html.matchAll(/["'(](\/assets\/[^"'()\s?#]+)/g)].map((m) => m[1]));
+  const named = new Set([...html.matchAll(/["'(](\/assets\/[^"'()\s?#]+)/g)].map((m) => m[1]).concat(BRAND));
   const files = await caches.open(FILES);
+  // The same page with all its files kept already: nothing to do (26.12.19; reading the app's
+  // scripts again on every visit was work for nothing).
+  if (!changed) {
+    let all = true;
+    for (const p of named) if (!(await files.match(p))) all = false;
+    if (all) return;
+  }
   if (changed) {
     // A new version: its own files stay (and the icons), the old version's go.
     for (const key of await files.keys()) {

@@ -13,6 +13,7 @@
 // Modified by samschultzponsys, 2026-12-02: attachments under the message (also while typing): picture thumbnails, file chips, upload progress.
 // Modified by samschultzponsys, 2026-12-04: opens faster: keyboard room set on the composer only when it changes; editor set up once per page.
 // Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded stays out of the editor, behind "•••", until asked for.
+// Modified by samschultzponsys, 2026-12-14: sending while the server can't be reached keeps the message on this device until it's back.
 
 import {
   ArrowDown,
@@ -53,6 +54,8 @@ import { useSignatures } from '../hooks';
 import { applySignature, signatureFor } from '../signature';
 import { toLocalInput } from '../snooze';
 import { formatDelay, formatSize } from '../util';
+import { unreachable } from '../offline';
+import { dequeue, enqueue } from '../outbox';
 import { bubbleLabel, splitAddresses } from '../addresses';
 
 export interface ComposerInit {
@@ -315,6 +318,20 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
       }
       onClose();
     } catch (err) {
+      // The server can't be reached (26.12.19): kept on this device, sent once it answers.
+      if (unreachable(err)) {
+        try {
+          const p = payload();
+          const back = snapshot();
+          const id = await enqueue({ kind: 'send', payload: p, files, sendAt: at ? at.toISOString() : null, subject: p.subject });
+          const undo = { label: 'Undo', run: () => void dequeue(id).then((had) => (had ? onReopen?.(back) : onToast('It was already sent.', true))) };
+          onToast(at ? 'Offline: it will be scheduled once DreyMail is back.' : 'Offline: it will be sent once DreyMail is back.', false, undo);
+          onClose();
+          return;
+        } catch {
+          /* not kept: the error below */
+        }
+      }
       setError((err as Error).message);
     } finally {
       setBusy(null);

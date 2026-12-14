@@ -61,7 +61,8 @@
    Modified by samschultzponsys, 2026-12-14: the folded quoted message ("•••") in the composer; dividing lines in right-click menus.
    Modified by samschultzponsys, 2026-12-14: what Check limits found for an AI connection.
    Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner.
-   Modified by samschultzponsys, 2026-12-14: offline banner and the screen when the server can't be reached. */
+   Modified by samschultzponsys, 2026-12-14: offline banner and the screen when the server can't be reached.
+   Modified by samschultzponsys, 2026-12-14: offline banner at the top center, clear of the composer. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -1673,7 +1674,7 @@ body.resizing iframe { pointer-events: none; }
 [data-theme='dark'] .auth-result.fail { color: #f87171; }
 
 /* Offline (26.12.18): the server can't be reached; the app shows the mail kept on this device. */
-.offline-banner { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 91; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--danger); box-shadow: var(--shadow-lg); font-size: 13px; color: var(--text); }
+.offline-banner { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--danger); box-shadow: var(--shadow-lg); font-size: 13px; color: var(--text); }
 .offline-banner > svg { flex: none; color: var(--danger); }
 .offline-banner span { flex: 1; min-width: 0; }
 .offline-banner .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
@@ -1684,5 +1685,6 @@ body.resizing iframe { pointer-events: none; }
 .unreachable p { margin: 0; max-width: 460px; }
 .unreachable-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .unreachable-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
-@media (max-width: 1024px) { .offline-banner { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); } }
+/* Under dialogs (z 40), the composer (z 35) and toasts; on a phone at the bottom, clear of the header's buttons. */
+@media (max-width: 1024px) { .offline-banner { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); } }
 @media (max-width: 600px) { .offline-banner { left: 10px; right: 10px; transform: none; max-width: none; padding-left: 12px; font-size: 12.5px; } }
