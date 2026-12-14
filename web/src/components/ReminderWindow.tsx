@@ -1,5 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// 26.12.14: Dismiss and Snooze take effect at once and are sent in the background (with a timeout and
+// one retry), so a slow or stalled connection on a phone no longer leaves the window stuck.
 
 // The reminder window, as in Outlook: event reminders whose time has come, over whatever is open,
 // with Join (online meetings), Snooze and Dismiss. Snoozing or dismissing on one device does it on
@@ -7,9 +9,14 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Video, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReminderAlert } from '../../../shared/calendar';
 import { fetchJson } from '../api';
+
+/** A dismiss or snooze that doesn't answer in this long is tried once more (a phone's connection can stall). */
+const ACT_TIMEOUT_MS = 12_000;
+/** How long a dismissed or snoozed reminder stays hidden after the server took it (a list fetched before that may still have it). */
+const HIDE_AFTER_MS = 60_000;
 
 const SNOOZES: { label: string; value: number | 'start' }[] = [
   { label: '5 minutes', value: 5 },
@@ -45,20 +52,50 @@ export function ReminderWindow({ enabled, onOpenCalendar, onOpenMessage }: { ena
   const [now, setNow] = useState(() => Date.now());
   const [snooze, setSnooze] = useState<number | 'start'>(5);
   const [error, setError] = useState<string | null>(null);
+  /** Reminders dismissed or snoozed here: hidden at once, until the server's list no longer has them. */
+  const [hidden, setHidden] = useState<Map<string, number>>(() => new Map());
+  const pending = useRef(0);
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(t);
   }, []);
-  const list = q.data ?? [];
+  const list = (q.data ?? []).filter((a) => (hidden.get(a.key) ?? 0) <= Date.now());
   if (!enabled || list.length === 0) return null;
 
+  const hide = (keys: string[], until: number) =>
+    setHidden((h) => {
+      const next = new Map([...h].filter(([, t]) => t > Date.now()));
+      for (const k of keys) {
+        if (until > 0) next.set(k, until);
+        else next.delete(k);
+      }
+      return next;
+    });
+
   const act = async (path: 'dismiss' | 'snooze', keys: string[]) => {
+    // Gone from the window at once; the server is told in the background.
+    hide(keys, Number.MAX_SAFE_INTEGER);
+    setError(null);
+    pending.current++;
+    void qc.cancelQueries({ queryKey: ['reminders'] });
+    const body = path === 'snooze' ? { keys, minutes: snooze } : { keys };
+    const send = () => fetchJson<ReminderAlert[]>('POST', `/api/reminders/${path}`, body, AbortSignal.timeout(ACT_TIMEOUT_MS));
     try {
-      const next = await fetchJson<ReminderAlert[]>('POST', `/api/reminders/${path}`, path === 'snooze' ? { keys, minutes: snooze } : { keys });
-      qc.setQueryData(['reminders'], next);
-      setError(null);
+      let next: ReminderAlert[];
+      try {
+        next = await send();
+      } catch (e) {
+        // Dismissing or snoozing twice does no harm: try once more on a fresh connection.
+        if ((e as { status?: number }).status) throw e;
+        next = await send();
+      }
+      hide(keys, Date.now() + HIDE_AFTER_MS);
+      if (--pending.current === 0) qc.setQueryData(['reminders'], next);
     } catch (e) {
-      setError((e as Error).message);
+      pending.current--;
+      hide(keys, 0);
+      setError(`Couldn't ${path} the reminder. ${(e as Error).message}`);
+      void qc.invalidateQueries({ queryKey: ['reminders'] });
     }
   };
 

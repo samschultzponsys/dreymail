@@ -126,6 +126,7 @@
      Modified by samschultzponsys, 2026-12-04: v26.12.10 (the right codes, code-first notifications, messages fetched ahead).
      Modified by samschultzponsys, 2026-12-14: v26.12.11 (faster notifications and Reply, a full right-click menu, recent mail kept on the device).
      Modified by samschultzponsys, 2026-12-14: v26.12.13 (Check limits and a pace for AI connections).
+     Modified by samschultzponsys, 2026-12-14: Dismiss and Snooze in the reminder window take effect at once.
      Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
@@ -493,7 +494,9 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   there. When the time comes, the server sends a notification to every device (the desktop app,
   the Android app and browsers with notifications on), so it arrives even with DreyMail closed, and
   the app shows a **reminder window** with Join, Snooze (5 minutes to a day, or until it starts),
-  Dismiss and Dismiss all. Snoozing or dismissing on one device does it on all of them.
+  Dismiss and Dismiss all. Snoozing or dismissing on one device does it on all of them. Dismiss and
+  Snooze take effect at once, even on a slow phone connection; if DreyMail can't be reached, the
+  reminder comes back with a message.
 - **Invitations you receive:** a message with a calendar invitation shows a card with what, when,
   where and who, and **Yes / Maybe / No**. Gmail and Outlook mailboxes signed in with Google or
   Microsoft answer through their own calendar, which tells the organizer. Other mailboxes email the

@@ -13,6 +13,16 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Fix: Dismiss (and Snooze) in the reminder window could hang, especially on a phone.** The window
+  waited for the server before taking the reminder away, so a slow or stalled connection (common
+  when the Android app comes back from the background) left it stuck, and a list fetched meanwhile
+  could bring a dismissed reminder back. Now the reminder goes at once and the server is told in the
+  background; a request that doesn't answer within 12 seconds is tried once more, and if DreyMail
+  still can't be reached the reminder comes back with a message saying so.
+- Files: `web/src/components/ReminderWindow.tsx`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-14 (v26.12.13): Check limits for AI connections, a requests-a-minute pace
 
 - **Check limits for AI connections** (Settings → AI connections, or *Add AI connection* in the
