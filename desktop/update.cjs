@@ -6,6 +6,7 @@
 // it can be tested on its own.
 // Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (installAsset).
 // Modified by samschultzponsys, 2026-12-01: the flatpak too.
+// Modified by samschultzponsys, 2026-12-14: packageReady (an update is offered once its file is attached).
 'use strict';
 
 const REPO = 'samschultzponsys/dreymail';
@@ -65,6 +66,16 @@ function assetName(kind, version, arch) {
     default:
       return null;
   }
+}
+
+/**
+ * The release already carries this install's file (26.12.17). GitHub publishes a release some
+ * minutes before the desktop files are built and attached; until then there's nothing to install.
+ * Installs DreyMail can't name a file for (a development build) count as ready.
+ */
+function packageReady(release, kind, arch) {
+  const name = assetName(kind, release.tag_name, arch);
+  return !name || (release.assets || []).some((a) => a.name === name);
 }
 
 /** Download URL of that asset on the release, or the releases page. */
@@ -154,4 +165,4 @@ async function fetchLatest(fetchImpl = fetch) {
   }
 }
 
-module.exports = { RELEASES_PAGE, parseVersion, displayVersion, isNewer, detectInstall, assetName, assetUrl, downloadUrl, installAsset, upgradeInstructions, fetchLatest };
+module.exports = { RELEASES_PAGE, parseVersion, displayVersion, isNewer, detectInstall, assetName, assetUrl, downloadUrl, packageReady, installAsset, upgradeInstructions, fetchLatest };

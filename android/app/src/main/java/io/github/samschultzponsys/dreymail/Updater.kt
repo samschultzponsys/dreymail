@@ -1,5 +1,6 @@
 // DreyMail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// 26.12.17: an update is offered once its APK is attached to the release.
 
 package io.github.samschultzponsys.dreymail
 
@@ -135,6 +136,11 @@ object Updater {
                 for (i in 0 until (assets?.length() ?: 0)) {
                     val a = assets!!.getJSONObject(i)
                     if (a.optString("name") == "DreyMail-$version.apk") apk = a.optString("browser_download_url")
+                }
+                // Released, but the APK is still being built (26.12.17): offer it once it's attached.
+                if (apk == null) {
+                    if (manual) AlertDialog.Builder(activity).setMessage("DreyMail $version was just released and its app is still being built (usually 10 to 20 minutes). Check again in a little while.").setPositiveButton("OK", null).show()
+                    return@runOnUiThread
                 }
                 AlertDialog.Builder(activity)
                     .setTitle("DreyMail $version is available")

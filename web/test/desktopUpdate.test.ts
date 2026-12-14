@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-27: the flatpak download address uses the whole calendar tag.
 // Modified by samschultzponsys, 2026-11-30: one-click deb and rpm updates (installAsset).
+// Modified by samschultzponsys, 2026-12-14: an update is offered once its file is attached (packageReady).
 
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,7 @@ const update = createRequire(import.meta.url)('../../desktop/update.cjs') as {
   downloadUrl(release: { tag_name: string; html_url: string; assets: { name: string; browser_download_url: string }[] }, kind: string, arch: string): string;
   upgradeInstructions(kind: string, version: string, arch: string): { text: string; command: string | null; fallback?: { text: string; command: string } };
   fetchLatest(f: typeof fetch): Promise<unknown>;
+  packageReady(release: { tag_name: string; assets: { name: string }[] }, kind: string, arch: string): boolean;
   installAsset(release: { tag_name: string; assets: { name: string; browser_download_url: string; digest?: string }[] }, kind: string, arch: string): { name: string; url: string; sha256: string } | null;
 };
 
@@ -108,5 +110,16 @@ describe('desktop app updates', () => {
     // Only from GitHub.
     const elsewhere = { ...release, assets: [{ ...release.assets[0]!, browser_download_url: 'https://example.com/DreyMail-26.11.7-x86_64.rpm' }] };
     expect(update.installAsset(elsewhere, 'rpm', 'x64')).toBeNull();
+  });
+
+  it('offers an update only once its file is attached (GitHub publishes the release before the desktop files are built)', () => {
+    const early = { tag_name: 'v26.12.16', assets: [{ name: 'DreyMail-26.12.16.apk' }, { name: 'DreyMail-Setup-26.12.16-x64.exe' }] };
+    expect(update.packageReady(early, 'flatpak', 'x64')).toBe(false);
+    expect(update.packageReady(early, 'deb', 'x64')).toBe(false);
+    expect(update.packageReady(early, 'windows', 'x64')).toBe(true);
+    const done = { ...early, assets: [...early.assets, { name: 'DreyMail-26.12.16-x86_64.flatpak' }] };
+    expect(update.packageReady(done, 'flatpak', 'x64')).toBe(true);
+    // A build DreyMail can't name a file for (development) isn't held back.
+    expect(update.packageReady(early, 'dev', 'x64')).toBe(true);
   });
 });

@@ -7,6 +7,7 @@
 // Modified by samschultzponsys, 2026-11-30: deb and rpm installs update in one click (password through pkexec, then a restart).
 // Modified by samschultzponsys, 2026-12-01: the flatpak updates in one click too (installed on the host through flatpak-spawn).
 // Modified by samschultzponsys, 2026-12-03: a right-click menu (copy, paste, links, pictures, spelling).
+// Modified by samschultzponsys, 2026-12-14: an update is offered once its file is attached; checks every 6 hours.
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require('electron');
@@ -339,6 +340,16 @@ ipcMain.on('dreymail:check-updates', (e) => {
 
 // ---- updates ------------------------------------------------------------------------------------
 
+let updateTimer = null;
+/** Check again later (one check waiting at a time). */
+function scheduleUpdateCheck(ms) {
+  if (updateTimer) clearTimeout(updateTimer);
+  updateTimer = setTimeout(() => {
+    updateTimer = null;
+    void checkForUpdates(false);
+  }, ms);
+}
+
 async function checkForUpdates(manual) {
   const latest = await update.fetchLatest();
   const current = update.displayVersion(app.getVersion());
@@ -349,6 +360,19 @@ async function checkForUpdates(manual) {
   const version = update.displayVersion(latest.tag_name);
   if (!update.isNewer(latest.tag_name, app.getVersion())) {
     if (manual) void dialog.showMessageBox(win, { type: 'info', message: `DreyMail ${current} is up to date.`, detail: `Installed as: ${installKind}.` });
+    return;
+  }
+  // Published but this install's file not attached yet (it's still being built): offering it now
+  // could only give a command for a file that isn't there. Look again in a few minutes (26.12.17).
+  if (!update.packageReady(latest, installKind, process.arch)) {
+    scheduleUpdateCheck(10 * 60_000);
+    if (manual) {
+      void dialog.showMessageBox(win, {
+        type: 'info',
+        message: `DreyMail ${version} is on its way`,
+        detail: `It was just released and its ${installKind} file is still being built (usually 10 to 20 minutes). DreyMail looks again by itself and offers it once it's ready.`,
+      });
+    }
     return;
   }
   const how = update.upgradeInstructions(installKind, latest.tag_name, process.arch);
@@ -642,6 +666,8 @@ app.whenReady().then(() => {
   // Started by a dreymail:// link.
   const startPath = linkPath(process.argv);
   if (startPath && startPath !== '/' && serverOrigin()) void win.loadURL(serverOrigin() + startPath);
-  // Check for a newer release on every start (quietly: only says something when there is one).
+  // Check for a newer release on every start (quietly: only says something when there is one), and
+  // every 6 hours while it runs (it often lives in the tray for days) (26.12.17).
   setTimeout(() => void checkForUpdates(false), 8000);
+  setInterval(() => void checkForUpdates(false), 6 * 3600_000);
 });

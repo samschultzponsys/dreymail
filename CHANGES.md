@@ -13,6 +13,19 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Fix: the desktop app's update dialog offered only a terminal command, without *Install update*,
+  for the first minutes after a release.** GitHub publishes a release before the Linux packages are
+  built and attached (10 to 20 minutes), and an app that checked in that time found no file to
+  install, so it fell back to a command for a file that wasn't there yet. Now the desktop and
+  Android apps offer an update only once their file is on the release; until then the desktop app
+  looks again every 10 minutes by itself, and *Check for updates* says it's on its way. The desktop
+  app also checks every 6 hours while it runs, not only when it starts.
+- Files: `desktop/update.cjs`, `desktop/main.cjs`,
+  `android/app/src/main/java/io/github/samschultzponsys/dreymail/Updater.kt`,
+  `web/test/desktopUpdate.test.ts`.
+
 ## 2026-12-14 (v26.12.16): the assistant's work and the mail cache go on after a restart or update
 
 - **A cleanup goes on after a restart or update.** "Sort existing mail" is kept in the database
