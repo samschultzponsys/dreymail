@@ -39,6 +39,7 @@
 // Modified by samschultzponsys, 2026-11-25: one known address looked up without reading the whole address book (the read-all version removed).
 // Modified by samschultzponsys, 2026-12-14: ai_mailboxes.hold_new (new mail shown once the assistant has sorted it) and where a cleanup stopped.
 // Modified by samschultzponsys, 2026-12-14: ai_connections.per_minute (an AI connection's pace).
+// Modified by samschultzponsys, 2026-12-14: the assistant's cleanups and unsorted new mail kept across restarts.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -664,6 +665,14 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
   (db) => {
     const cols = (db.prepare("SELECT name FROM pragma_table_info('ai_connections')").all() as { name: string }[]).map((c) => c.name);
     if (!cols.includes('per_minute')) db.exec('ALTER TABLE ai_connections ADD COLUMN per_minute INTEGER NOT NULL DEFAULT 0');
+  },
+  // DreyMail 26.12.16: the assistant's work survives a restart. A cleanup's messages still to go
+  // (0 = none) and the day it paused at the daily limit; new mail not sorted yet.
+  (db) => {
+    const cols = (db.prepare("SELECT name FROM pragma_table_info('ai_mailboxes')").all() as { name: string }[]).map((c) => c.name);
+    if (!cols.includes('scan_left')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN scan_left INTEGER NOT NULL DEFAULT 0');
+    if (!cols.includes('scan_paused_day')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN scan_paused_day TEXT NOT NULL DEFAULT ''");
+    if (!cols.includes('pending_new')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN pending_new TEXT NOT NULL DEFAULT ''");
   },
 ];
 

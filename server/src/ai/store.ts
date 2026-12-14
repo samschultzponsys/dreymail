@@ -217,6 +217,63 @@ export class AssistantStore {
       .run(c?.uidValidity ?? '', c?.below ?? 0, c?.checked ?? 0, accountId, userId);
   }
 
+  // ---- work that survives a restart (26.12.16) ---------------------------------------------
+
+  /** A cleanup's messages still to go (0 = none) and the day it paused at the daily limit ('' = not paused). */
+  setScanRun(userId: string, accountId: string, left: number, pausedDay = '') {
+    this.saveMailbox(userId, this.mailbox(userId, accountId)); // the row exists
+    this.db.prepare('UPDATE ai_mailboxes SET scan_left = ?, scan_paused_day = ? WHERE account_id = ? AND user_id = ?').run(Math.max(0, left), pausedDay, accountId, userId);
+  }
+
+  scanRun(userId: string, accountId: string): { left: number; pausedDay: string } {
+    const r = this.db.prepare('SELECT scan_left, scan_paused_day FROM ai_mailboxes WHERE account_id = ? AND user_id = ?').get(accountId, userId) as
+      | { scan_left: number; scan_paused_day: string }
+      | undefined;
+    return { left: r?.scan_left ?? 0, pausedDay: r?.scan_paused_day ?? '' };
+  }
+
+  /** Cleanups with messages still to go, every user's. */
+  unfinishedScans(): { userId: string; accountId: string; left: number; pausedDay: string }[] {
+    return (this.db.prepare('SELECT user_id, account_id, scan_left, scan_paused_day FROM ai_mailboxes WHERE scan_left > 0').all() as {
+      user_id: string;
+      account_id: string;
+      scan_left: number;
+      scan_paused_day: string;
+    }[]).map((r) => ({ userId: r.user_id, accountId: r.account_id, left: r.scan_left, pausedDay: r.scan_paused_day }));
+  }
+
+  /** New inbox mail the assistant hasn't finished sorting. */
+  pendingNew(userId: string, accountId: string): { uidValidity: string; uids: number[]; since: number } | null {
+    const r = this.db.prepare('SELECT pending_new FROM ai_mailboxes WHERE account_id = ? AND user_id = ?').get(accountId, userId) as { pending_new: string } | undefined;
+    const p = r?.pending_new ? json<{ uidValidity: string; uids: number[]; since: number } | null>(r.pending_new, null) : null;
+    return p && Array.isArray(p.uids) && p.uids.length ? p : null;
+  }
+
+  addPendingNew(userId: string, accountId: string, uidValidity: string, uids: number[]) {
+    const p = this.pendingNew(userId, accountId);
+    const same = p && p.uidValidity === uidValidity ? p : null;
+    const next = { uidValidity, uids: [...new Set([...(same?.uids ?? []), ...uids])].slice(-500), since: same?.since ?? Date.now() };
+    this.saveMailbox(userId, this.mailbox(userId, accountId));
+    this.db.prepare('UPDATE ai_mailboxes SET pending_new = ? WHERE account_id = ? AND user_id = ?').run(JSON.stringify(next), accountId, userId);
+  }
+
+  removePendingNew(userId: string, accountId: string, uids: number[]) {
+    const p = this.pendingNew(userId, accountId);
+    if (!p) return;
+    const left = p.uids.filter((u) => !uids.includes(u));
+    this.db
+      .prepare('UPDATE ai_mailboxes SET pending_new = ? WHERE account_id = ? AND user_id = ?')
+      .run(left.length ? JSON.stringify({ ...p, uids: left }) : '', accountId, userId);
+  }
+
+  /** Mailboxes with new mail not sorted yet, every user's. */
+  mailboxesWithPendingNew(): { userId: string; accountId: string }[] {
+    return (this.db.prepare("SELECT user_id, account_id FROM ai_mailboxes WHERE pending_new != ''").all() as { user_id: string; account_id: string }[]).map((r) => ({
+      userId: r.user_id,
+      accountId: r.account_id,
+    }));
+  }
+
   /** Points these mailboxes at a connection (others that used it keep it unless listed in `release`). */
   assignConnection(userId: string, connectionId: string | null, accountIds: string[], release: string[]) {
     for (const accountId of release) {

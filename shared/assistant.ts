@@ -151,6 +151,8 @@ export interface ScanStatus {
   resumeChecked?: number;
   /** The run stopped at the AI connection's daily limit; it can go on tomorrow, or with a higher limit. */
   stoppedAtLimit?: boolean;
+  /** Paused at the daily limit, it goes on by itself the next day (26.12.16). Stop ends that. */
+  continuesTomorrow?: boolean;
 }
 
 /** Inbox mail of one sender (the senders cleanup). */

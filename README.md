@@ -128,6 +128,7 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.13 (Check limits and a pace for AI connections).
      Modified by samschultzponsys, 2026-12-14: v26.12.14 (Dismiss and Snooze in the reminder window take effect at once).
      Modified by samschultzponsys, 2026-12-14: v26.12.15 (the assistant's cleanup in the background, with a corner card).
+     Modified by samschultzponsys, 2026-12-14: v26.12.16 (cleanups, unsorted new mail and the mail cache go on after a restart).
      Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
@@ -140,7 +141,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.15**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.16**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows, and an Android app with instant, end-to-end
@@ -750,7 +751,8 @@ applies one. **History** lists everything the assistant did, with **Undo**.
   limited) is waited out and retried. **Run in background** (or closing the assistant) lets you go
   on using DreyMail meanwhile: the cleanup runs on the server, even with DreyMail closed, on a mail
   server connection of its own, and a small card in the bottom corner shows its progress (click it
-  to come back).
+  to come back). It goes on by itself after a server restart or update, and one paused at the daily
+  limit goes on the next day (*Don't go on tomorrow* ends that).
 - **Senders:** your inbox grouped by sender, biggest first, with no AI involved. For each sender:
   - **Archive all** (undo in History).
   - **Always archive** (adds a rule that needs no AI).

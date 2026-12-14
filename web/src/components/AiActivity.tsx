@@ -24,7 +24,7 @@ export function activityText(s: Scan): { title: string; detail: string; tone: 'b
   const counts = `${s.done.toLocaleString()} of ${s.total.toLocaleString()} checked · ${s.acted.toLocaleString()} sorted`;
   const problems = s.errors ? ` · ${s.errors.toLocaleString()} problem${s.errors === 1 ? '' : 's'}` : '';
   if (s.running) return { title: 'Cleaning up', detail: counts + problems, tone: 'busy' };
-  if (s.stoppedAtLimit) return { title: 'Cleanup paused at the daily limit', detail: `${counts}. Continue tomorrow, or raise the limit.`, tone: 'warn' };
+  if (s.stoppedAtLimit) return { title: 'Cleanup paused at the daily limit', detail: `${counts}. ${s.continuesTomorrow ? 'Goes on by itself tomorrow.' : 'Continue tomorrow, or raise the limit.'}`, tone: 'warn' };
   if (s.done < s.total) return { title: 'Cleanup stopped', detail: counts + problems, tone: s.lastError ? 'warn' : 'done' };
   return { title: 'Cleanup finished', detail: counts + problems, tone: s.errors ? 'warn' : 'done' };
 }

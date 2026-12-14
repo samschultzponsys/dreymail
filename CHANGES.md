@@ -13,6 +13,26 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-14 (v26.12.16): the assistant's work and the mail cache go on after a restart or update
+
+- **A cleanup goes on after a restart or update.** "Sort existing mail" is kept in the database
+  while it runs; when the server starts again (an update, a reboot, a crash) it goes on where it
+  stopped by itself, about 20 seconds after start. Before, it ended and waited for *Continue cleanup*.
+- **A cleanup paused at the daily limit goes on by itself the next day** (checked every hour; the
+  limit's day starts at midnight UTC). Clean up says so, with *Don't go on tomorrow*; Stop ends it too.
+  A cleanup the mail server stopped (unreachable even after waiting) is tried again within the hour.
+- **New mail being sorted during a restart is sorted after it.** The server notes new inbox mail
+  until the assistant has finished with it; mail it was still sorting (or couldn't reach the mail
+  server for) is sorted at start and every hour after, for up to a day. Before, it stayed unsorted.
+- **Each mailbox's cached copy and search index go on filling after a restart**, one mailbox every
+  10 seconds starting 20 seconds after start, instead of waiting until someone opened DreyMail (or a
+  notification watcher started). What was already cached or indexed is kept, as before.
+- Files: `server/src/ai/engine.ts`, `server/src/ai/store.ts`, `server/src/app.ts`, `server/src/db.ts`
+  (a migration adding `ai_mailboxes.scan_left`, `scan_paused_day` and `pending_new`),
+  `shared/assistant.ts`, `web/src/components/AssistantDialog.tsx`,
+  `web/src/components/AiActivity.tsx`, `server/test/assistantHold.test.ts`,
+  `server/test/migrations.test.ts`, `README.md`, `ROADMAP.md`, `package.json`, `package-lock.json`.
+
 ## 2026-12-14 (v26.12.15): the assistant's cleanup in the background, with a card in the corner
 
 - **The assistant's cleanup runs in the background.** *Run in background* in Clean up (or just

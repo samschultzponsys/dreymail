@@ -472,6 +472,9 @@ export class AssistantEngine {
    */
   async handleNew(userId: string, accountId: string, uids: number[]): Promise<number[] | null> {
     if (!this.active(userId, accountId) || uids.length === 0) return null;
+    // Noted until sorted, so a restart meanwhile doesn't leave them unsorted (26.12.16).
+    const uidValidity = this.deps.store.getInboxState(userId, accountId)?.uidValidity;
+    if (uidValidity) this.deps.ai.addPendingNew(userId, accountId, uidValidity, uids);
     // One batch at a time per mailbox, in order. Before 26.12.12 mail that arrived while a batch was
     // being sorted was skipped (never sorted); now it waits its turn.
     const key = `${userId}:${accountId}`;
@@ -492,11 +495,17 @@ export class AssistantEngine {
 
   private async sortNew(userId: string, accountId: string, uids: number[]): Promise<number[] | null> {
     const act = this.active(userId, accountId);
-    if (!act) return null;
+    if (!act) {
+      this.deps.ai.removePendingNew(userId, accountId, uids);
+      return null;
+    }
     const rules = this.deps.ai.listRules(userId, accountId);
     const stays: number[] = [];
     try {
-      if (!rules.some((r) => r.enabled)) return uids;
+      if (!rules.some((r) => r.enabled)) {
+        this.deps.ai.removePendingNew(userId, accountId, uids);
+        return uids;
+      }
       for (const m of await this.view(userId, accountId, 'INBOX', uids, act.settings.accuracy)) {
         try {
           const { rule, reason } = await this.decide(act.connection, rules, m);
@@ -513,9 +522,53 @@ export class AssistantEngine {
           this.deps.log?.('assistant could not handle a message', { accountId, error: (err as Error).message });
         }
       }
+      // Done with them (a mail server that couldn't be reached leaves them for the next round).
+      this.deps.ai.removePendingNew(userId, accountId, uids);
       return stays;
     } finally {
       this.release(userId, accountId, uids);
+    }
+  }
+
+  /**
+   * New mail that was being sorted when the server stopped (or whose mail server couldn't be
+   * reached) is sorted now (26.12.16): at start, and every hour. Kept for at most a day.
+   */
+  resumeUnsorted() {
+    for (const { userId, accountId } of this.deps.ai.mailboxesWithPendingNew()) {
+      const p = this.deps.ai.pendingNew(userId, accountId);
+      if (!p) continue;
+      const state = this.deps.store.getInboxState(userId, accountId);
+      if (!this.active(userId, accountId) || Date.now() - p.since > 86_400_000 || (state && state.uidValidity !== p.uidValidity)) {
+        this.deps.ai.removePendingNew(userId, accountId, p.uids);
+        continue;
+      }
+      if (this.queues.has(`${userId}:${accountId}`)) continue; // being sorted right now; next round
+      this.deps.log?.('assistant: sorting new mail left from before a restart', { accountId, messages: p.uids.length });
+      this.hold(userId, accountId, p.uids);
+      void this.handleNew(userId, accountId, p.uids).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Cleanups go on by themselves (26.12.16): one the server stopped in the middle of (a restart or
+   * update) goes on at start, and one paused at the daily limit goes on the next day (checked hourly).
+   */
+  resumeScans() {
+    const day = new Date().toISOString().slice(0, 10);
+    for (const r of this.deps.ai.unfinishedScans()) {
+      if (this.scans.get(`${r.userId}:${r.accountId}`)?.running) continue;
+      if (r.pausedDay && r.pausedDay >= day) continue;
+      const user = this.deps.store.getUser(r.userId);
+      if (!user || !this.allowed(user)) continue;
+      try {
+        this.deps.log?.('assistant: cleanup goes on', { accountId: r.accountId, left: r.left, after: r.pausedDay ? 'daily limit' : 'restart' });
+        this.startScan(r.userId, r.accountId, r.left);
+      } catch (err) {
+        // No AI connection or no rules any more: nothing to go on with.
+        this.deps.ai.setScanRun(r.userId, r.accountId, 0);
+        this.deps.log?.('assistant: cleanup could not go on', { accountId: r.accountId, error: (err as Error).message });
+      }
     }
   }
 
@@ -524,9 +577,12 @@ export class AssistantEngine {
   scanStatus(userId: string, accountId: string): ScanStatus {
     const s = this.scans.get(`${userId}:${accountId}`);
     const resumeChecked = this.deps.ai.scanCursor(userId, accountId)?.checked ?? 0;
-    if (!s) return { running: false, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: null, finishedAt: null, resumeChecked };
+    const run = this.deps.ai.scanRun(userId, accountId);
+    // Paused at the daily limit: goes on by itself the next day (26.12.16).
+    const continuesTomorrow = !s?.running && run.left > 0 && !!run.pausedDay;
+    if (!s) return { running: false, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: null, finishedAt: null, resumeChecked, continuesTomorrow, stoppedAtLimit: continuesTomorrow || undefined };
     const { stop: _stop, ...status } = s;
-    return { ...status, resumeChecked };
+    return { ...status, resumeChecked, continuesTomorrow };
   }
 
   /** This user's cleanups this server has run since it started, per mailbox (the corner indicator, 26.12.15). */
@@ -538,6 +594,8 @@ export class AssistantEngine {
   stopScan(userId: string, accountId: string) {
     const s = this.scans.get(`${userId}:${accountId}`);
     if (s) s.stop = true;
+    // Stopped by you: it doesn't go on by itself (after a restart, or tomorrow).
+    this.deps.ai.setScanRun(userId, accountId, 0);
   }
 
   /** "Sort existing mail" starts from the newest message again, forgetting where it stopped. */
@@ -563,6 +621,9 @@ export class AssistantEngine {
     if (!rules.some((r) => r.enabled)) throw new AiError('Add a rule first');
     const job: ScanStatus & { stop: boolean } = { running: true, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: new Date().toISOString(), finishedAt: null, stop: false };
     this.scans.set(key, job);
+    // Kept in the database while it runs, so a restart doesn't end it (26.12.16).
+    this.deps.ai.setScanRun(userId, accountId, limit);
+    let retryLater = false;
     const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     /** Tries `fn` again after a pause when it fails for a passing reason; gives up after a few tries. */
     const patiently = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -595,7 +656,10 @@ export class AssistantEngine {
         below = resume?.below ?? 0;
         const uids = (resume ? found.uids.filter((u) => u < resume.below) : found.uids).slice(0, limit);
         job.total = uids.length;
-        const save = () => this.deps.ai.setScanCursor(userId, accountId, { uidValidity, below, checked });
+        const save = () => {
+          this.deps.ai.setScanCursor(userId, accountId, { uidValidity, below, checked });
+          this.deps.ai.setScanRun(userId, accountId, job.total - job.done);
+        };
         for (let i = 0; i < uids.length && !job.stop; i += 10) {
           const batch = uids.slice(i, i + 10);
           let views: MessageView[];
@@ -658,9 +722,15 @@ export class AssistantEngine {
       } catch (err) {
         job.errors++;
         job.lastError = (err as Error).message;
+        // The mail server couldn't be reached even after waiting: tried again within the hour.
+        retryLater = passing(err);
       } finally {
         job.running = false;
         job.finishedAt = new Date().toISOString();
+        // At the daily limit it goes on tomorrow; after trouble that passes, later; otherwise it's over.
+        if (job.stoppedAtLimit) this.deps.ai.setScanRun(userId, accountId, job.total - job.done, new Date().toISOString().slice(0, 10));
+        else if (retryLater && !job.stop) this.deps.ai.setScanRun(userId, accountId, Math.max(1, (job.total || limit) - job.done));
+        else this.deps.ai.setScanRun(userId, accountId, 0);
       }
     })();
     return this.scanStatus(userId, accountId);

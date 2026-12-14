@@ -561,9 +561,18 @@ function CleanupTab({
               {s.done} of {s.total} checked · {s.acted} sorted{s.errors ? ` · ${s.errors} problem${s.errors === 1 ? '' : 's'}` : ''}
               {s.lastError && <span className="error-text"> · {s.lastError}</span>}
             </div>
-            {s.running && <div className="hint">Run in background (or just close this window) to go on using DreyMail: the cleanup keeps running on the server, even with DreyMail closed, and its progress shows in the bottom corner. Click it to come back here.</div>}
+            {s.running && <div className="hint">Run in background (or just close this window) to go on using DreyMail: the cleanup keeps running on the server, even with DreyMail closed (and goes on by itself after a server restart or update), and its progress shows in the bottom corner. Click it to come back here.</div>}
             {!s.running && s.stoppedAtLimit && (
-              <div className="hint">Stopped at the daily limit. Continue tomorrow, or raise the limit in Settings → AI connections and continue now: it picks up where it stopped.</div>
+              <div className="hint">
+                {s.continuesTomorrow
+                  ? 'Paused at the daily limit: it goes on by itself tomorrow, where it stopped. Or raise the limit in Settings → AI connections and continue now. '
+                  : 'Stopped at the daily limit. Continue tomorrow, or raise the limit in Settings → AI connections and continue now: it picks up where it stopped.'}
+                {s.continuesTomorrow && (
+                  <button className="link-btn" onClick={() => void run('stop', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStopScan(accountId)), void qc.invalidateQueries({ queryKey: ['ai', 'scans'] })))}>
+                    Don't go on tomorrow
+                  </button>
+                )}
+              </div>
             )}
             {!s.running && !!s.resumeChecked && !s.stoppedAtLimit && <div className="hint">{s.resumeChecked.toLocaleString()} checked so far; Continue goes on with older mail.</div>}
           </div>

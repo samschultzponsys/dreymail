@@ -258,6 +258,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,
       up to 5,000 per run (26.12.12).
+- [x] The assistant's work goes on after a restart or update: cleanups (and the next day after the
+      daily limit), new mail it was sorting; the mail cache and search index fill on at start (26.12.16).
 - [x] Cleanup in the background with a card in the bottom corner (click to open); the assistant's
       mail server work on its own connection, so yours isn't queued behind it (26.12.15).
 - [x] Check limits: reads what the AI service allows for the key and model and suggests the daily

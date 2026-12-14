@@ -33,6 +33,7 @@
 // Modified by samschultzponsys, 2026-11-27: slow mail cache steps and a blocked server logged.
 // Modified by samschultzponsys, 2026-12-02: long ids in addresses (Outlook events) accepted.
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the assistant has sorted it.
+// Modified by samschultzponsys, 2026-12-14: after a restart, cleanups, unsorted new mail, cached copies and the search index go on.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -588,10 +589,44 @@ export async function buildApp(
   registerAutoReplyRoutes(app, { autoReplies, onChanged: (userId) => assistant.syncWatching(userId) });
   registerAssistantRoutes(app, { store, ai: assistantStore, engine: assistant, client: aiClient, access });
   assistant.syncWatching();
+  // Work the server was in the middle of goes on after a restart or update (26.12.16): the
+  // assistant's cleanups and new mail it hadn't sorted (and, hourly, cleanups paused at the daily
+  // limit the day before), then each mailbox's cached copy and search index, one mailbox at a time.
+  const goOn = () => {
+    assistant.resumeScans();
+    assistant.resumeUnsorted();
+  };
+  const resumeTimer = setTimeout(() => {
+    goOn();
+    if (!cache || !cacheSync) return;
+    const mailboxes = store.listUsers().flatMap((u) => store.listAccounts(u.id).filter((a) => cache.folder(u.id, a.id, 'INBOX')).map((a) => ({ userId: u.id, accountId: a.id })));
+    let i = 0;
+    const next = () => {
+      const m = mailboxes[i++];
+      if (!m) return;
+      try {
+        mail.syncAccount(m.userId, m.accountId);
+      } catch {
+        /* a mailbox that can't be reached now is filled when it's used */
+      }
+      resumeNext = setTimeout(next, 10_000);
+      resumeNext.unref?.();
+    };
+    next();
+  }, opts.store ? 3_600_000 : 20_000);
+  let resumeNext: ReturnType<typeof setTimeout> | null = null;
+  resumeTimer.unref?.();
   // Learning periods end on their own: stop watching inboxes that no longer need it.
-  const learningTimer = setInterval(() => assistant.syncWatching(), 3600_000);
+  const learningTimer = setInterval(() => {
+    assistant.syncWatching();
+    goOn();
+  }, 3600_000);
   learningTimer.unref();
-  app.addHook('onClose', async () => clearInterval(learningTimer));
+  app.addHook('onClose', async () => {
+    clearInterval(learningTimer);
+    clearTimeout(resumeTimer);
+    if (resumeNext) clearTimeout(resumeNext);
+  });
   live = await registerWebSocket(app, config, store, sessions, pool);
   // New mail and other changes make the remembered unread counts out of date.
   const sendEvent = pool.onEvent;

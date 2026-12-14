@@ -181,3 +181,75 @@ describe('sorting existing mail', () => {
     expect(passing(new Error('The API key was not accepted (401)'))).toBe(false);
   });
 });
+
+describe('the assistant goes on after a restart (26.12.16)', () => {
+  const rule = { name: 'Ask', instructions: 'anything', conditions: {}, actions: [{ type: 'read' as const }], enabled: true };
+
+  it('a cleanup the server stopped in the middle of goes on at start', async () => {
+    const t = setup({ inbox: [1, 2, 3, 4, 5] });
+    t.ai.saveRule(t.user.id, t.acc.id, null, rule);
+    // As left by a server that stopped after checking 5 and 4 of a run of 5.
+    t.ai.setScanCursor(t.user.id, t.acc.id, { uidValidity: '7', below: 4, checked: 2 });
+    t.ai.setScanRun(t.user.id, t.acc.id, 3);
+    t.engine.resumeScans();
+    const s = await scanDone(t.engine, t.user.id, t.acc.id);
+    expect(s).toMatchObject({ total: 3, done: 3 });
+    expect(t.read).toEqual([3, 2, 1]);
+    expect(t.ai.scanRun(t.user.id, t.acc.id).left).toBe(0);
+    t.engine.resumeScans(); // nothing left: nothing starts
+    expect(t.engine.scanStatus(t.user.id, t.acc.id).running).toBe(false);
+  });
+
+  it('paused at the daily limit, it goes on by itself the next day; Stop ends that', async () => {
+    const t = setup({ inbox: [1, 2, 3, 4, 5], dailyLimit: 2 });
+    t.ai.saveRule(t.user.id, t.acc.id, null, rule);
+    t.engine.startScan(t.user.id, t.acc.id, 5000);
+    let s = await scanDone(t.engine, t.user.id, t.acc.id);
+    expect(s).toMatchObject({ stoppedAtLimit: true, continuesTomorrow: true });
+    expect(t.ai.scanRun(t.user.id, t.acc.id)).toMatchObject({ left: 3 });
+    t.engine.resumeScans(); // still today
+    expect(t.engine.scanStatus(t.user.id, t.acc.id).running).toBe(false);
+    // The next day.
+    t.store.db.prepare('DELETE FROM ai_usage').run();
+    t.store.db.prepare("UPDATE ai_mailboxes SET scan_paused_day = '2000-01-01'").run();
+    t.engine.resumeScans();
+    s = await scanDone(t.engine, t.user.id, t.acc.id);
+    expect(t.read).toEqual([5, 4, 3, 2]);
+    expect(s.continuesTomorrow).toBe(true);
+    t.engine.stopScan(t.user.id, t.acc.id);
+    expect(t.engine.scanStatus(t.user.id, t.acc.id).continuesTomorrow).toBe(false);
+    expect(t.ai.unfinishedScans()).toEqual([]);
+  });
+
+  it('new mail left unsorted by a restart is sorted at start', async () => {
+    const t = setup({ inbox: [8, 9] });
+    t.ai.saveRule(t.user.id, t.acc.id, null, rule);
+    t.store.setInboxState(t.user.id, t.acc.id, '7', 9);
+    // Noted when it arrived, never finished.
+    t.ai.addPendingNew(t.user.id, t.acc.id, '7', [8, 9]);
+    t.engine.resumeUnsorted();
+    for (let i = 0; i < 100 && t.ai.pendingNew(t.user.id, t.acc.id); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(t.read).toEqual([8, 9]);
+    expect(t.ai.pendingNew(t.user.id, t.acc.id)).toBeNull();
+  });
+
+  it('new mail is noted while it is sorted, and cleared after', async () => {
+    const t = setup({ inbox: [8] });
+    t.ai.saveRule(t.user.id, t.acc.id, null, rule);
+    t.store.setInboxState(t.user.id, t.acc.id, '7', 8);
+    const sorting = t.engine.handleNew(t.user.id, t.acc.id, [8]);
+    expect(t.ai.pendingNew(t.user.id, t.acc.id)?.uids).toEqual([8]);
+    await sorting;
+    expect(t.ai.pendingNew(t.user.id, t.acc.id)).toBeNull();
+  });
+
+  it('a different inbox (UIDVALIDITY changed) drops what was noted', () => {
+    const t = setup({ inbox: [8] });
+    t.ai.saveRule(t.user.id, t.acc.id, null, rule);
+    t.store.setInboxState(t.user.id, t.acc.id, '99', 8);
+    t.ai.addPendingNew(t.user.id, t.acc.id, '7', [8]);
+    t.engine.resumeUnsorted();
+    expect(t.read).toEqual([]);
+    expect(t.ai.pendingNew(t.user.id, t.acc.id)).toBeNull();
+  });
+});
