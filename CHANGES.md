@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-14 (v26.12.18): the apps keep going while the server is down
 
 - **The apps keep going while the server is down, and never show a proxy's error page.** When
   the DreyMail server can't be reached (no answer, or the reverse proxy in front of it answering

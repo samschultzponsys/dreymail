@@ -228,7 +228,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Offline: while the server can't be reached the apps open with a copy of the app and the mail
       kept on the device, say so in a banner and switch back online by themselves; with nothing
       kept, the desktop and Android apps show their own retrying page instead of a proxy's
-      "502 Bad Gateway" (unreleased).
+      "502 Bad Gateway" (26.12.18).
 - [x] Desktop and Android apps offer an update once its file is attached; the release page says
       when the apps are still being built (26.12.17).
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,
