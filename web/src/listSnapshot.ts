@@ -1,22 +1,46 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// "Show your mail list at once when DreyMail starts" (Settings → This device, DreyMail 14.5; off
-// unless chosen): the first page of the list last shown is kept on this device (subjects, senders,
-// previews), shown the moment the app starts and replaced as soon as the server answers. Only for
-// the same person and the same view; never in a device backup; gone when signing out or switching
-// it off.
+// Mail kept on this device (Settings → This device). DreyMail 14.5 kept the first page of the list
+// last shown, in local storage, when chosen. Since 26.12.11, like mail apps that keep your mail on
+// the device: the first page of the lists you look at (up to 12) and the messages you open or that
+// were fetched ahead (up to 100), in the browser's own database (IndexedDB). They show the moment
+// DreyMail starts or you switch folders, and are replaced as soon as the server answers. On by
+// default in the installed app (Android, desktop, an installed web app), off in a browser tab,
+// where others may use the computer. Only for the same person; never in a device backup; gone
+// when signing out or switching it off.
 
-import type { ListResponse } from '../../shared/types';
+import type { Query, QueryClient } from '@tanstack/react-query';
+import type { ListResponse, MessageDetail } from '../../shared/types';
+import { runningAsApp } from './install';
 
 const ON_KEY = 'dreymail.instantList';
+/** Where 14.5 kept its one list (removed: the lists are in IndexedDB now). */
 export const SNAPSHOT_KEY = 'dreymail.listSnapshot';
 /** Kept this long at most. */
 const MAX_AGE_MS = 7 * 86_400_000;
-/** Bigger pages aren't kept (local storage is small). */
-const MAX_CHARS = 400_000;
+/** Bigger entries aren't kept. */
+const MAX_CHARS = 250_000;
+export const MAX_LISTS = 12;
+export const MAX_MESSAGES = 100;
+/** Changes are written this long after the last one (several arrive together). */
+const WRITE_DELAY_MS = 800;
 
-let userId: string | null = null;
+export interface Entry {
+  /** 'list:' + the list's query key, or 'msg:' + the message's refKey. */
+  k: string;
+  user: string;
+  at: number;
+  data: unknown;
+}
+
+/** Where entries are kept: IndexedDB in the app; a stand-in in tests. */
+export interface Backend {
+  getAll(): Promise<Entry[]>;
+  put(entries: Entry[]): Promise<void>;
+  remove(keys: string[]): Promise<void>;
+  clear(): Promise<void>;
+}
 
 const storage = (): Storage | null => {
   try {
@@ -26,48 +50,188 @@ const storage = (): Storage | null => {
   }
 };
 
+/** On when chosen; off when switched off; otherwise on in the installed app only. */
 export function instantListOn(): boolean {
-  return storage()?.getItem(ON_KEY) === '1';
-}
-
-export function setInstantList(on: boolean) {
-  const s = storage();
-  if (!s) return;
-  if (on) s.setItem(ON_KEY, '1');
-  else {
-    s.removeItem(ON_KEY);
-    s.removeItem(SNAPSHOT_KEY);
+  const v = storage()?.getItem(ON_KEY);
+  if (v === '1') return true;
+  if (v === '0') return false;
+  try {
+    return runningAsApp();
+  } catch {
+    return false;
   }
 }
 
-/** Whose lists these are (set once signed in). */
+export function setInstantList(on: boolean) {
+  storage()?.setItem(ON_KEY, on ? '1' : '0');
+  if (!on) clearSnapshot();
+}
+
+let userId: string | null = null;
+const mem = new Map<string, Entry>();
+const dirty = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | null = null;
+let backend: Backend | null | undefined;
+
+function idbBackend(): Backend | null {
+  if (typeof indexedDB === 'undefined') return null;
+  let opening: Promise<IDBDatabase> | null = null;
+  const db = () =>
+    (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('dreymail-mail', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv', { keyPath: 'k' });
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    }));
+  const run = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> => {
+    const d = await db();
+    return new Promise<T | undefined>((resolve, reject) => {
+      const t = d.transaction('kv', mode);
+      const req = fn(t.objectStore('kv'));
+      t.oncomplete = () => resolve(req ? req.result : undefined);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    });
+  };
+  return {
+    getAll: async () => ((await run('readonly', (s) => s.getAll())) as Entry[] | undefined) ?? [],
+    put: async (entries) => void (await run('readwrite', (s) => void entries.forEach((e) => s.put(e)))),
+    remove: async (keys) => void (await run('readwrite', (s) => void keys.forEach((k) => s.delete(k)))),
+    clear: async () => void (await run('readwrite', (s) => s.clear())),
+  };
+}
+
+const store = (): Backend | null => (backend === undefined ? (backend = idbBackend()) : backend);
+
+/** Tests: keep entries here instead of IndexedDB. */
+export function setBackendForTests(b: Backend | null) {
+  backend = b;
+  mem.clear();
+  dirty.clear();
+  loading = null;
+}
+
+let loading: Promise<void> | null = null;
+
+/** Reads what's kept, once, at the start (before the server has answered who you are). */
+export function loadDeviceMail(): Promise<void> {
+  if (loading) return loading;
+  // 14.5's one list in local storage: no longer used.
+  storage()?.removeItem(SNAPSHOT_KEY);
+  const b = instantListOn() ? store() : null;
+  loading = !b
+    ? Promise.resolve()
+    : b
+        .getAll()
+        .then((all) => {
+          const old = all.filter((e) => Date.now() - e.at > MAX_AGE_MS).map((e) => e.k);
+          for (const e of all) if (!old.includes(e.k) && !mem.has(e.k)) mem.set(e.k, e);
+          if (old.length) void b.remove(old).catch(() => undefined);
+        })
+        .catch(() => undefined);
+  return loading;
+}
+
+/** Whose mail this is (set once signed in). */
 export function setSnapshotUser(id: string | null) {
   userId = id;
 }
 
+/** Signing out or switching off: everything kept goes. */
 export function clearSnapshot() {
   storage()?.removeItem(SNAPSHOT_KEY);
+  mem.clear();
+  dirty.clear();
+  void store()
+    ?.clear()
+    .catch(() => undefined);
 }
 
-/** Keep the first page of a list just shown (when switched on). */
-export function saveSnapshot(key: readonly unknown[], page: ListResponse) {
+function keep(k: string, at: number, data: unknown) {
   if (!userId || !instantListOn()) return;
+  const was = mem.get(k);
+  if (was && was.user === userId && was.at === at) return;
   try {
-    const value = JSON.stringify({ user: userId, key: JSON.stringify(key), at: Date.now(), page: { ...page, errors: [] } });
-    if (value.length <= MAX_CHARS) storage()?.setItem(SNAPSHOT_KEY, value);
+    if (JSON.stringify(data).length > MAX_CHARS) return;
+  } catch {
+    return;
+  }
+  mem.set(k, { k, user: userId, at, data });
+  dirty.add(k);
+  timer ??= setTimeout(flush, WRITE_DELAY_MS);
+}
+
+/** The newest MAX_LISTS lists and MAX_MESSAGES messages stay; the rest go. */
+function trim(): string[] {
+  const gone: string[] = [];
+  for (const [prefix, max] of [['list:', MAX_LISTS], ['msg:', MAX_MESSAGES]] as const) {
+    const all = [...mem.values()].filter((e) => e.k.startsWith(prefix)).sort((a, b) => b.at - a.at);
+    for (const e of all.slice(max)) {
+      mem.delete(e.k);
+      dirty.delete(e.k);
+      gone.push(e.k);
+    }
+  }
+  return gone;
+}
+
+/** Writes what changed (also run by tests). */
+export async function flush() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  const gone = trim();
+  const changed = [...dirty].map((k) => mem.get(k)).filter((e): e is Entry => !!e);
+  dirty.clear();
+  const b = store();
+  if (!b) return;
+  try {
+    if (changed.length) await b.put(changed);
+    if (gone.length) await b.remove(gone);
   } catch {
     /* storage full or off: shown as before */
   }
 }
 
+/** Keep the first page of a list just shown (no searches). */
+export function saveSnapshot(key: readonly unknown[], page: ListResponse, at = Date.now()) {
+  keep(`list:${JSON.stringify(key)}`, at, { ...page, errors: [] });
+}
+
 /** The page kept for this view and person, if any (and not too old). */
 export function snapshotFor(key: readonly unknown[]): ListResponse | undefined {
   if (!userId || !instantListOn()) return undefined;
-  try {
-    const saved = JSON.parse(storage()?.getItem(SNAPSHOT_KEY) ?? 'null') as { user: string; key: string; at: number; page: ListResponse } | null;
-    if (!saved || saved.user !== userId || saved.key !== JSON.stringify(key) || Date.now() - saved.at > MAX_AGE_MS) return undefined;
-    return saved.page;
-  } catch {
-    return undefined;
+  const e = mem.get(`list:${JSON.stringify(key)}`);
+  if (!e || e.user !== userId || Date.now() - e.at > MAX_AGE_MS) return undefined;
+  return e.data as ListResponse;
+}
+
+export function saveMessage(key: string, d: MessageDetail, at = Date.now()) {
+  if (d.imagesPending) return;
+  keep(`msg:${key}`, at, d);
+}
+
+/**
+ * Puts the messages kept on this device into the app's cache, as of when they were kept: they
+ * show at once and are asked for again (they're older than the reader's five minutes).
+ */
+export function restoreMessages(qc: QueryClient) {
+  if (!userId || !instantListOn()) return;
+  for (const e of mem.values()) {
+    if (!e.k.startsWith('msg:') || e.user !== userId || Date.now() - e.at > MAX_AGE_MS) continue;
+    const queryKey = ['message', e.k.slice(4), 'auto'];
+    if (qc.getQueryData(queryKey) === undefined) qc.setQueryData(queryKey, e.data, { updatedAt: e.at });
+  }
+}
+
+/** Called for every change in the app's cache: keeps lists and messages as they change. */
+export function noteQuery(query: Query) {
+  const key = query.queryKey;
+  const { data, dataUpdatedAt } = query.state;
+  if (!data || !userId) return;
+  if (key[0] === 'messages' && key[3] === '' && (key[5] ?? '') === '') {
+    const page = (data as { pages?: ListResponse[] }).pages?.[0];
+    if (page) saveSnapshot(key, page, dataUpdatedAt);
+  } else if (key[0] === 'message' && key[2] === 'auto' && typeof key[1] === 'string') {
+    saveMessage(key[1], data as MessageDetail, dataUpdatedAt);
   }
 }

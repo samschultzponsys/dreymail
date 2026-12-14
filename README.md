@@ -123,7 +123,8 @@
      Modified by samschultzponsys, 2026-12-03: Android: attachments saved into Downloads and opened with a tap.
      Modified by samschultzponsys, 2026-12-04: v26.12.9 (Android downloads, no blank messages, faster Reply).
      Modified by samschultzponsys, 2026-12-04: codes first in notifications with a Copy button; messages fetched ahead.
-     Modified by samschultzponsys, 2026-12-04: v26.12.10 (the right codes, code-first notifications, messages fetched ahead). -->
+     Modified by samschultzponsys, 2026-12-04: v26.12.10 (the right codes, code-first notifications, messages fetched ahead).
+     Modified by samschultzponsys, 2026-12-14: faster notifications and Reply, a full right-click menu, recent mail kept on the device. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -323,6 +324,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   (opening the message, with *Complete*). The flag is the mail server's own, so other apps see it;
   unflagging or deleting the message ends the follow-up.
 - **Print:** the Print button in the reading toolbar prints the message with its header.
+- **Right-click a message** in the list (web and desktop app) for *Open*, *Reply*, *Reply all*, *Forward*, *Mark as read/unread*, *Flag*, *Snooze…*,
+  *Move to…*, *Archive*, *Delete* (*Delete permanently* in Trash), *Report spam* (*Not spam* in
+  Junk), *Find mail from this sender*, *Copy sender's address*, *Copy subject* and *Show original*.
+  Right-click one of several ticked messages to act on all of them.
 - **Show original:** right-click a message (in the list, or its header when open) or use the
   *Original* button in the reading toolbar to see its source with every header, for troubleshooting
   delivery. A summary on top shows the Message ID, date, sender, recipients and the SPF, DKIM and
@@ -339,7 +344,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
 - **Signatures**, in Settings → Signatures: rich text (bold, italic, links), each with checkboxes
   for the accounts that use it. Tick one account for a per-inbox signature, or several to share
   one. Optionally also added to replies and forwards. The composer puts it in below where you
-  type (above any quoted message), swaps it when you change the From account, and takes on the
+  type (above any quoted message, which stays folded behind "•••" until you click it, like Gmail,
+  so Reply opens at once even on a long newsletter; it's sent either way), swaps it when you change the From account, and takes on the
   From account's color. **Import from Outlook files** takes a signature made for Outlook (the .zip
   a signature tool gives you, or its .htm file and pictures) with its table layout and pictures,
   animated GIFs included (up to 1.5 MB). Pictures in a message, a signature's included, are sent as
@@ -518,6 +524,11 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
 - **Settings → This device** gathers everything that belongs to the device you're on: which app
   and version it is, updates, server address, interface size, this device's notifications and
   email links. Every other tab is your account and applies on all your devices.
+- **Recent mail kept on this device** (Settings → This device): the lists you look at and the
+  messages you opened recently are kept on the device and shown the moment DreyMail starts or you
+  switch folders, then updated. On by default in the installed app, off in a browser tab; removed
+  when you sign out. A tapped notification asks for its message first thing, and in the Android app
+  it opens in the running app instead of reloading it.
 - **Interface size** per device (Settings → This device): Automatic is larger in the Android app and
   follows the phone's font size; or pick 90–150%.
 - **Privacy page** at `/privacy`, describing what a DreyMail server keeps and what leaves it, for

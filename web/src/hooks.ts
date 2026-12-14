@@ -13,6 +13,7 @@
 // Modified by samschultzponsys, 2026-11-25: unused useMessageCache removed.
 // Modified by samschultzponsys, 2026-11-25: the list kept on this device shown at once (when switched on).
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
+// Modified by samschultzponsys, 2026-12-14: the list kept on this device is saved from the app's cache (listSnapshot.ts).
 
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ import { desktopBridge } from './desktop';
 import { actionsPending, fetchMessageList, runMessageAction, type ActionOutcome } from './messageActions';
 import { closeNotifications } from './push';
 import { applyThemeColor } from './themeColor';
-import { saveSnapshot, snapshotFor } from './listSnapshot';
+import { snapshotFor } from './listSnapshot';
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: Infinity });
 export const useAccounts = (enabled = true) => useQuery({ queryKey: ['accounts'], queryFn: api.accounts, staleTime: 60_000, enabled });
@@ -60,10 +61,8 @@ export function useMessages(sel: MailboxSel, q: string, unread: boolean, enabled
   return useInfiniteQuery({
     queryKey,
     queryFn: async ({ pageParam, signal }) => {
-      const page = await fetchMessageList(qc, () => api.messages(sel, pageParam, q, unread, filter, false, q || filter ? signal : undefined));
-      // Settings → This device: kept to show at once next time (DreyMail 14.5; off unless chosen).
-      if (pageParam === null && !q && !filter) saveSnapshot(queryKey, page);
-      return page;
+      // Settings → This device: the first page is kept to show at once next time (noteQuery in listSnapshot.ts, 26.12.11).
+      return fetchMessageList(qc, () => api.messages(sel, pageParam, q, unread, filter, false, q || filter ? signal : undefined));
     },
     // Until the server answers: the list kept from last time, if there is one for this view.
     placeholderData: () => {

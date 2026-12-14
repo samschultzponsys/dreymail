@@ -42,6 +42,7 @@
 // Modified by samschultzponsys, 2026-11-25: Settings, Calendar, the composer and other windows load when first needed.
 // Modified by samschultzponsys, 2026-11-25: startup time reported; the list kept on this device cleared when signing out.
 // Modified by samschultzponsys, 2026-12-04: the first messages of the list and those around the open one fetched into the app ahead.
+// Modified by samschultzponsys, 2026-12-14: Android notifications open in the running app; a notification's message shows before the list; fuller row menu; r/a/f wait for the message.
 
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -86,7 +87,7 @@ import { planRun, runFor, runSpeed, SLIDE_MS, slideKeyframes, type PaneView } fr
 import { refKey, toRef } from './util';
 import { prefetchMessages, rowRefs, warm } from './warm';
 import { lazyPart, preloadParts } from './lazyPart';
-import { clearSnapshot, setSnapshotUser } from './listSnapshot';
+import { clearSnapshot, loadDeviceMail, restoreMessages, setSnapshotUser } from './listSnapshot';
 
 // Not needed to show your mail: loaded when first opened, or in the background once idle (DreyMail 14.4).
 const AccountsDialog = lazyPart(() => import('./components/AccountsDialog'), 'AccountsDialog');
@@ -112,8 +113,12 @@ export function App() {
     if (me.data && window.location.pathname.replace(/\/+$/, '') === '/login') window.history.replaceState(window.history.state, '', '/');
   }, [me.data]);
   const loggedIn = !!me.data;
-  // Whose list may be shown at once on the next start (Settings → This device, DreyMail 14.5).
+  // Whose mail may be shown at once (Settings → This device, DreyMail 14.5; messages too since 26.12.11).
   setSnapshotUser(me.data?.id ?? null);
+  const meId = me.data?.id;
+  useEffect(() => {
+    if (meId) void loadDeviceMail().then(() => restoreMessages(qc));
+  }, [meId, qc]);
   const theme = useTheme(me.data?.preferences.theme);
   // Only once signed in: asked earlier it fails with 401 and wouldn't be asked again after login.
   const accountsQ = useAccounts(loggedIn);
@@ -408,6 +413,22 @@ export function App() {
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, [loggedIn, go]);
+  // The Android app asks the open page to show a tapped notification's message (26.12.11), instead
+  // of reloading the whole app. False (not signed in, not ours): the app loads the page itself.
+  useEffect(() => {
+    if (!loggedIn || !androidBridge()) return;
+    const w = window as { dreymailOpen?: (path: unknown) => boolean };
+    w.dreymailOpen = (path) => {
+      const target = notificationTarget(path, window.location.origin);
+      if (!target) return false;
+      const u = new URL(target, window.location.origin);
+      go(parseLocation(u.pathname, u.search));
+      return true;
+    };
+    return () => {
+      delete w.dreymailOpen;
+    };
+  }, [loggedIn, go]);
 
   // One account open: the whole app takes on its colour (see accountTheme.ts). "All inboxes" keeps
   // the DreyMail cyan. Runs after useTheme's effect, so the browser bar colour ends up tinted too.
@@ -595,8 +616,11 @@ export function App() {
     folders.data?.find((f) => f.accountId === m.accountId)?.folders.find((f) => f.path === m.folder)?.specialUse === 'trash';
   const onSwipe = async (m: MessageSummary, dir: Direction) => {
     const action = swipeToAction(swipeFor(dir), m);
-    if (!action) return;
-    const undo = await act([toRef(m)], action);
+    if (action) await rowAct([m], action);
+  };
+  /** A swipe or a row's right-click menu: as the toolbar, with an Undo for read and flag changes too. */
+  const rowAct = async (ms: MessageSummary[], action: MessageAction) => {
+    const undo = await act(ms.map(toRef), action);
     if (!removesFromList(action) && undo) {
       const text =
         action.type === 'seen' ? (action.value ? 'Marked as read' : 'Marked as unread') : action.type === 'flagged' ? (action.value ? 'Flagged' : 'Unflagged') : 'Done';
@@ -683,6 +707,13 @@ export function App() {
     [accountMap, startCompose],
   );
 
+  /** Reply to (or forward) a message, waiting for it if it isn't loaded yet: keys r, a, f and a row's right-click menu (26.12.11). */
+  const replyToRef = (target: MessageRef, kind: 'reply' | 'replyAll' | 'forward') =>
+    void qc
+      .fetchQuery({ queryKey: ['message', refKey(target), 'auto'], queryFn: () => api.message(target, 'auto'), staleTime: 5 * 60_000 })
+      .then((d) => quotableDetail(qc, d))
+      .then((quoted) => reply(kind, quoted), (err: Error) => push(err.message, true));
+
   /** Close the composer from its own UI without leaving a dead history entry. */
   const closeComposer = () => {
     setComposer(null);
@@ -747,9 +778,8 @@ export function App() {
         case 'a':
         case 'f': {
           if (!open) break;
-          const d = qc.getQueryData<MessageDetail>(['message', refKey(replyTarget(cur, open)), 'auto']);
-          const kind = e.key === 'r' ? 'reply' : e.key === 'a' ? 'replyAll' : 'forward';
-          if (d) void quotableDetail(qc, d).then((quoted) => reply(kind, quoted), (err: Error) => push(err.message, true));
+          // Not loaded yet: waits for it (it did nothing before 26.12.11).
+          replyToRef(replyTarget(cur, open), e.key === 'r' ? 'reply' : e.key === 'a' ? 'replyAll' : 'forward');
           break;
         }
         case 'Escape':
@@ -767,7 +797,15 @@ export function App() {
   // The loading screen goes once there is something to show: the sign-in page, or the mail list
   // (not an empty mailbox that fills in a moment later). Never longer than 10 seconds. Since 14.4 it
   // doesn't wait for the folder list too: the sidebar's folders and counts follow a moment later.
-  const appReady = !me.isLoading && (!!me.error || (accountsQ.isFetched && (accounts.length === 0 || !messagesQ.isLoading)));
+  // Opened on a message (a tapped notification, 26.12.11): it shows as soon as it's here, without
+  // waiting for the list, which fills in behind it.
+  const startMessage = useQuery({
+    queryKey: ['message', readerRef ? refKey(readerRef) : '', 'auto'],
+    queryFn: () => api.message(readerRef!, 'auto'),
+    enabled: false,
+  });
+  const appReady =
+    !me.isLoading && (!!me.error || (accountsQ.isFetched && (accounts.length === 0 || !messagesQ.isLoading || (!!readerRef && (!!startMessage.data || !!startMessage.error)))));
   useEffect(() => {
     if (!appReady) return;
     hideSplash();
@@ -1072,6 +1110,8 @@ export function App() {
         }}
         confirmSwipe={(m, d) => swipeFor(d) !== 'delete' || !isTrash(m) || window.confirm('Delete this message permanently?')}
         onSwipe={(m, d) => void onSwipe(m, d)}
+        onRowAction={(ms, action) => void rowAct(ms, action)}
+        onRowReply={(m, kind) => replyToRef(replyTarget(m, toRef(m)), kind)}
       />
       <Suspense fallback={null}>
       {route.calendar && <CalendarDialog key={pageFocus?.event ? pageFocus.n : 'cal'} focus={pageFocus?.event} accounts={accounts} onNav={() => openOverlay('nav')} />}

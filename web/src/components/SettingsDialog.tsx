@@ -42,6 +42,7 @@
 // Modified by samschultzponsys, 2026-11-24: the dialog uses most of the window; tabs wrap instead of being cut off.
 // Modified by samschultzponsys, 2026-11-25: settingTabsFor moved to settingTabs.ts (the app's start doesn't load this window).
 // Modified by samschultzponsys, 2026-11-25: This device → show your mail list at once when DreyMail starts.
+// Modified by samschultzponsys, 2026-12-14: This device: Keep recent mail on this device (lists and messages; on by default in the app).
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -1056,7 +1057,7 @@ function InstallApp() {
   );
 }
 
-/** Settings → This device: show the list kept from last time at once when starting (DreyMail 14.5). */
+/** Settings → This device: mail kept on this device, shown at once (DreyMail 14.5; messages too and on in the app since 26.12.11). */
 function InstantList() {
   const [on, setOn] = useState(instantListOn);
   return (
@@ -1070,12 +1071,12 @@ function InstantList() {
             setOn(e.target.checked);
           }}
         />
-        Show your mail list at once when DreyMail starts
+        Keep recent mail on this device
       </label>
       <div className="hint">
-        The first page of the list you last saw (subjects, senders and the start of each message) is kept on this device and shown the moment
-        DreyMail opens, then replaced by the current one a moment later. It stays on this device only, not in its backups, and is removed when you
-        sign out or turn this off. Leave it off on a device others use.
+        The lists you look at and the messages you open recently are kept on this device, so DreyMail shows them the moment it starts or you
+        switch folders, and updates them a moment later. On by default in the installed app; off in a browser tab. It stays on this device only,
+        not in its backups, and is removed when you sign out or turn this off. Leave it off on a device others use.
       </div>
     </div>
   );

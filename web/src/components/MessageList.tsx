@@ -14,10 +14,11 @@
 // Modified by samschultzponsys, 2026-11-30: right-click a row for Show original.
 // Modified by samschultzponsys, 2026-12-03: right-click with text selected keeps the usual menu (Copy).
 // Modified by samschultzponsys, 2026-12-04: a row's contents redraw only when that row changes.
+// Modified by samschultzponsys, 2026-12-14: right-click a row to reply, forward, mark, flag, snooze, move, archive, delete or report spam (all picked rows too).
 
 import { MailboxIcon } from './MailboxIcon';
 import { PaneResizer } from './PaneResizer';
-import { AlarmClock, ArrowDown, CircleAlert, Archive, Bookmark, Check, Copy, FileCode2, Inbox, Plus, Flag, FolderInput, Mail, MailCheck, MailOpen, Menu, Paperclip, PenSquare, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Star, Trash2, X, Reply } from 'lucide-react';
+import { AlarmClock, ArrowDown, CircleAlert, Archive, Bookmark, Check, Copy, FileCode2, Inbox, Plus, Flag, FolderInput, Mail, MailCheck, MailOpen, Menu, Paperclip, PenSquare, RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Star, Trash2, X, Reply, ReplyAll, Forward } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { findCode } from '../../../shared/codes';
 import { CATEGORY_TABS, type MailCategory } from '../../../shared/categories';
@@ -27,12 +28,13 @@ import type { AccountFolders, AccountView, MessageAction, MessageRef, MessageSum
 import type { Direction } from '../swipe';
 import { SwipeRow } from './SwipeRow';
 import { displayName, formatListDate, refKey, toRef } from '../util';
-import { ContextMenu } from './MailboxMenu';
+import { ContextMenu, type MenuItem } from './MailboxMenu';
+import { rowMenuEntries, type RowMenuId } from '../rowMenu';
 import { copyText } from '../clipboard';
 import { OriginalDialog } from './OriginalDialog';
 import { MoveMenu } from './MoveMenu';
 import { SnoozeMenu } from './SnoozeMenu';
-import { formatSnoozeTime } from '../snooze';
+import { formatSnoozeTime, snoozePresets } from '../snooze';
 import { SearchPanel } from './SearchPanel';
 
 interface Props {
@@ -93,6 +95,9 @@ interface Props {
   swipeRemoves: (m: MessageSummary, dir: Direction) => boolean;
   confirmSwipe: (m: MessageSummary, dir: Direction) => boolean;
   onSwipe: (m: MessageSummary, dir: Direction) => void;
+  /** An action from a row's right-click menu, on that row or on all the picked ones (26.12.11). */
+  onRowAction: (ms: MessageSummary[], action: MessageAction) => void;
+  onRowReply: (m: ConversationRow, kind: 'reply' | 'replyAll' | 'forward') => void;
 }
 
 /** A one-time code in a row (subject or preview), copyable without opening the message. */
@@ -202,8 +207,8 @@ export function MessageList(p: Props) {
   const onCheckLatest = useRef(p.onCheck);
   onCheckLatest.current = p.onCheck;
   const onCheck = useCallback((m: MessageSummary, on: boolean) => onCheckLatest.current(m, on), []);
-  // Right-click on a row: Show original.
-  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; ref: MessageRef; m: ConversationRow } | null>(null);
+  // Right-click on a row (26.12.11): its actions; Snooze… and Move to… open their choices in its place.
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; ref: MessageRef; m: ConversationRow; picked: ConversationRow[]; stage: 'main' | 'snooze' | 'move' } | null>(null);
   const [original, setOriginal] = useState<MessageRef | null>(null);
   const [panel, setPanel] = useState(false);
   const [saveName, setSaveName] = useState<string | null>(null);
@@ -260,6 +265,90 @@ export function MessageList(p: Props) {
   useEffect(() => setTab('all'), [p.title]);
   const tabsOn = !!p.inboxTabs && !p.noMailboxes;
   const shown = tabsOn && tab !== 'all' ? p.messages.filter((m) => (m.category ?? 'personal') === tab) : p.messages;
+
+  type RowMenuState = NonNullable<typeof rowMenu>;
+  const folderUse = (m: MessageSummary) => p.folders?.find((a) => a.accountId === m.accountId)?.folders.find((f) => f.path === m.folder)?.specialUse ?? null;
+  /** The right-click menu's items (26.12.11; see rowMenu.ts), or the snooze times or folders after Snooze… or Move to…. */
+  const rowMenuItems = (r: RowMenuState): MenuItem[] => {
+    const ms = r.picked;
+    const run = (action: MessageAction) => p.onRowAction(ms, action);
+    if (r.stage === 'snooze') {
+      return snoozePresets(new Date()).map((s) => ({ label: `${s.label} · ${formatSnoozeTime(s.until)}`, onClick: () => run({ type: 'snooze', until: s.until.toISOString() }) }));
+    }
+    if (r.stage === 'move') {
+      const account = p.folders?.find((a) => a.accountId === r.m.accountId);
+      const here = new Set(ms.map((m) => m.folder));
+      return (account?.folders ?? [])
+        .filter((f) => f.selectable && !(here.size === 1 && here.has(f.path)))
+        .map((f) => ({ label: f.specialUse === 'inbox' ? 'Inbox' : f.path, onClick: () => run({ type: 'move', destination: f.path }) }));
+    }
+    const uses = new Set(ms.map(folderUse));
+    const m = r.m;
+    const sentLike = folderUse(m) === 'sent' || folderUse(m) === 'drafts';
+    const address = sentLike ? m.to[0]?.address : m.from[0]?.address;
+    const entries = rowMenuEntries({
+      count: ms.length,
+      someUnread: ms.some((x) => !x.seen),
+      someRead: ms.some((x) => x.seen),
+      someFlagged: ms.some((x) => x.flagged),
+      someUnflagged: ms.some((x) => !x.flagged),
+      folderUse: uses.size === 1 ? [...uses][0]! : null,
+      oneAccount: new Set(ms.map((x) => x.accountId)).size === 1,
+      hasSender: !!address,
+      hasSubject: !!m.subject,
+    });
+    const icon: Record<RowMenuId, React.ReactNode> = {
+      open: <MailOpen size={15} />,
+      reply: <Reply size={15} />,
+      replyAll: <ReplyAll size={15} />,
+      forward: <Forward size={15} />,
+      read: <MailCheck size={15} />,
+      unread: <Mail size={15} />,
+      flag: <Flag size={15} />,
+      unflag: <Flag size={15} />,
+      snooze: <AlarmClock size={15} />,
+      unsnooze: <Inbox size={15} />,
+      move: <FolderInput size={15} />,
+      archive: <Archive size={15} />,
+      delete: <Trash2 size={15} />,
+      deleteForever: <Trash2 size={15} />,
+      junk: <ShieldAlert size={15} />,
+      notJunk: <ShieldCheck size={15} />,
+      findFrom: <Search size={15} />,
+      copyAddress: <Copy size={15} />,
+      copySubject: <Copy size={15} />,
+      original: <FileCode2 size={15} />,
+    };
+    const act: Record<RowMenuId, () => void> = {
+      open: () => p.onOpen(m),
+      reply: () => p.onRowReply(m, 'reply'),
+      replyAll: () => p.onRowReply(m, 'replyAll'),
+      forward: () => p.onRowReply(m, 'forward'),
+      read: () => run({ type: 'seen', value: true }),
+      unread: () => run({ type: 'seen', value: false }),
+      flag: () => run({ type: 'flagged', value: true }),
+      unflag: () => run({ type: 'flagged', value: false }),
+      // The menu closes first (ContextMenu), then reopens on its choices.
+      snooze: () => setRowMenu({ ...r, stage: 'snooze' }),
+      unsnooze: () => run({ type: 'unsnooze' }),
+      move: () => setRowMenu({ ...r, stage: 'move' }),
+      archive: () => run({ type: 'archive' }),
+      delete: () => run({ type: 'delete' }),
+      deleteForever: () => {
+        if (window.confirm(ms.length > 1 ? `Delete these ${ms.length} messages permanently?` : 'Delete this message permanently?')) run({ type: 'delete' });
+      },
+      junk: () => run({ type: 'junk' }),
+      notJunk: () => run({ type: 'notJunk' }),
+      findFrom: () => {
+        setQ('');
+        p.onFilters({ where: 'all', from: m.from[0]!.address }, '');
+      },
+      copyAddress: () => void copyText(address!),
+      copySubject: () => void copyText(m.subject),
+      original: () => setOriginal(r.ref),
+    };
+    return entries.map((e) => ({ label: e.label, icon: icon[e.id], separator: e.separator, onClick: act[e.id] }));
+  };
   const unreadIn = (k: MailCategory) => p.messages.filter((m) => (m.category ?? 'personal') === k && !m.seen).length;
   const checkedMsgs = shown.filter((m) => p.checked.has(refKey(m)));
   const inJunk = (m: MessageSummary) => p.folders?.find((a) => a.accountId === m.accountId)?.folders.find((f) => f.path === m.folder)?.specialUse === 'junk';
@@ -529,7 +618,9 @@ export function MessageList(p: Props) {
                 // Text selected: the usual menu, with Copy (26.12.8).
                 if (window.getSelection()?.toString().trim()) return;
                 e.preventDefault();
-                setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m), m });
+                // On one of several picked rows: the menu acts on all of them.
+                const picked = p.checked.has(key) && p.checked.size > 1 ? shown.filter((r) => p.checked.has(refKey(r))) : [m];
+                setRowMenu({ x: e.clientX, y: e.clientY, ref: toRef(m), m, picked, stage: 'main' });
               }}
               style={marked && acc ? ({ ['--acct-color' as string]: acc.color } as React.CSSProperties) : undefined}
               className={`row ${marked && acc ? 'mailbox-marked' : ''} ${m.seen ? '' : 'unread'} ${isOpen ? 'selected' : ''} ${has(p.lastOpenKey) && !isOpen ? 'recent' : ''} ${p.checked.has(key) ? 'checked' : ''} ${p.unreadOnly && m.seen ? 'read-in-filter' : ''}`}
@@ -557,15 +648,11 @@ export function MessageList(p: Props) {
       </button>}
       {rowMenu && (
         <ContextMenu
+          key={rowMenu.stage}
           x={rowMenu.x}
           y={rowMenu.y}
-          // The usual things first, then DreyMail's own (26.12.8).
-          items={[
-            { label: 'Open', icon: <MailOpen size={15} />, onClick: () => p.onOpen(rowMenu.m) },
-            ...(rowMenu.m.from[0]?.address ? [{ label: "Copy sender's address", icon: <Copy size={15} />, onClick: () => void copyText(rowMenu.m.from[0]!.address) }] : []),
-            ...(rowMenu.m.subject ? [{ label: 'Copy subject', icon: <Copy size={15} />, onClick: () => void copyText(rowMenu.m.subject) }] : []),
-            { label: 'Show original', icon: <FileCode2 size={15} />, onClick: () => setOriginal(rowMenu.ref) },
-          ]}
+          title={rowMenu.picked.length > 1 ? `${rowMenu.picked.length} selected` : rowMenu.stage === 'snooze' ? 'Snooze until' : rowMenu.stage === 'move' ? 'Move to' : undefined}
+          items={rowMenuItems(rowMenu)}
           onClose={() => setRowMenu(null)}
         />
       )}

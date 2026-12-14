@@ -3,7 +3,8 @@
      Modified by samschultzponsys, 2026-11-13: page and app title changed from "Ratatoskr" to "DreyMail".
      Modified by samschultzponsys, 2026-11-24: a loading screen until your mail is ready.
      Modified by samschultzponsys, 2026-11-25: the first requests start while the app's script downloads.
-     Modified by samschultzponsys, 2026-11-25: says whether anything was remembered (for Settings → Server → Speed). -->
+     Modified by samschultzponsys, 2026-11-25: says whether anything was remembered (for Settings → Server → Speed).
+     Modified by samschultzponsys, 2026-12-14: a notification's message is asked for at once. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -20,6 +21,18 @@
           // What the mail list needs first: browsers only open a few connections to a server at once.
           var first = /^\/api\/(me|accounts|messages|folders|groups)\b/;
           urls = urls.filter(function (u) { return first.test(u); }).concat(urls.filter(function (u) { return !first.test(u); }));
+          // The message the page opens on (a tapped notification, 26.12.11) first of all: new mail is
+          // never among the remembered requests, so it waited for the app to start. As api.message builds it.
+          try {
+            var q = new URLSearchParams(location.search);
+            var o = /^([A-Za-z0-9_-]{1,64})\.(\d{1,20})\.(\d{1,10})$/.exec(q.get('open') || '');
+            if (o) {
+              var parts = location.pathname.split('/').filter(Boolean);
+              var folder = q.get('of') || (parts[0] === 'mail' && parts.length >= 3 ? parts.slice(2).map(decodeURIComponent).join('/') : 'INBOX');
+              var msg = '/api/message?accountId=' + encodeURIComponent(o[1]) + '&folder=' + encodeURIComponent(folder) + '&uid=' + Number(o[3]) + '&uidValidity=' + o[2];
+              urls = [msg].concat(urls.filter(function (u) { return u !== msg; }));
+            }
+          } catch (e) {}
           var requests = {};
           for (var i = 0; i < urls.length && i < 24; i++) {
             var url = urls[i];

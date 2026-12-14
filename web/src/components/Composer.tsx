@@ -12,6 +12,7 @@
 // Modified by samschultzponsys, 2026-12-02: the attachments' total size, a warning over 20 MB, and no upload over the server's limit.
 // Modified by samschultzponsys, 2026-12-02: attachments under the message (also while typing): picture thumbnails, file chips, upload progress.
 // Modified by samschultzponsys, 2026-12-04: opens faster: keyboard room set on the composer only when it changes; editor set up once per page.
+// Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded stays out of the editor, behind "•••", until asked for.
 
 import {
   ArrowDown,
@@ -26,6 +27,7 @@ import {
   ListOrdered,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Paperclip,
   Quote,
   RemoveFormatting,
@@ -72,6 +74,12 @@ export interface ComposerInit {
   importance?: 'high' | 'low' | null;
   /** Ask for a read receipt (DreyMail). */
   readReceipt?: boolean;
+  /**
+   * The message replied to or forwarded (26.12.11), sent after what's written. It stays out of the
+   * editor, folded behind "•••" like Gmail: a long HTML mail in the editor made Reply slow to open
+   * and typing slow (the spell checker read all of it). "•••" puts it into the editor to change.
+   */
+  quote?: string;
 }
 
 /** defaultParagraphSeparator is set once per page (26.12). */
@@ -118,6 +126,15 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [bcc, setBcc] = useState(init.bcc);
   const [importance, setImportance] = useState<'high' | 'low' | null>(init.importance ?? null);
   const [readReceipt, setReadReceipt] = useState(!!init.readReceipt);
+  /** The quoted message is in the editor (put there with "•••"), or there is none. */
+  const [quoteIn, setQuoteIn] = useState(!init.quote);
+  /** What's written, with the quoted message after it while it's still folded away. */
+  const bodyHtml = () => (editor.current?.innerHTML ?? '') + (quoteIn ? '' : (init.quote ?? ''));
+  const showQuote = () => {
+    if (!editor.current || quoteIn) return;
+    editor.current.insertAdjacentHTML('beforeend', init.quote ?? '');
+    setQuoteIn(true);
+  };
   // S/MIME (DreyMail 10.6): only offered for a mailbox with a certificate.
   const smimeQ = useQuery({ queryKey: ['smime'], queryFn: () => fetchJson<{ accountId: string }[]>('GET', '/api/smime'), staleTime: 300_000 });
   const hasCert = !!smimeQ.data?.some((c) => c.accountId === accountId);
@@ -235,7 +252,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     cc,
     bcc,
     subject,
-    html: editor.current?.innerHTML ?? '',
+    html: bodyHtml(),
     inReplyTo: init.inReplyTo,
     references: init.references,
     forwardFrom: fwdSource && fwd.length ? { ...fwdSource, indices: fwd.map((a) => a.index) } : null,
@@ -256,6 +273,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     bcc,
     subject,
     html: editor.current?.innerHTML ?? '',
+    quote: quoteIn ? undefined : init.quote,
     forwardFrom: fwdSource,
     forwardAttachments: fwd,
     replaceDraft: draft,
@@ -500,7 +518,16 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           <RemoveFormatting size={15} />
         </Tool>
       </div>
-      <div className="editor">
+      <div
+        className={`editor ${quoteIn ? '' : 'has-fold'}`}
+        onClick={(e) => {
+          // Below the text, with the quoted message folded away: writing goes on at the end.
+          if (e.target !== e.currentTarget || !editor.current) return;
+          editor.current.focus();
+          window.getSelection()?.selectAllChildren(editor.current);
+          window.getSelection()?.collapseToEnd();
+        }}
+      >
         {/* Quoted mail is server-sanitized; the container's CSS containment keeps any
             positioned content from escaping the editor area. */}
         <div
@@ -512,6 +539,17 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
         />
+        {!quoteIn && (
+          <button
+            type="button"
+            className="quote-fold"
+            title={init.forwardFrom && !init.answering ? 'Show the forwarded message' : 'Show the quoted message'}
+            aria-label={init.forwardFrom && !init.answering ? 'Show the forwarded message' : 'Show the quoted message'}
+            onClick={showQuote}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+        )}
         <ComposerAttachments
           ref={attachList}
           files={files}

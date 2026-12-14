@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-19: Back asks the web app, so it stays within the mailbox you are in.
 // Modified by samschultzponsys, 2026-12-02: picking several files to attach hands all of them to the page (not none).
 // Modified by samschultzponsys, 2026-12-03: attachments download into Downloads through the bridge, with progress, and open with a tap.
+// Modified by samschultzponsys, 2026-12-14: a notification tapped while the app is open goes to its message without reloading the app.
 
 package io.github.samschultzponsys.dreymail
 
@@ -165,9 +166,22 @@ class MainActivity : Activity() {
         val data = intent?.data
         when {
             data?.scheme == "mailto" -> openMailto(data.toString())
-            data?.scheme == "dreymail" -> web.loadUrl(base.trimEnd('/') + linkPath(data?.getQueryParameter("path")))
-            intent?.getStringExtra(EXTRA_PATH) != null -> web.loadUrl(base + intent.getStringExtra(EXTRA_PATH)!!.let { if (it.startsWith("/")) it else "/$it" })
+            data?.scheme == "dreymail" -> go(base.trimEnd('/'), linkPath(data?.getQueryParameter("path")))
+            intent?.getStringExtra(EXTRA_PATH) != null -> go(base.trimEnd('/'), intent.getStringExtra(EXTRA_PATH)!!.let { if (it.startsWith("/")) it else "/$it" })
             web.url == null -> web.loadUrl(base)
+        }
+    }
+
+    /**
+     * Shows `path` (26.12.11). With the app already open on the server, the page goes there itself,
+     * as a tap on a browser notification does: reloading the whole app threw away everything it had
+     * loaded and made a notification's message wait for the app to start again. Older servers, a
+     * signed-out page or no page yet: loaded as before.
+     */
+    private fun go(base: String, path: String) {
+        if (!onServer() || web.url == null) return web.loadUrl(base + path)
+        web.evaluateJavascript("window.dreymailOpen ? String(window.dreymailOpen(${JSONObject.quote(path)})) : 'old'") { r ->
+            if (r?.trim('"') != "true") web.loadUrl(base + path)
         }
     }
 

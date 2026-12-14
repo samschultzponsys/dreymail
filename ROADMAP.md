@@ -12,6 +12,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 
 ## Planned
 
+- [ ] A command palette (Ctrl+K) to run any action or open any folder by typing.
+- [ ] Long-press a message on a phone for the same menu as right-click.
 - [ ] Stop attaching the two-part copies of the desktop files (`DreyMail-26.11-…`) once every desktop
       install runs 26.11 or later (they are there so apps older than 26.11 find their update).
 
@@ -225,6 +227,12 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Codes: picked from what the message shows; first in notifications, with a Copy button on Android (26.12.10).
 - [x] Clean notification previews (no "&nbsp;" runs or invisible padding) (26.12.10).
 - [x] The first messages of the list and those around the open one fetched into the app ahead (26.12.10).
+- [x] Faster from a notification: its message is asked for first thing and shows before the list; the
+      Android app opens it in the running app instead of reloading (26.12.11).
+- [x] Reply and Forward keep the original out of the editor, folded behind "•••" (26.12.11).
+- [x] Recent mail kept on the device (lists and opened messages, IndexedDB), on by default in the
+      installed app (26.12.11).
+- [x] A full right-click menu on messages in the list, also for several ticked ones (26.12.11).
 - [x] Desktop right-click menu: copy, cut/paste, spelling suggestions, links, pictures, Back/Forward/Reload; DreyMail's own menus lead with Copy sender's address and Copy subject (26.12.8).
 - [x] The flatpak updates in one click too: installed with the host's flatpak, then a restart
       (26.12.2).

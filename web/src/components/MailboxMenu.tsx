@@ -10,6 +10,10 @@ export interface MenuItem {
   label: string;
   icon?: ReactNode;
   onClick: () => void;
+  /** A dividing line above it (26.12.11). */
+  separator?: boolean;
+  /** Shown greyed out (26.12.11). */
+  disabled?: boolean;
 }
 
 /** A menu at the pointer (x, y in client pixels), kept on screen; closes on a click elsewhere or Escape. */
@@ -58,10 +62,12 @@ export function ContextMenu({ x, y, title, items, onClose }: { x: number; y: num
       onContextMenu={(e) => e.preventDefault()}
     >
       {title && <div className="menu-label">{title}</div>}
-      {items.map((it) => (
+      {items.map((it) => [
+        it.separator && <div key={`${it.label}-sep`} className="menu-sep" role="separator" />,
         <button
           key={it.label}
           role="menuitem"
+          disabled={it.disabled}
           onClick={() => {
             onClose();
             it.onClick();
@@ -69,8 +75,8 @@ export function ContextMenu({ x, y, title, items, onClose }: { x: number; y: num
         >
           {it.icon}
           {it.label}
-        </button>
-      ))}
+        </button>,
+      ])}
     </div>,
     document.body,
   );

@@ -1,6 +1,7 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-17: single line spacing (new messages, replies and forwards start with <div> lines, not <p>s).
+// Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded is kept out of the editor (init.quote).
 
 import type { AccountView, Address, MessageDetail } from '../../shared/types';
 import type { ComposerInit } from './components/Composer';
@@ -89,7 +90,7 @@ export function composerFor(kind: ReplyKind, d: MessageDetail, account: AccountV
     return {
       ...base,
       subject: prefixSubject('Fwd', d.subject),
-      html: `<div><br></div><br><div>${header}</div><div>${originalBody(d)}</div>`,
+      quote: `<br><div>${header}</div><div>${originalBody(d)}</div>`,
       references: d.messageId ? [...d.references, d.messageId] : d.references,
       forwardFrom: ref,
       forwardAttachments: d.attachments.filter((a) => !a.inline),
@@ -113,7 +114,7 @@ export function composerFor(kind: ReplyKind, d: MessageDetail, account: AccountV
     to: list(to),
     cc: list(cc),
     subject: prefixSubject('Re', d.subject),
-    html: `<div><br></div><br><div>On ${escapeHtml(formatFullDate(d.date))}, ${who} wrote:</div><blockquote type="cite">${originalBody(d)}</blockquote>`,
+    quote: `<br><div>On ${escapeHtml(formatFullDate(d.date))}, ${who} wrote:</div><blockquote type="cite">${originalBody(d)}</blockquote>`,
     inReplyTo: d.messageId,
     references: d.messageId ? [...d.references, d.messageId] : d.references,
     answering: ref,

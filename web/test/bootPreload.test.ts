@@ -23,7 +23,7 @@ describe("the page's first script", () => {
     if (saved) localStorage.setItem('dreymail.boot', JSON.stringify(saved));
     const window: Record<string, unknown> = {};
     const [pathname, search = ''] = where.split(/(?=\?)/);
-    vm.runInNewContext(bootScript, { window, localStorage, fetch, location: { pathname, search } });
+    vm.runInNewContext(bootScript, { window, localStorage, fetch, URLSearchParams, location: { pathname, search } });
     return { fetch, window };
   };
 
@@ -43,6 +43,24 @@ describe("the page's first script", () => {
     expect(urls({ v: 2, routes: {} })).toEqual(['/api/me', '/api/accounts', '/api/groups']);
     const { fetch } = run({ v: 1, routes: { '/': ['https://evil.example/x', '//evil.example/y', '/auth/logout', 7, '/api/me'] } }, '/');
     expect(fetch.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['/api/me']);
+  });
+  it("asks first for the message a notification opens, at the address the app asks for it (26.12.11)", async () => {
+    const { api } = await import('../src/api');
+    const { openMessageFolder, parseLocation } = await import('../src/routing');
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', (u: string) => (urls.push(u), Promise.resolve(json({}))));
+    for (const where of ['/?open=acc1.123.45', '/mail/acc1/Work%2FTeam%20A?open=acc1.123.45', '/mail/acc1/INBOX?q=x&open=acc1.9.7&of=Archive%2F2026']) {
+      const { fetch } = run({ v: 1, routes: {}, common: ['/api/me'] }, where);
+      const asked = fetch.mock.calls.map((c) => (c as unknown[])[0]);
+      const [pathname, search = ''] = where.split(/(?=\?)/);
+      const route = parseLocation(pathname!, search);
+      const o = route.open!;
+      urls.length = 0;
+      await api.message({ accountId: o.accountId, folder: openMessageFolder(route), uid: o.uid, uidValidity: o.uidValidity }, 'auto').catch(() => undefined);
+      expect(asked).toEqual([urls[0], '/api/me']);
+    }
+    vi.unstubAllGlobals();
+    expect(run(null, '/?open=bad').fetch.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['/api/me', '/api/accounts', '/api/groups']);
   });
 });
 

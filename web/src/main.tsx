@@ -6,12 +6,14 @@
 // Modified by samschultzponsys, 2026-11-15: message after connecting single sign-on.
 // Modified by samschultzponsys, 2026-11-16: links to other sites never replace the app.
 // Modified by samschultzponsys, 2026-12-04: requests never wait for the device to report being online.
+// Modified by samschultzponsys, 2026-12-14: mail kept on this device is read at the start and kept up to date.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { guardLinks } from './linkGuard';
+import { loadDeviceMail, noteQuery } from './listSnapshot';
 import { PENDING_MAILTO_KEY, takeMailtoParam } from './mailto';
 import { applyUiScale } from './uiScale';
 import './styles.css';
@@ -64,6 +66,13 @@ const queryClient = new QueryClient({
   // every new request until an "online" signal that didn't always come, so an opened message stayed
   // blank. Now requests always go out, and a real lack of connection shows as an error instead.
   defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1, networkMode: 'always' }, mutations: { networkMode: 'always' } },
+});
+
+// Mail kept on this device (Settings → This device, 26.12.11): read now, while the server is asked
+// who you are; kept up to date as the app's cache changes.
+void loadDeviceMail();
+queryClient.getQueryCache().subscribe((e) => {
+  if (e.type === 'updated' || e.type === 'added') noteQuery(e.query);
 });
 
 createRoot(document.getElementById('root')!).render(
