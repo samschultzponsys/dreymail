@@ -16,6 +16,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [ ] Long-press a message on a phone for the same menu as right-click.
 - [ ] Hold new mail for every app, not only DreyMail: a Gmail filter (or Outlook rule) that skips
       the inbox, with the assistant moving each message into the inbox once sorted.
+- [ ] Move a desktop app's on-device mail and settings to a server (and back): export and import
+      of accounts, rules and calendars.
+- [ ] A macOS desktop app (it would also run on its own, like Linux and Windows).
 - [ ] Stop attaching the two-part copies of the desktop files (`DreyMail-26.11-…`) once every desktop
       install runs 26.11 or later (they are there so apps older than 26.11 find their update).
 
@@ -219,6 +222,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Android Back stays within the mailbox you are in; at an inbox it leaves the app (11.6).
 - [x] Desktop apps for Linux (deb, rpm, flatpak) and Windows, with per-account colored
       notifications and an updater that knows how it was installed (1.6).
+- [x] Desktop apps run DreyMail by themselves, without a server ("Run on this computer"; unreleased).
+- [x] Desktop and Android apps offer an update once its file is attached; the release page says
+      when the apps are still being built (unreleased).
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,
       restart; checked against the release's SHA-256 (26.11.7).
 - [x] Android: attachments are saved into Downloads (they were lost) with progress, and open with a

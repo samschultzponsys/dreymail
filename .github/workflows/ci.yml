@@ -3,6 +3,7 @@
 # Modified by samschultzponsys, 2026-11-13: no longer runs on main (the Release workflow tests it).
 # Modified by samschultzponsys, 2026-11-13: Android app compile check.
 # Modified by samschultzponsys, 2026-11-15: Node 24 (image, CI and GitHub Actions on their Node 24 versions).
+# Modified by samschultzponsys, 2026-12-14: checks the server the desktop apps carry.
 name: CI
 
 # main is tested by the Release workflow, so CI covers other branches and pull requests only
@@ -29,6 +30,8 @@ jobs:
       - run: npm test
       - run: npm run test:integration
       - run: npm run build
+      # The server the desktop apps carry ("Run on this computer") bundles, starts and signs in.
+      - run: node desktop/stage-server.mjs && node desktop/smoke-server.mjs
 
   # The Android app compiles (debug build; release builds and signing happen in the Release workflow).
   android:

@@ -7,7 +7,9 @@
 // Modified by samschultzponsys, 2026-11-15: automatic single sign-on, with /login to get to the sign-in page.
 // Modified by samschultzponsys, 2026-11-15: connecting single sign-on to an existing account.
 // Modified by samschultzponsys, 2026-11-17: connecting single sign-on removes the password; disconnecting sets a new one.
+// Modified by samschultzponsys, 2026-12-14: on-device sign-in for the desktop app (DREYMAIL_LOCAL_TOKEN).
 
+import crypto from 'node:crypto';
 import { serverVersion } from '../version.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import * as oidc from 'openid-client';
@@ -217,6 +219,21 @@ export async function registerAuthRoutes(app: FastifyInstance, config: Config, s
     app.get('/auth/dev-login', async (_req, reply) => {
       const user = store.upsertUser('dev-login', 'dev', 'user@example.com', 'Dev User', 'dev');
       sessions.write(reply, { uid: user.id, via: 'dev' });
+      return reply.redirect('/');
+    });
+  }
+
+  if (config.localToken) {
+    // The desktop app runs this server on the computer itself, for one person: it signs them in
+    // with the token it started the server with. Nothing else on the computer knows the token.
+    const expected = Buffer.from(config.localToken);
+    app.get<{ Querystring: { token?: string } }>('/auth/local', async (req, reply) => {
+      const given = Buffer.from(String(req.query.token ?? ''));
+      if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+        return reply.code(403).send({ error: 'Not allowed' });
+      }
+      const user = store.upsertUser('local', 'me', '', 'Me', 'me');
+      sessions.write(reply, { uid: user.id, via: 'local' });
       return reply.redirect('/');
     });
   }

@@ -2,6 +2,7 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
 // Modified by samschultzponsys, 2026-11-15: sign-in methods also carry the version.
+// Modified by samschultzponsys, 2026-12-14: on-device sign-in for the desktop app.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -237,5 +238,25 @@ describe('password login over HTTP', () => {
     expect((await ctx!.app.inject({ url: '/auth/methods' })).json()).toMatchObject({ password: false, registration: false, dev: true });
     expect((await post('/auth/password/login', { username: 'alice', password: 'a long password' })).statusCode).toBe(404);
     expect((await post('/auth/password/register', { username: 'alice', password: 'a long password' })).statusCode).toBe(404);
+  });
+
+  it('signs the desktop app in on its own computer with the token it started the server with, and nobody without it', async () => {
+    const token = 'a'.repeat(40);
+    await start({ DREYMAIL_PASSWORD_LOGIN: 'false', DREYMAIL_LOCAL_TOKEN: token });
+    expect((await ctx!.app.inject({ url: '/auth/local?token=' + 'b'.repeat(40) })).statusCode).toBe(403);
+    expect((await ctx!.app.inject({ url: '/auth/local' })).statusCode).toBe(403);
+    const ok = await ctx!.app.inject({ url: '/auth/local?token=' + token });
+    expect(ok.statusCode).toBe(302);
+    const cookie = cookieOf(ok)!;
+    expect((await me(cookie)).json()).toMatchObject({ name: 'Me' });
+    // The same person every time: the second sign-in reaches the same account.
+    const again = cookieOf(await ctx!.app.inject({ url: '/auth/local?token=' + token }))!;
+    expect((await me(again)).json().id).toBe((await me(cookie)).json().id);
+  });
+
+  it('has no on-device sign-in on an ordinary server, and refuses a short token', async () => {
+    await start();
+    expect((await ctx!.app.inject({ url: '/auth/local?token=x' })).statusCode).toBe(404);
+    expect(() => loadConfig({ ...base, DREYMAIL_LOCAL_TOKEN: 'short' })).toThrow(/DREYMAIL_LOCAL_TOKEN/);
   });
 });

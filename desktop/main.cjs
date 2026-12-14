@@ -8,6 +8,7 @@
 // Modified by samschultzponsys, 2026-12-01: the flatpak updates in one click too (installed on the host through flatpak-spawn).
 // Modified by samschultzponsys, 2026-12-03: a right-click menu (copy, paste, links, pictures, spelling).
 // Modified by samschultzponsys, 2026-12-14: an update is offered once its file is attached; checks every 6 hours.
+// Modified by samschultzponsys, 2026-12-14: "Run on this computer": the app runs DreyMail's server itself.
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require('electron');
@@ -20,6 +21,7 @@ const update = require('./update.cjs');
 const { contextMenuTemplate } = require('./contextMenu.cjs');
 const notify = require('./notify.cjs');
 const dbus = require('./dbus.cjs');
+const { LocalServer } = require('./localServer.cjs');
 
 const APP_ID = 'io.github.samschultzponsys.dreymail';
 const SOURCE_URL = 'https://github.com/samschultzponsys/dreymail';
@@ -50,7 +52,13 @@ function linkPath(argv) {
 function openLink(p) {
   focusWindow();
   const origin = serverOrigin();
-  if (win && origin) void win.loadURL(origin + p);
+  if (!win) return;
+  if (localMode() && !local?.origin) {
+    // Still starting: the page opens once it's signed in.
+    startAfterSignIn = p;
+    if (!local?.starting) showServer();
+  }
+  else if (origin) void win.loadURL(origin + p);
 }
 
 // ---- settings (server address) ----------------------------------------------------------------
@@ -67,7 +75,30 @@ function writeConfig(cfg) {
   fs.mkdirSync(path.dirname(configFile()), { recursive: true });
   fs.writeFileSync(configFile(), JSON.stringify(cfg, null, 2));
 }
-const serverUrl = () => readConfig().serverUrl || null;
+/** "Run on this computer" (26.12.17): DreyMail's server runs inside the app, nothing to connect to. */
+const localMode = () => readConfig().mode === 'local';
+let local = null;
+function localServer() {
+  local ??= new LocalServer({
+    // Packaged: resources/server (electron-builder extraResources); from the source: desktop/server.
+    serverDir: app.isPackaged ? path.join(process.resourcesPath, 'server') : path.join(__dirname, 'server'),
+    dataDir: path.join(app.getPath('userData'), 'server'),
+    savedPort: readConfig().localPort,
+    onPort: (port) => writeConfig({ ...readConfig(), localPort: port }),
+    onCrash: (detail) => {
+      if (!win) return;
+      void dialog
+        .showMessageBox(win, { type: 'error', message: "DreyMail's mail engine keeps stopping", detail, buttons: ['Start it again', 'Show the log'] })
+        .then(({ response }) => (response === 0 ? showServer() : void shell.openPath(local.logFile)));
+    },
+  });
+  return local;
+}
+const serverUrl = () => {
+  const cfg = readConfig();
+  if (cfg.mode === 'local') return cfg.localPort ? `http://127.0.0.1:${cfg.localPort}` : null;
+  return cfg.serverUrl || null;
+};
 const serverOrigin = () => {
   const u = serverUrl();
   return u ? new URL(u).origin : null;
@@ -113,19 +144,57 @@ function setMinimizeToTray(on) {
 
 function showSetup() {
   const icon = nativeImage.createFromPath(ICON).resize({ width: 128 }).toDataURL();
-  void win.loadFile(path.join(__dirname, 'setup.html'), { query: { icon, current: serverUrl() || '' } });
+  const cfg = readConfig();
+  void win.loadFile(path.join(__dirname, 'setup.html'), {
+    query: { icon, current: cfg.serverUrl || '', mode: cfg.mode === 'local' ? 'local' : cfg.serverUrl ? 'server' : '' },
+  });
 }
 
-function showServer() {
-  const url = serverUrl();
-  if (!url) return showSetup();
+function showServer(startPath) {
+  const local = localMode();
+  const url = local ? null : serverUrl();
+  if (!local && !url) return showSetup();
   // A loading screen at once (13.8); it stays up until the server's page arrives and replaces it.
   const icon = nativeImage.createFromPath(ICON).resize({ width: 192 }).toDataURL();
-  void win
+  const loading = win
     .loadFile(path.join(__dirname, 'loading.html'))
     .then(() => win.webContents.executeJavaScript(`document.getElementById('icon').src = ${JSON.stringify(icon)}`).catch(() => {}))
-    .catch(() => {})
-    .finally(() => void win.loadURL(url));
+    .catch(() => {});
+  if (!local) return void loading.finally(() => void win.loadURL(startPath ? new URL(url).origin + startPath : url));
+  void Promise.all([loading, localServer().start()])
+    .then(() => {
+      if (startPath && startPath !== '/') startAfterSignIn = startPath;
+      return win.loadURL(localServer().signInUrl());
+    })
+    .catch((err) => {
+      void dialog
+        .showMessageBox(win, {
+          type: 'error',
+          message: "DreyMail's mail engine didn't start",
+          detail: err.message,
+          buttons: ['Try again', 'Show the log', 'Connect to a server instead…'],
+        })
+        .then(({ response }) => {
+          if (response === 0) showServer(startPath);
+          else if (response === 1) void shell.openPath(localServer().logFile);
+          else showSetup();
+        });
+    });
+}
+/** A page to open once the on-device sign-in has landed on the inbox (a dreymail:// link). */
+let startAfterSignIn = null;
+
+/** The local server's sign-in page means the session ended (or "Sign out"): sign in again by itself. */
+function onLocalPage(url) {
+  if (!localMode() || !isServerPage(url)) return;
+  const p = new URL(url).pathname.replace(/\/+$/, '');
+  if (p === '/login') {
+    void win.loadURL(localServer().signInUrl());
+  } else if (startAfterSignIn && p === '') {
+    const next = startAfterSignIn;
+    startAfterSignIn = null;
+    void win.loadURL(serverOrigin() + next);
+  }
 }
 
 function createWindow() {
@@ -153,9 +222,17 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => {
     if (url.startsWith('dreymail-setup://')) {
       e.preventDefault();
-      const chosen = new URL(url).searchParams.get('url');
+      const target = new URL(url);
+      if (target.hostname === 'local') {
+        writeConfig({ ...readConfig(), mode: 'local' });
+        showServer();
+        return;
+      }
+      const chosen = target.searchParams.get('url');
       if (chosen) {
-        writeConfig({ ...readConfig(), serverUrl: chosen });
+        writeConfig({ ...readConfig(), mode: 'server', serverUrl: chosen });
+        // Connected to a server: the one on this computer isn't needed (its mail stays for later).
+        void local?.stop();
         showServer();
       }
       return;
@@ -173,8 +250,14 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('context-menu', (_e, params) => showContextMenu(params));
+  win.webContents.on('did-navigate', (_e, url) => onLocalPage(url));
+  win.webContents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
+    if (isMainFrame) onLocalPage(url);
+  });
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return; // -3: aborted (e.g. a redirect)
+    // On this computer: the engine stopped; it starts again by itself, then the page comes back.
+    if (localMode() && isServerPage(url) && !local?.child) return void setTimeout(() => showServer(), 3000);
     void dialog
       .showMessageBox(win, {
         type: 'error',
@@ -646,8 +729,15 @@ app.on('open-url', (event, url) => {
   const p = linkPath([url]);
   if (p && app.isReady()) openLink(p);
 });
-app.on('before-quit', () => {
+let serverStopped = false;
+app.on('before-quit', (e) => {
   quitting = true;
+  // The server on this computer closes its databases before the app goes.
+  if (local?.child && !serverStopped) {
+    e.preventDefault();
+    serverStopped = true;
+    void local.stop().finally(() => app.quit());
+  }
   directNotifier?.stop();
   busNotifier?.stop();
 });
@@ -665,7 +755,7 @@ app.whenReady().then(() => {
   createTray();
   // Started by a dreymail:// link.
   const startPath = linkPath(process.argv);
-  if (startPath && startPath !== '/' && serverOrigin()) void win.loadURL(serverOrigin() + startPath);
+  if (startPath && startPath !== '/') openLink(startPath);
   // Check for a newer release on every start (quietly: only says something when there is one), and
   // every 6 hours while it runs (it often lives in the tray for days) (26.12.17).
   setTimeout(() => void checkForUpdates(false), 8000);

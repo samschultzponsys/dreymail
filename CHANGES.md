@@ -15,6 +15,24 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ## Unreleased
 
+- **The desktop apps run DreyMail by themselves, without a server.** On first start (or *DreyMail →
+  Change server…*) the Linux and Windows apps offer **Run on this computer** next to a server
+  address. The app then runs DreyMail's server itself, with Electron's own Node.js, on `127.0.0.1`
+  only (port 47811, or another free one it keeps), with its data in the app's settings folder
+  (`server`: databases, daily backups, `secret.key`, `server.log`). It signs its one person in with a
+  token made new at every start (`/auth/local`, `DREYMAIL_LOCAL_TOKEN`); password sign-in and
+  registration are off, and the server's own update check too (the app updates itself). Quitting
+  the app stops the server after it closes its databases (it's asked over the IPC channel, and
+  stops by itself when the app goes away); if it stops on its own it is started again. The server
+  is bundled with esbuild into two files (12 MB with the web app). Every push to main checks that
+  it bundles, starts and signs in.
+- README: a prominent "Two ways to run it" section comparing a server with the desktop app on its own.
+- Files: `server/src/config.ts`, `server/src/auth/routes.ts`, `server/src/auth/session.ts`,
+  `server/src/loginSettings.ts`, `server/src/index.ts`, `server/test/auth.test.ts`,
+  `desktop/localServer.cjs` (new), `desktop/stage-server.mjs` (new), `desktop/smoke-server.mjs` (new),
+  `desktop/.gitignore` (new), `desktop/main.cjs`, `desktop/setup.html`, `desktop/electron-builder.yml`,
+  `web/test/desktopLocal.test.ts` (new), `.github/workflows/release.yml`, `.github/workflows/ci.yml`,
+  `package.json` and `package-lock.json` (esbuild), `README.md`, `ROADMAP.md`.
 - **Fix: the desktop app's update dialog offered only a terminal command, without *Install update*,
   for the first minutes after a release.** GitHub publishes a release before the Linux packages are
   built and attached (10 to 20 minutes), and an app that checked in that time found no file to

@@ -137,7 +137,7 @@ export class LoginSettings {
       if (!(env.clientId ?? stored.clientId)) throw new LoginSettingsError('Client ID is required for OIDC');
     }
     const effective = this.compute(stored);
-    if (!effective.oidc && !effective.passwordLogin && !this.config.devLogin) {
+    if (!effective.oidc && !effective.passwordLogin && !this.config.devLogin && !this.config.localToken) {
       throw new LoginSettingsError('Keep at least one way to sign in: OIDC or username and password');
     }
     return { stored, effective };

@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- DreyMail. Copyright (C) 2026 samschultzponsys.
-     Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE. -->
+     Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+     Modified by samschultzponsys, 2026-12-14: a choice between a DreyMail server and running on this computer. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -11,7 +12,7 @@
       @media (prefers-color-scheme: dark) { :root { --bg: #141517; --card: #1b1c1f; --text: #ececea; --muted: #a1a09a; --border: #383940; } }
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; padding: 24px; }
-      .card { width: min(440px, 100%); background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; text-align: center; }
+      .card { width: min(460px, 100%); background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; text-align: center; }
       h1 { margin: 12px 0 4px; font-size: 22px; }
       p { margin: 0 0 18px; color: var(--muted); }
       label { display: block; text-align: left; font-weight: 600; font-size: 12px; margin-bottom: 6px; }
@@ -20,25 +21,53 @@
       button { margin-top: 14px; width: 100%; height: 40px; border: 0; border-radius: 8px; background: var(--cyan); color: var(--navy); font: inherit; font-weight: 600; cursor: pointer; }
       .error { color: #ef4444; min-height: 1.5em; margin-top: 10px; font-size: 13px; }
       img { width: 64px; height: 64px; }
+      .choice { text-align: left; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 4px; }
+      .choice h2 { margin: 0 0 4px; font-size: 15px; }
+      .choice p { margin: 0; font-size: 13px; }
+      .choice.current { border-color: var(--cyan); }
+      .now { display: none; font-size: 12px; font-weight: 600; color: var(--cyan); margin-left: 6px; }
+      .current .now { display: inline; }
+      button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+      .or { margin: 14px 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
     </style>
   </head>
   <body>
     <form class="card" id="form">
       <img id="logo" alt="" />
       <h1>DreyMail</h1>
-      <p>Enter the address of your DreyMail server.</p>
-      <label for="url">Server address</label>
-      <input id="url" type="url" placeholder="https://mail.example.com" required autofocus />
-      <button type="submit">Connect</button>
-      <div class="error" id="error"></div>
+      <p>Where should your mail run?</p>
+      <div class="choice" id="server-choice">
+        <h2>A DreyMail server<span class="now">In use</span></h2>
+        <p>Your own server: the same mail on your phone, the web and every computer, push notifications, more than one person.</p>
+        <label for="url" style="margin-top: 12px">Server address</label>
+        <input id="url" type="url" placeholder="https://mail.example.com" autofocus />
+        <button type="submit">Connect</button>
+        <div class="error" id="error"></div>
+      </div>
+      <div class="or">or</div>
+      <div class="choice" id="local-choice">
+        <h2>This computer<span class="now">In use</span></h2>
+        <p>No server needed: DreyMail runs inside this app and keeps your mail on this computer. Only this computer, and only while the app (or its tray icon) is running.</p>
+        <button type="button" class="secondary" id="local">Run on this computer</button>
+      </div>
     </form>
     <script>
       const params = new URLSearchParams(location.search);
       document.getElementById('logo').src = params.get('icon') || '';
       document.getElementById('url').value = params.get('current') || '';
+      const mode = params.get('mode');
+      if (mode) document.getElementById(`${mode}-choice`).classList.add('current');
+      if (mode === 'local') document.getElementById('local').textContent = 'Keep running on this computer';
+      document.getElementById('local').addEventListener('click', () => {
+        location.href = 'dreymail-setup://local';
+      });
       document.getElementById('form').addEventListener('submit', (e) => {
         e.preventDefault();
         const raw = document.getElementById('url').value.trim();
+        if (!raw) {
+          document.getElementById('error').textContent = 'Enter the address of your DreyMail server.';
+          return;
+        }
         try {
           const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
           if (!/^https?:$/.test(u.protocol)) throw new Error();

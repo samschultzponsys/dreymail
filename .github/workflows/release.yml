@@ -9,6 +9,7 @@
 # Modified by samschultzponsys, 2026-11-27: calendar versions YY.M.N; desktop files also under the two-part names apps before 26.11 look for.
 # Modified by samschultzponsys, 2026-11-27: the Linux file list is expanded before the two-part copies are made.
 # Modified by samschultzponsys, 2026-12-14: the release notes say the apps are being built until they're attached.
+# Modified by samschultzponsys, 2026-12-14: the desktop apps carry the server, for "Run on this computer".
 name: Release
 
 # Every push to main runs the tests. When package.json carries a version that has no tag yet
@@ -118,6 +119,8 @@ jobs:
       - run: npm test
       - run: npm run test:integration
       - run: npm run build
+      # The server the desktop apps carry ("Run on this computer") bundles, starts and signs in.
+      - run: node desktop/stage-server.mjs && node desktop/smoke-server.mjs
 
       # `latest` only for the version main carries now, so an older version released late (or by
       # hand) never takes it back.
@@ -199,10 +202,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
       - name: Use the release version
         run: npm version "$(node -p "require('../package.json').version")" --no-git-tag-version --allow-same-version
       - run: npm ci
+      - name: Bundle the server for "Run on this computer"
+        working-directory: .
+        run: npm ci && npm run build && node desktop/stage-server.mjs
       - name: Build deb and rpm
         run: |
           sudo apt-get update && sudo apt-get install -y rpm
@@ -243,10 +251,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
       - name: Use the release version
         run: npm version "$(node -p "require('../package.json').version")" --no-git-tag-version --allow-same-version
       - run: npm ci
+      - name: Bundle the server for "Run on this computer"
+        working-directory: .
+        run: npm ci && npm run build && node desktop/stage-server.mjs
       - name: Build the installer
         run: npx electron-builder --win nsis --x64 --publish never "--config.nsis.artifactName=DreyMail-Setup-${VERSION}-\${arch}.\${ext}"
       - name: Attach to the release

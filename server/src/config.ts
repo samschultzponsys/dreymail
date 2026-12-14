@@ -15,6 +15,7 @@
 // Modified by samschultzponsys, 2026-11-25: up to 50 MB (the largest message shown), so the biggest photo mail is kept too.
 // Modified by samschultzponsys, 2026-11-25: DREYMAIL_IMAP_CONNECTIONS (connections per mailbox); DREYMAIL_CACHE_BACKGROUND_MBIT.
 // Modified by samschultzponsys, 2026-11-27: how often a folder is checked whole without CONDSTORE (tests).
+// Modified by samschultzponsys, 2026-12-14: on-device sign-in for the desktop app (DREYMAIL_LOCAL_TOKEN).
 
 import path from 'node:path';
 import { parseHostSuffix } from '../../shared/devHosts.js';
@@ -50,6 +51,11 @@ export interface Config {
   registration: Registration;
   /** Development-only login bypass. Never honoured when NODE_ENV=production. */
   devLogin: boolean;
+  /**
+   * Set by the desktop app when it runs DreyMail on the computer itself: a secret the app passes to
+   * /auth/local to sign its one user in. Null on every other server.
+   */
+  localToken: string | null;
   /**
    * Development-only: extra hostnames (ending in this suffix) the app may be served from, e.g. via
    * several reverse-proxied dev ports. Always null when NODE_ENV=production.
@@ -179,7 +185,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const devLogin = !production && bool(env.DREYMAIL_DEV_LOGIN, false);
-  if (!oidc && !passwordLogin && !devLogin) {
+  const localToken = env.DREYMAIL_LOCAL_TOKEN || null;
+  if (localToken && localToken.length < 32) errors.push('DREYMAIL_LOCAL_TOKEN must be at least 32 characters');
+  if (!oidc && !passwordLogin && !devLogin && !localToken) {
     errors.push('Enable a login method: OIDC_ISSUER_URL, DREYMAIL_PASSWORD_LOGIN=true (or DREYMAIL_DEV_LOGIN=true outside production)');
   }
 
@@ -237,6 +245,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     passwordLogin,
     registration,
     devLogin,
+    localToken,
     devAllowedHostSuffix,
     blockPrivateMailHosts: bool(env.DREYMAIL_BLOCK_PRIVATE_MAIL_HOSTS, false),
     imapIdleTimeoutMs: int(env.DREYMAIL_IMAP_IDLE_TIMEOUT, 300) * 1000,

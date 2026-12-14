@@ -129,7 +129,8 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.14 (Dismiss and Snooze in the reminder window take effect at once).
      Modified by samschultzponsys, 2026-12-14: v26.12.15 (the assistant's cleanup in the background, with a corner card).
      Modified by samschultzponsys, 2026-12-14: v26.12.16 (cleanups, unsorted new mail and the mail cache go on after a restart).
-     Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup). -->
+     Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup).
+     Modified by samschultzponsys, 2026-12-14: two ways to run it (a server, or the desktop app on its own), compared. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -149,6 +150,39 @@ encrypted notifications that sound and look different per account, and point-and
 filters with saved searches, roles with permission flags, a calendar that brings together DreyMail's own shared calendars with Google, Outlook and CalDAV calendars, sends and answers invitations (with Teams or Meet meetings) and reminds you before events, and an optional [AI mailbox
 assistant](#ai-mailbox-assistant) that sorts mail by rules you write in plain language. What's planned is in
 [`ROADMAP.md`](ROADMAP.md). This README is updated with every change.
+
+## Two ways to run it: a server, or just the desktop app
+
+**You don't need a server to use DreyMail on a computer.** The [desktop app](#desktop-apps-linux-and-windows)
+for Linux and Windows can run DreyMail by itself: on first start pick **Run on this computer**
+instead of entering a server address. DreyMail's server then runs inside the app, on this
+computer only (`127.0.0.1`), and keeps your accounts, mail cache and search index in the app's data
+folder. Nothing to install or host. Or run DreyMail on your own server (Docker, see
+[Quick start](#quick-start-docker-compose)) and use it from any browser, the desktop apps and the
+Android app. You can switch either way later (*DreyMail → Change server…*), but each keeps its
+own accounts and settings: nothing moves between the two yet.
+
+| | Your own server (Docker) | Desktop app, *Run on this computer* |
+| --- | :---: | :---: |
+| Reading, writing, search, every IMAP/SMTP account | ✅ | ✅ |
+| Mail cache and full-text search index | ✅ on the server | ✅ on this computer |
+| Calendar, contacts, tasks, signatures, rules | ✅ | ✅ |
+| AI mailbox assistant (rules, cleanup, learning mode) | ✅ | ✅ |
+| Sorting new mail with the assistant, send later, snooze, auto-replies, event reminders | ✅ around the clock | ⚠️ only while the app runs (the tray icon counts); scheduled mail and snoozes that came due meanwhile follow when it starts again |
+| Desktop notifications in each account's color | ✅ | ✅ while the app runs |
+| The same mail on your phone, in a browser and on other computers | ✅ | ❌ this computer only |
+| Android app and phone notifications | ✅ | ❌ the Android app needs a server |
+| Several people, single sign-on, passkeys, roles | ✅ | ❌ one person, signed in by the app |
+| Sign in with Microsoft or Google | ✅ after a one-time setup by the admin | ✅ the same setup, done by you (Settings → Outlook / Google) |
+| Gmail and others with an app password, any IMAP account | ✅ | ✅ right away |
+| Updates | pull the new image | the app updates itself, server included |
+| Needs | a machine that's always on, Docker, a reverse proxy for HTTPS | nothing else |
+
+With *Run on this computer*, the data lives in the app's settings folder, in `server`:
+`~/.config/DreyMail/server` (deb and rpm), `~/.var/app/io.github.samschultzponsys.dreymail/config/DreyMail/server`
+(flatpak) or `%APPDATA%\DreyMail\server` (Windows), with a backup of the database every day in
+`backups` and the server's log in `server.log`. The secret key in `secret.key` unlocks your stored
+mail passwords: back it up with the rest, and keep it private.
 
 ## What it does
 
@@ -846,8 +880,10 @@ Every release has desktop apps attached, with the version in the file name:
 | `DreyMail-1.7-x86_64.rpm` | Fedora, openSUSE | `sudo dnf install ./DreyMail-1.7-x86_64.rpm` |
 | `DreyMail-Setup-1.7-x64.exe` | Windows 10/11 | run it (it isn't code-signed yet, so Windows SmartScreen asks: *More info → Run anyway*) |
 
-The app asks for your DreyMail server's address once (change it later under *DreyMail → Change
-server…*) and then shows DreyMail in its own window:
+On first start the app asks where your mail should run: on **a DreyMail server** (enter its
+address once) or on **this computer** (no server needed; DreyMail's server runs inside the app,
+see [Two ways to run it](#two-ways-to-run-it-a-server-or-just-the-desktop-app)). Change it later
+under *DreyMail → Change server…*. Then it shows DreyMail in its own window:
 
 - **Notifications in each account's color.** New mail pops up as a native notification whose
   icon is the envelope in that account's color, so you see at a glance which inbox it's for.
@@ -883,6 +919,13 @@ server…*) and then shows DreyMail in its own window:
   address* for mail links), *Copy image*, and on the page itself *Back*, *Forward*, *Reload* and
   *Select all*. A message in the list or its header offers *Copy sender's address*, *Copy
   subject* and *Show original*.
+- **Run on this computer:** the app starts DreyMail's server with its own copy of Node.js (no
+  separate install), on `127.0.0.1` at a port it keeps (47811 unless that's taken), and signs you in
+  with a secret only the app knows, made new at every start: no password, and no other program or
+  person on the computer can sign in. Password sign-in and registration are off. Quitting the app
+  (not closing the window, which keeps it in the tray) stops the server after it has closed its
+  databases; if the server stops by itself it is started again. Cleanups and other work it was
+  doing go on when it starts again.
 - Links in mail open in your normal browser; the window only shows your DreyMail server and its
   sign-in. *Help → Source code* links to this repository.
 

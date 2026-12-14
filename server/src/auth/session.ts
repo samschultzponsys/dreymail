@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-15: passkey sign-in.
 // Modified by samschultzponsys, 2026-11-15: connecting single sign-on to an existing account.
 // Modified by samschultzponsys, 2026-11-17: trusted devices (sliding sessions) and the idle app lock.
+// Modified by samschultzponsys, 2026-12-14: on-device sign-in for the desktop app (DREYMAIL_LOCAL_TOKEN).
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { openJson, openJsonWithExpiry, sealJson } from '../crypto.js';
@@ -20,7 +21,7 @@ export const TRUSTED_MAX = 365 * 24 * 3600;
 export interface SessionData {
   uid: string;
   /** How the user signed in. Missing in sessions from before password login existed (those are OIDC). */
-  via?: 'oidc' | 'password' | 'dev' | 'passkey';
+  via?: 'oidc' | 'password' | 'dev' | 'passkey' | 'local';
   /** id_token for RP-initiated logout, if the provider supports it. */
   idt?: string;
   /** When the user signed in (ms) (DreyMail). */

@@ -3,6 +3,7 @@
 #
 # Desktop builds. CI passes the release version in the file names (DreyMail-1.7-x86_64.rpm, ...)
 # with --config.artifactName; see .github/workflows/release.yml.
+# Modified by samschultzponsys, 2026-12-14: the bundled server for "Run on this computer".
 appId: io.github.samschultzponsys.dreymail
 productName: DreyMail
 copyright: Copyright (C) 2026 samschultzponsys. AGPL-3.0-only.
@@ -18,6 +19,7 @@ files:
   - contextMenu.cjs
   - notify.cjs
   - dbus.cjs
+  - localServer.cjs
   - setup.html
   - loading.html
   - build/icon.png
@@ -30,6 +32,10 @@ extraResources:
   # pkexec. Its polkit action (the password prompt's wording) is added to both packages below.
   - from: linux/dreymail-update-helper
     to: dreymail-update-helper
+  # "Run on this computer" (26.12.17): DreyMail's server (bundled with its dependencies) and web
+  # app, staged by stage-server.mjs (CI runs it after building the server and web app in the repository).
+  - from: server
+    to: server
 protocols:
   - name: DreyMail
     schemes: [dreymail]
