@@ -228,7 +228,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       kept, the desktop and Android apps show their own retrying page instead of a proxy's
       "502 Bad Gateway" (26.12.18).
 - [x] Offline actions: archive, delete, move, mark read, flag, snooze and send while the server is
-      down, done once it's back (unreleased).
+      down, done once it's back (26.12.19).
 - [x] Desktop and Android apps offer an update once its file is attached; the release page says
       when the apps are still being built (26.12.17).
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,

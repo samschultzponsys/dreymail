@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-14 (v26.12.19): actions while offline, and faster
 
 - **Actions while offline.** Archive, delete, move, mark read or unread, flag, snooze and send
   now work while the server can't be reached: the change shows at once, is kept on the device

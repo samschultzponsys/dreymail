@@ -134,7 +134,8 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.17 (the desktop apps run DreyMail by themselves; updates wait for their file).
      Modified by samschultzponsys, 2026-12-14: offline: the apps keep going while the server is down, and say so instead of an error page.
      Modified by samschultzponsys, 2026-12-14: v26.12.18 (offline: the apps keep going while the server is down).
-     Modified by samschultzponsys, 2026-12-14: actions while offline; one slow request no longer counts as offline. -->
+     Modified by samschultzponsys, 2026-12-14: actions while offline; one slow request no longer counts as offline.
+     Modified by samschultzponsys, 2026-12-14: v26.12.19 (actions while offline, and faster). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -146,7 +147,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.18**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.19**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
