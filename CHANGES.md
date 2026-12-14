@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-14 (v26.12.14): fix: Dismiss and Snooze in the reminder window no longer hang
 
 - **Fix: Dismiss (and Snooze) in the reminder window could hang, especially on a phone.** The window
   waited for the server before taking the reminder away, so a slow or stalled connection (common

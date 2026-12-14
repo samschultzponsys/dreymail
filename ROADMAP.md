@@ -46,7 +46,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] The reminder window fits a phone, also with larger text: Snooze on its own line, Dismiss all in
       view, at most about half the screen tall (14.7).
 - [x] Fix: Dismiss and Snooze in the reminder window could hang on a phone; they take effect at once
-      and are sent in the background, with a timeout and one retry (unreleased).
+      and are sent in the background, with a timeout and one retry (26.12.14).
 - [x] Fix: a search the mail server refused (Microsoft 365 limiting) emptied the cached inbox; damaged
       copies are filled again by themselves, and not trusted for listing meanwhile (14.6).
 - [x] Connections per mailbox kept within a limit (`DREYMAIL_IMAP_CONNECTIONS`, 6), extra ones closed
