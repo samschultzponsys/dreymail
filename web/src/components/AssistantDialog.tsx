@@ -6,7 +6,7 @@
 // of what it did, with undo.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, GraduationCap, Archive, Ban, Eraser, MailX, Square, ArrowDown, ArrowUp, Check, History, ListChecks, Pencil, Plus, Settings2, Sparkles, Trash2, Undo2, X, FlaskConical } from 'lucide-react';
+import { AlertTriangle, Archive, ArrowDown, ArrowUp, Ban, Check, Eraser, FlaskConical, GraduationCap, History, ListChecks, MailX, Minimize2, Pencil, Plus, Settings2, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 import { ACCURACY_LEVELS } from '../../../shared/aiProviders';
 import { RULE_ACTION_LABELS, type AssistantDecision, type AssistantRule, type RuleAction, type RuleInput, type RuleSuggestion, type SenderGroup, LEARNING_PERIODS } from '../../../shared/assistant';
@@ -470,7 +470,22 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
 }
 
 /** Clean up: run the rules over older mail once, and tidy up by sender (no AI needed for that). */
-function CleanupTab({ accountId, hasConnection, hasRules, dailyLimit, onRules }: { accountId: string; hasConnection: boolean; hasRules: boolean; dailyLimit: number; onRules: (r: AssistantRule[]) => void }) {
+function CleanupTab({
+  accountId,
+  hasConnection,
+  hasRules,
+  dailyLimit,
+  onRules,
+  onBackground,
+}: {
+  accountId: string;
+  hasConnection: boolean;
+  hasRules: boolean;
+  dailyLimit: number;
+  onRules: (r: AssistantRule[]) => void;
+  /** Close the assistant and let the cleanup go on (its progress shows in the corner, 26.12.15). */
+  onBackground: () => void;
+}) {
   const qc = useQueryClient();
   const [limit, setLimit] = useState(250);
   const scan = useQuery({
@@ -514,16 +529,21 @@ function CleanupTab({ accountId, hasConnection, hasRules, dailyLimit, onRules }:
             ))}
           </select>
           {s?.running ? (
-            <button className="btn" onClick={() => void run('stop', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStopScan(accountId)), undefined))}>
+            <>
+            <button className="btn primary" onClick={onBackground} title="Close this window; the cleanup goes on and shows its progress in the bottom corner">
+              <Minimize2 size={14} /> Run in background
+            </button>
+            <button className="btn" onClick={() => void run('stop', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStopScan(accountId)), void qc.invalidateQueries({ queryKey: ['ai', 'scans'] })))}>
               <Square size={14} /> Stop
             </button>
+            </>
           ) : (
             <>
-              <button className="btn primary" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit)), undefined))}>
+              <button className="btn primary" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit)), void qc.invalidateQueries({ queryKey: ['ai', 'scans'] })))}>
                 <Eraser size={14} /> {s?.resumeChecked ? 'Continue cleanup' : 'Start cleanup'}
               </button>
               {!!s?.resumeChecked && (
-                <button className="btn" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit, true)), undefined))}>
+                <button className="btn" disabled={!hasConnection || !hasRules || !!busy} onClick={() => void run('scan', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, limit, true)), void qc.invalidateQueries({ queryKey: ['ai', 'scans'] })))}>
                   Start over from the newest
                 </button>
               )}
@@ -541,6 +561,7 @@ function CleanupTab({ accountId, hasConnection, hasRules, dailyLimit, onRules }:
               {s.done} of {s.total} checked · {s.acted} sorted{s.errors ? ` · ${s.errors} problem${s.errors === 1 ? '' : 's'}` : ''}
               {s.lastError && <span className="error-text"> · {s.lastError}</span>}
             </div>
+            {s.running && <div className="hint">Run in background (or just close this window) to go on using DreyMail: the cleanup keeps running on the server, even with DreyMail closed, and its progress shows in the bottom corner. Click it to come back here.</div>}
             {!s.running && s.stoppedAtLimit && (
               <div className="hint">Stopped at the daily limit. Continue tomorrow, or raise the limit in Settings → AI connections and continue now: it picks up where it stopped.</div>
             )}
@@ -867,7 +888,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
 
           {tab === 'learning' && <LearningTab accountId={account.id} hasConnection={!!settings.connectionId} folders={folderPaths} onRules={setRules} />}
 
-          {tab === 'cleanup' && <CleanupTab accountId={account.id} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} />}
+          {tab === 'cleanup' && <CleanupTab accountId={account.id} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
 
           {tab === 'history' && (
             <div className="stack">

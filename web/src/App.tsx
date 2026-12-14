@@ -43,6 +43,7 @@
 // Modified by samschultzponsys, 2026-11-25: startup time reported; the list kept on this device cleared when signing out.
 // Modified by samschultzponsys, 2026-12-04: the first messages of the list and those around the open one fetched into the app ahead.
 // Modified by samschultzponsys, 2026-12-14: Android notifications open in the running app; a notification's message shows before the list; fuller row menu; r/a/f wait for the message.
+// Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner while they run.
 
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -71,6 +72,7 @@ import { MessageList } from './components/MessageList';
 import { quotableDetail, Reader, replyTarget, type ReplyKind } from './components/Reader';
 import { ScheduledDialog, useScheduled } from './components/ScheduledDialog';
 import { ReminderWindow } from './components/ReminderWindow';
+import { AiActivity } from './components/AiActivity';
 import { AppLock } from './components/AppLock';
 import { Sidebar } from './components/Sidebar';
 import { SquirrelRun, type Run } from './components/SquirrelRun';
@@ -288,7 +290,7 @@ export function App() {
   // Where the search at the top sends you (DreyMail 12.1): a contact, a task, an event, a settings tab.
   const [pageFocus, setPageFocus] = useState<{ n: number; contact?: { id: string; search: string }; task?: { listId: string; taskId: string }; event?: CalendarEvent } | null>(null);
   const [settingsTab, setSettingsTab] = useState<string | null>(null);
-  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' } | null>(null);
+  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' | 'cleanup' } | null>(null);
   /** Mailbox to open straight into when Accounts opens (right-click on its name). */
   const [editAccountId, setEditAccountId] = useState<string | null>(null);
   /** Group to open straight into when Accounts opens (right-click on its name). */
@@ -1188,6 +1190,7 @@ export function App() {
         onOpenCalendar={() => go({ ...HOME, calendar: true })}
         onOpenMessage={(m) => go({ ...HOME, accountId: m.accountId, folder: m.folder, open: { accountId: m.accountId, uidValidity: m.uidValidity, uid: m.uid } })}
       />
+      <AiActivity enabled={loggedIn && !!assistantStatus.data?.allowed && accounts.length > 0} accounts={accounts} onOpen={(id) => setAssistantFor({ id, tab: 'cleanup' })} />
       <AppLock enabled={loggedIn} />
       <div className="toast-stack" role="status" aria-live="polite">
         {toasts.map((t) => (

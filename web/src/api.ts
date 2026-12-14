@@ -30,6 +30,7 @@
 // Modified by samschultzponsys, 2026-12-04: a request that can't reach the server says so plainly.
 // Modified by samschultzponsys, 2026-12-14: cleanup can go on where it stopped or start over.
 // Modified by samschultzponsys, 2026-12-14: Check limits for an AI connection; its pace.
+// Modified by samschultzponsys, 2026-12-14: every mailbox's cleanups (the corner indicator).
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -253,6 +254,8 @@ export const api = {
   assistantStopLearning: (accountId: string) => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/stop`),
   assistantSuggest: (accountId: string) => request<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`),
   assistantReview: (accountId: string, what: 'done' | 'later') => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/${what}`),
+  /** Cleanups of every mailbox, for the corner indicator (26.12.15). */
+  assistantScans: () => request<(ScanStatus & { accountId: string })[]>('GET', '/api/assistant/scans'),
   assistantScan: (accountId: string) => request<ScanStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`),
   /** restart: from the newest message again instead of where the last run stopped (26.12.12). */
   assistantStartScan: (accountId: string, limit: number, restart = false) =>

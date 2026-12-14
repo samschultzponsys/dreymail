@@ -13,6 +13,7 @@
 // Modified by samschultzponsys, 2026-11-27: slow sign-ins and waits for a connection logged.
 // Modified by samschultzponsys, 2026-12-04: a one-time code found for the new-mail notification.
 // Modified by samschultzponsys, 2026-12-14: onArriving, so new mail can be held until the assistant has sorted it.
+// Modified by samschultzponsys, 2026-12-14: an 'ai' connection for the assistant's work, apart from yours.
 
 import type { ImapFlow, ListResponse, MailboxObject } from 'imapflow';
 import type { ServerEvent } from '../../../shared/types.js';
@@ -62,7 +63,8 @@ export class NotFoundError extends Error {}
 /** Which of an account's command connections (see ImapPool.client). */
 /** 'search1'..'search3' (DreyMail 12.6): extra connections for searching many folders at once. */
 /** 'read' (DreyMail 14.0): opening a message, never queued behind syncs, actions or listings. */
-export type Lane = 'main' | 'folders' | 'sync' | 'read' | 'search1' | 'search2' | 'search3' | 'search4';
+/** 'ai' (26.12.15): the AI assistant's work (sorting, cleanups), apart from yours; the main one when there's no room. */
+export type Lane = 'main' | 'folders' | 'sync' | 'read' | 'ai' | 'search1' | 'search2' | 'search3' | 'search4';
 
 const FOLDER_CACHE_MS = 60_000;
 /**
@@ -72,7 +74,7 @@ const FOLDER_CACHE_MS = 60_000;
  */
 const ESSENTIAL: readonly Lane[] = ['main', 'read', 'sync', 'folders'];
 /** Connections that close after EXTRA_IDLE_MS unused (the others after the pool's idle timeout). */
-const SHORT_LIVED: readonly Lane[] = ['folders', 'sync', 'search1', 'search2', 'search3', 'search4'];
+const SHORT_LIVED: readonly Lane[] = ['folders', 'sync', 'ai', 'search1', 'search2', 'search3', 'search4'];
 /** Searching, folder lists and background filling close after this long unused (DreyMail 14.5). */
 const EXTRA_IDLE_MS = 60_000;
 const SEARCH_LANES: readonly Lane[] = ['search1', 'search2', 'search3', 'search4'];

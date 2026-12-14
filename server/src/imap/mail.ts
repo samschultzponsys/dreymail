@@ -25,6 +25,7 @@
 // Modified by samschultzponsys, 2026-11-25: lists answered from the copy at once and checked in the background; a folder being cached for the first time isn't searched on the mail server for conversations.
 // Modified by samschultzponsys, 2026-11-25: word searches from the index without asking about every folder; search connections within the mailbox's limit; actions on the connection for your requests.
 // Modified by samschultzponsys, 2026-11-25: a refused search when paging is an error, not the end of the folder.
+// Modified by samschultzponsys, 2026-12-14: applyAction takes a connection lane (the assistant's own).
 
 import { queryTerms } from '../cache/searchTerms.js';
 import type { SmimeInfo } from '../mail/smime.js';
@@ -1411,6 +1412,8 @@ export class MailService {
     uidValidity: string,
     uids: number[],
     action: MessageAction,
+    /** The connection to use: the assistant's own ('ai', 26.12.15), so its work doesn't hold up yours. */
+    lane?: Lane,
   ): Promise<{ undo: UndoInfo | null; permanent: boolean; createdFolder: string | null; senders?: string[] }> {
     const none = { undo: null, permanent: false, createdFolder: null };
     if (action.type === 'snooze' || action.type === 'unsnooze') throw new Error('Snoozing is handled by SnoozeService');
@@ -1482,7 +1485,7 @@ export class MailService {
         }
       }
       // Your own action: on the connection for your requests, never queued behind a sync (DreyMail 14.5).
-    }, 'read');
+    }, lane ?? 'read');
 
     if (action.type === 'seen' || action.type === 'flagged') {
       this.updateCache(userId, accountId, folder, uidValidity, (cache, f) => cache.changeFlag(f, uids, action.type as 'seen' | 'flagged', action.value));
@@ -1504,7 +1507,7 @@ export class MailService {
           if (hits.length) out.push(Math.max(...hits));
         }
         return { uids: out, uidValidity: mailbox.uidValidity.toString() };
-      });
+      }, lane ?? 'main');
       newUids = found.uids;
       destValidity = found.uidValidity;
     }

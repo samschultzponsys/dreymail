@@ -127,6 +127,7 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.11 (faster notifications and Reply, a full right-click menu, recent mail kept on the device).
      Modified by samschultzponsys, 2026-12-14: v26.12.13 (Check limits and a pace for AI connections).
      Modified by samschultzponsys, 2026-12-14: v26.12.14 (Dismiss and Snooze in the reminder window take effect at once).
+     Modified by samschultzponsys, 2026-12-14: the assistant's cleanup in the background, with a corner card.
      Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
@@ -746,7 +747,10 @@ applies one. **History** lists everything the assistant did, with **Undo**.
   progress and Stop. Each message the AI decides counts toward the connection's daily limit; a run
   that stops at the limit (or when you press Stop) goes on from where it stopped with **Continue
   cleanup**, so a big inbox gets done over a few days. Brief trouble at the AI service (busy, rate
-  limited) is waited out and retried.
+  limited) is waited out and retried. **Run in background** (or closing the assistant) lets you go
+  on using DreyMail meanwhile: the cleanup runs on the server, even with DreyMail closed, on a mail
+  server connection of its own, and a small card in the bottom corner shows its progress (click it
+  to come back).
 - **Senders:** your inbox grouped by sender, biggest first, with no AI involved. For each sender:
   - **Archive all** (undo in History).
   - **Always archive** (adds a rule that needs no AI).

@@ -13,6 +13,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **The assistant's cleanup runs in the background.** *Run in background* in Clean up (or just
+  closing the assistant) lets you go on using DreyMail while "Sort existing mail" works through a
+  big inbox; it always ran on the server, but nothing showed it once the window was closed. Now a
+  small card in the bottom corner shows each mailbox's cleanup with its progress (and how it ended:
+  finished, stopped, or paused at the daily limit); click it to open Clean up again. It shows on
+  every device, also for a cleanup started on another one.
+- **Faster: using DreyMail during a cleanup or while new mail is being sorted.** The assistant's
+  work on the mail server (reading messages, moving and flagging them) ran on the same connection as
+  your own clicks and opening messages, so during a cleanup of thousands of messages everything you
+  did waited behind it. It now has a connection of its own (within the mailbox's connection limit;
+  it shares the main one only when there's no room).
+- Files: `web/src/components/AiActivity.tsx` (new), `web/src/App.tsx`,
+  `web/src/components/AssistantDialog.tsx`, `web/src/api.ts`, `web/src/styles.css`,
+  `server/src/ai/engine.ts`, `server/src/imap/pool.ts`, `server/src/imap/mail.ts`,
+  `server/src/routes/assistant.ts`, `server/test/assistantHold.test.ts`,
+  `web/test/aiActivity.test.ts` (new), `README.md`, `ROADMAP.md`.
+
 ## 2026-12-14 (v26.12.14): fix: Dismiss and Snooze in the reminder window no longer hang
 
 - **Fix: Dismiss (and Snooze) in the reminder window could hang, especially on a phone.** The window

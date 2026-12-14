@@ -59,7 +59,8 @@
    Modified by samschultzponsys, 2026-12-02: composer attachments under the message: picture thumbnails, chips, upload progress.
    Modified by samschultzponsys, 2026-12-04: Try again beside a message that did not load.
    Modified by samschultzponsys, 2026-12-14: the folded quoted message ("•••") in the composer; dividing lines in right-click menus.
-   Modified by samschultzponsys, 2026-12-14: what Check limits found for an AI connection. */
+   Modified by samschultzponsys, 2026-12-14: what Check limits found for an AI connection.
+   Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -946,6 +947,26 @@ img.account-mark { object-fit: cover; }
 .model-tips { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .model-tips .chip { cursor: pointer; font-family: var(--mono, ui-monospace, monospace); }
 .chip.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+/* The assistant's background work (26.12.15): bottom left, over the mail list on PCs (clear of the folder bar). */
+.ai-activity { position: fixed; z-index: 37; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
+@media (min-width: 1025px) { .ai-activity { left: calc(min(var(--side-w, 240px), 440px) + 12px); } }
+/* Phones and tablets: clear of the Compose button in the bottom right. */
+@media (max-width: 1024px) { .ai-activity { width: min(340px, calc(100vw - 24px - 72px)); } }
+.ai-activity-item { pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 0; background: var(--surface); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent-fill); border-radius: 10px; box-shadow: var(--shadow-lg); }
+.ai-activity-item.warn { border-left-color: var(--danger); }
+.ai-activity-item.warn .ai-activity-icon { color: var(--danger); }
+.ai-activity-item.done { border-left-color: var(--success); }
+.ai-activity-item.done .ai-activity-icon { color: var(--success); }
+.ai-activity-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px 6px 10px; background: none; border: 0; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.ai-activity-icon { color: var(--accent); margin-top: 1px; }
+.ai-activity-item.busy .ai-activity-icon svg { animation: ai-pulse 1.6s ease-in-out infinite; }
+@keyframes ai-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .ai-activity-item.busy .ai-activity-icon svg { animation: none; } }
+.ai-activity-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ai-activity-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-activity-detail { font-size: 12px; color: var(--muted); }
+.ai-activity-bar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; margin-top: 3px; }
+.ai-activity-bar span { display: block; height: 100%; background: var(--accent-fill); transition: width 0.4s; }
 .limit-report { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--accent-soft); }
 .limit-report ul { margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
 .ai-conn { align-items: flex-start !important; }

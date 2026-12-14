@@ -247,7 +247,7 @@ export class AssistantEngine {
         out.push({ uid, uidValidity, folder, from, to, subject, date: new Date(date).toISOString(), hasAttachment: attach, prompt: lines.join('\n') });
       }
       return out;
-    });
+    }, 'ai');
   }
 
   // ---- deciding --------------------------------------------------------------------
@@ -305,7 +305,7 @@ export class AssistantEngine {
       const res = await client.mailboxCreate(parts);
       await client.mailboxSubscribe(res.path).catch(() => undefined);
       return res.path;
-    });
+    }, 'ai');
     await this.deps.pool.folders(userId, accountId, true);
     return created;
   }
@@ -322,7 +322,7 @@ export class AssistantEngine {
     for (const a of actions) {
       if (a.type === 'read' || a.type === 'star') {
         const flag = a.type === 'read' ? 'seen' : 'flagged';
-        await mail.applyAction(userId, accountId, m.folder, m.uidValidity, [m.uid], { type: flag, value: true });
+        await mail.applyAction(userId, accountId, m.folder, m.uidValidity, [m.uid], { type: flag, value: true }, 'ai');
         undo.push({ type: 'flag', ...ref, flag, value: false });
       } else if (a.type === 'label') {
         const label = a.name.trim();
@@ -340,10 +340,10 @@ export class AssistantEngine {
             return 'keyword';
           }
           return 'copy';
-        });
+        }, 'ai');
         if (done === 'copy') {
           const folder = await this.ensureFolder(userId, accountId, label);
-          await pool.withMailbox(userId, accountId, m.folder, (client) => client.messageCopy(String(m.uid), folder, { uid: true }));
+          await pool.withMailbox(userId, accountId, m.folder, (client) => client.messageCopy(String(m.uid), folder, { uid: true }), 'ai');
         } else {
           undo.push({ type: 'label', ...ref, label: done === 'gmail' ? label : label.replace(/[^\w$.-]/g, '_'), gmail: done === 'gmail' });
         }
@@ -356,7 +356,7 @@ export class AssistantEngine {
       else if (a.type === 'draftReply') await this.draftReply(userId, accountId, msgRef, a.instructions);
       else if (a.type === 'unsubscribe') await this.unsubscribe(userId, msgRef);
       else if (a.type === 'category') {
-        const head = await pool.withMailbox(userId, accountId, m.folder, (client) => client.fetchOne(String(m.uid), { uid: true, envelope: true }, { uid: true }));
+        const head = await pool.withMailbox(userId, accountId, m.folder, (client) => client.fetchOne(String(m.uid), { uid: true, envelope: true }, { uid: true }), 'ai');
         const id = head ? head.envelope?.messageId : undefined;
         const done = id ? await this.deps.outgoing?.category(userId, accountId, id, a.name.trim()) : false;
         // Not an Outlook mailbox: the category becomes a label.
@@ -372,7 +372,7 @@ export class AssistantEngine {
         const junk = await mail.specialFolder(userId, accountId, 'junk');
         action = { type: 'move', destination: junk ?? (await this.ensureFolder(userId, accountId, 'Junk')) };
       } else action = { type: 'move', destination: await this.ensureFolder(userId, accountId, move.folder) };
-      const res = await mail.applyAction(userId, accountId, m.folder, m.uidValidity, [m.uid], action);
+      const res = await mail.applyAction(userId, accountId, m.folder, m.uidValidity, [m.uid], action, 'ai');
       if (res.undo) {
         // Undo moves back first, then the flag/label steps act on the message where it was.
         undo.unshift({ type: 'move', from: res.undo.folder, uidValidity: res.undo.uidValidity, uids: res.undo.uids, to: res.undo.restoreTo });
@@ -415,8 +415,7 @@ export class AssistantEngine {
   /** One-click unsubscribe (RFC 8058) when the message offers it; otherwise nothing. */
   private async unsubscribe(userId: string, ref: MessageRef) {
     const headers = await this.deps.pool.withMailbox(userId, ref.accountId, ref.folder, (client) =>
-      client.fetchOne(String(ref.uid), { uid: true, headers: ['list-unsubscribe', 'list-unsubscribe-post'] }, { uid: true }),
-    );
+      client.fetchOne(String(ref.uid), { uid: true, headers: ['list-unsubscribe', 'list-unsubscribe-post'] }, { uid: true }), 'ai');
     const h = headers && headers.headers ? headers.headers.toString('utf8').replace(/\r?\n[ \t]+/g, ' ') : '';
     const lu = /^list-unsubscribe:\s*(.+)$/im.exec(h)?.[1] ?? '';
     const lp = /^list-unsubscribe-post:\s*(.+)$/im.exec(h)?.[1] ?? '';
@@ -431,18 +430,17 @@ export class AssistantEngine {
     let at: { folder: string; uidValidity: string; uids: number[] } | null = null;
     for (const s of steps) {
       if (s.type === 'move') {
-        const res = await mail.applyAction(userId, accountId, s.from, s.uidValidity, s.uids, { type: 'move', destination: s.to });
+        const res = await mail.applyAction(userId, accountId, s.from, s.uidValidity, s.uids, { type: 'move', destination: s.to }, 'ai');
         at = res.undo ? { folder: s.to, uidValidity: res.undo.uidValidity, uids: res.undo.uids } : null;
         if (!at) break;
       } else {
         // After a move back, the message has a new UID in its old folder.
         const where = at ?? { folder: s.folder, uidValidity: s.uidValidity, uids: s.uids };
         if (s.type === 'flag') {
-          await mail.applyAction(userId, accountId, where.folder, where.uidValidity, where.uids, { type: s.flag, value: s.value });
+          await mail.applyAction(userId, accountId, where.folder, where.uidValidity, where.uids, { type: s.flag, value: s.value }, 'ai');
         } else {
           await pool.withMailbox(userId, accountId, where.folder, (client) =>
-            client.messageFlagsRemove(where.uids.join(','), [s.label], { uid: true, ...(s.gmail ? { useLabels: true } : {}) }),
-          );
+            client.messageFlagsRemove(where.uids.join(','), [s.label], { uid: true, ...(s.gmail ? { useLabels: true } : {}) }), 'ai');
         }
       }
     }
@@ -531,6 +529,12 @@ export class AssistantEngine {
     return { ...status, resumeChecked };
   }
 
+  /** This user's cleanups this server has run since it started, per mailbox (the corner indicator, 26.12.15). */
+  scansOf(userId: string): (ScanStatus & { accountId: string })[] {
+    const prefix = `${userId}:`;
+    return [...this.scans.keys()].filter((k) => k.startsWith(prefix)).map((k) => ({ accountId: k.slice(prefix.length), ...this.scanStatus(userId, k.slice(prefix.length)) }));
+  }
+
   stopScan(userId: string, accountId: string) {
     const s = this.scans.get(`${userId}:${accountId}`);
     if (s) s.stop = true;
@@ -581,7 +585,7 @@ export class AssistantEngine {
             const uv = mailbox.uidValidity.toString();
             if (!mailbox.exists) return { uv, uids: [] as number[] };
             return { uv, uids: ((await client.search({ all: true }, { uid: true })) || []).sort((a, b) => b - a) };
-          }),
+          }, 'ai'),
         );
         uidValidity = found.uv;
         // Go on below the oldest message the last run checked (the same inbox, not renumbered).
@@ -705,7 +709,7 @@ export class AssistantEngine {
       .withMailbox(userId, accountId, folder, async (client) => {
         const msg = await client.fetchOne(String(uid), { uid: true, envelope: true }, { uid: true });
         return (msg && msg.envelope?.messageId) || '';
-      })
+      }, 'ai')
       .catch(() => '');
   }
 
@@ -722,7 +726,7 @@ export class AssistantEngine {
           out.push({ sender: addr(msg.envelope?.from), subject: msg.envelope?.subject ?? '', messageId: msg.envelope?.messageId ?? '' });
         }
         return out;
-      })
+      }, 'ai')
       .catch(() => []);
     for (const e of envs) this.deps.ai.observe(userId, accountId, { kind, ...e, detail: { folder, ...(action.type === 'move' ? { to: action.destination } : action.type === 'notJunk' ? { to: 'INBOX' } : action.type === 'junk' ? { to: 'Junk' } : {}) } });
   }
@@ -748,7 +752,7 @@ export class AssistantEngine {
         if (id) map.set(id, { seen: !!msg.flags?.has('\\Seen'), answered: !!msg.flags?.has('\\Answered'), flagged: !!msg.flags?.has('\\Flagged') });
       }
       return map;
-    });
+    }, 'ai');
     const acted = new Map<string, string>();
     for (const o of obs) if (o.kind !== 'arrived' && o.messageId) acted.set(o.messageId, o.kind === 'moved' ? `moved to ${String(o.detail.to ?? '?')}` : o.kind);
     type Agg = { sender: string; count: number; kinds: Record<string, number>; outcomes: Record<string, number>; subjects: string[] };
@@ -823,7 +827,7 @@ export class AssistantEngine {
         groups.set(address, g);
       }
       return [...groups.values()].sort((a, b) => b.count - a.count || b.latest.localeCompare(a.latest));
-    });
+    }, 'ai');
   }
 
   /** Archive every INBOX message from this sender. Returns how many. */
@@ -831,9 +835,9 @@ export class AssistantEngine {
     const { uids, uidValidity } = await this.deps.pool.withMailbox(userId, accountId, 'INBOX', async (client, mailbox) => ({
       uids: ((await client.search({ from: address }, { uid: true })) || []).filter(Boolean),
       uidValidity: mailbox.uidValidity.toString(),
-    }));
+    }), 'ai');
     if (!uids.length) return 0;
-    const res = await this.deps.mail.applyAction(userId, accountId, 'INBOX', uidValidity, uids, { type: 'archive' });
+    const res = await this.deps.mail.applyAction(userId, accountId, 'INBOX', uidValidity, uids, { type: 'archive' }, 'ai');
     const undo: UndoStep[] = res.undo ? [{ type: 'move', from: res.undo.folder, uidValidity: res.undo.uidValidity, uids: res.undo.uids, to: res.undo.restoreTo }] : [];
     this.deps.ai.addHistory(userId, accountId, 'manual', {
       uid: uids[0]!,
@@ -861,7 +865,7 @@ export class AssistantEngine {
       if (!mailbox.exists) return [] as number[];
       const all = (await client.search({ all: true }, { uid: true })) || [];
       return all.sort((a, b) => b - a).slice(0, limit);
-    });
+    }, 'ai');
     const out: AssistantDecision[] = [];
     for (const m of await this.view(userId, accountId, 'INBOX', uids, settings.accuracy)) {
       try {

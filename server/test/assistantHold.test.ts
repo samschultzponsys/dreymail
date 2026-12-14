@@ -40,13 +40,20 @@ function setup(opts: { inbox?: number[]; dailyLimit?: number; aiFails?: (n: numb
     fetchOne: async (uid: string) => (inbox.includes(Number(uid)) ? { uid: Number(uid), envelope: { from: [{ address: `s${uid}@example.com` }], subject: `Message ${uid}` }, internalDate: new Date() } : false),
   };
   const changed: string[] = [];
+  const lanes: string[] = [];
   const engine = new AssistantEngine({
     store,
     ai,
     client: new AiClient(f),
-    pool: { withMailbox: async (_u: string, _a: string, _f: string, fn: (c: typeof client, m: unknown) => unknown) => fn(client, { uidValidity: 7n, exists: inbox.length }) } as never,
+    pool: {
+      withMailbox: async (_u: string, _a: string, _f: string, fn: (c: typeof client, m: unknown) => unknown, lane = 'main') => {
+        lanes.push(`mailbox:${lane}`);
+        return fn(client, { uidValidity: 7n, exists: inbox.length });
+      },
+    } as never,
     mail: {
-      applyAction: async (_u: string, _a: string, _f: string, _v: string, uids: number[]) => {
+      applyAction: async (_u: string, _a: string, _f: string, _v: string, uids: number[], _action: unknown, lane = 'read') => {
+        lanes.push(`action:${lane}`);
         await new Promise((r) => setTimeout(r, 5));
         read.push(...uids);
       },
@@ -55,7 +62,7 @@ function setup(opts: { inbox?: number[]; dailyLimit?: number; aiFails?: (n: numb
     changed: (_u, a) => void changed.push(a),
     sleep: async () => undefined,
   });
-  return { store, ai, engine, user, acc, read, changed, asked: () => asked, connId };
+  return { store, ai, engine, user, acc, read, changed, asked: () => asked, connId, lanes };
 }
 
 const scanDone = async (engine: AssistantEngine, userId: string, accountId: string) => {
@@ -119,6 +126,19 @@ describe('new mail held until the assistant has sorted it', () => {
 });
 
 describe('sorting existing mail', () => {
+  it("runs on the assistant's own connection and is listed for the corner indicator (26.12.15)", async () => {
+    const t = setup({ inbox: [1, 2] });
+    t.ai.saveRule(t.user.id, t.acc.id, null, { name: 'Ask', instructions: 'anything', conditions: {}, actions: [{ type: 'read' }], enabled: true });
+    t.engine.startScan(t.user.id, t.acc.id, 5000);
+    expect(t.engine.scansOf(t.user.id)).toMatchObject([{ accountId: t.acc.id, running: true }]);
+    await scanDone(t.engine, t.user.id, t.acc.id);
+    expect(t.lanes.length).toBeGreaterThan(0);
+    // Never the connections for your own clicks ('main', 'read').
+    expect(new Set(t.lanes)).toEqual(new Set(['mailbox:ai', 'action:ai']));
+    expect(t.engine.scansOf(t.user.id)).toMatchObject([{ accountId: t.acc.id, running: false, done: 2, acted: 2 }]);
+    expect(t.engine.scansOf('someone else')).toEqual([]);
+  });
+
   it('stops at the daily limit and goes on from there next time, also after a restart', async () => {
     const t = setup({ inbox: [1, 2, 3, 4, 5], dailyLimit: 2 });
     t.ai.saveRule(t.user.id, t.acc.id, null, { name: 'Ask', instructions: 'anything', conditions: {}, actions: [{ type: 'read' }], enabled: true });
