@@ -142,12 +142,31 @@ export interface AiConnectionView {
   hasKey: boolean;
   /** Most AI requests per day (0 = no limit). */
   dailyLimit: number;
+  /** Most AI requests a minute, spaced out evenly (0 = as fast as it answers) (26.12.13). */
+  perMinute: number;
   /** Shared by an administrator with everyone allowed to use it. */
   shared: boolean;
   /** Mailboxes (of the current user) that use it. */
   accountIds: string[];
   /** Requests made today. */
   usedToday: number;
+}
+
+/**
+ * What "Check limits" found out about an AI connection (26.12.13): the limits the service reported
+ * for this key and model, and what DreyMail suggests setting.
+ */
+export interface AiLimitReport {
+  /** Requests a minute the service allows, if it said. */
+  perMinute: number | null;
+  /** Requests a day the service allows, if it said. */
+  perDay: number | null;
+  /** Input tokens a minute the service allows, if it said. */
+  tokensPerMinute: number | null;
+  /** Suggested settings; null = no change suggested. 0 = no limit. */
+  suggest: { dailyLimit: number | null; perMinute: number | null };
+  /** What was found, in plain words, one sentence each. */
+  notes: string[];
 }
 
 /**

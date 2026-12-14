@@ -256,6 +256,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,
       up to 5,000 per run (26.12.12).
+- [x] Check limits: reads what the AI service allows for the key and model and suggests the daily
+      limit and a requests-a-minute pace; a used-up daily quota stops a cleanup (unreleased).
 
 ### Administration and security
 - [x] Backups: your own password-protected file (restores here or on another server) and

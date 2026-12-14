@@ -19,6 +19,8 @@ export interface ConnectionInput {
   apiKey: string;
   clearKey?: boolean;
   dailyLimit: number;
+  /** Most requests a minute (0 = no pace) (26.12.13). */
+  perMinute?: number;
 }
 
 export interface StoredConnection {
@@ -31,6 +33,8 @@ export interface StoredConnection {
   model: string;
   apiKey: string;
   dailyLimit: number;
+  /** Most requests a minute, spaced out evenly (0 = as fast as it answers) (26.12.13). */
+  perMinute?: number;
 }
 
 /** What undoing a history entry does: move messages back, or set flags back. */
@@ -99,6 +103,7 @@ export class AssistantStore {
       model: String(r.model),
       apiKey,
       dailyLimit: Number(r.daily_limit),
+      perMinute: Number(r.per_minute ?? 0),
     };
   }
 
@@ -128,6 +133,7 @@ export class AssistantStore {
         model: c.model,
         hasKey: !!c.apiKey,
         dailyLimit: c.dailyLimit,
+        perMinute: c.perMinute ?? 0,
         shared: c.userId === null,
         accountIds: links.filter((l) => l.connection_id === c.id).map((l) => l.account_id),
         usedToday: used?.requests ?? 0,
@@ -146,12 +152,12 @@ export class AssistantStore {
     const sealed = key ? this.store.sealSecret(this.keyContext(connId), key) : '';
     if (existing) {
       this.db
-        .prepare('UPDATE ai_connections SET name = ?, preset = ?, api = ?, base_url = ?, model = ?, api_key = ?, daily_limit = ? WHERE id = ?')
-        .run(input.name, preset.id, preset.api, input.baseUrl, input.model, sealed, input.dailyLimit, connId);
+        .prepare('UPDATE ai_connections SET name = ?, preset = ?, api = ?, base_url = ?, model = ?, api_key = ?, daily_limit = ?, per_minute = ? WHERE id = ?')
+        .run(input.name, preset.id, preset.api, input.baseUrl, input.model, sealed, input.dailyLimit, input.perMinute ?? 0, connId);
     } else {
       this.db
-        .prepare('INSERT INTO ai_connections (id, user_id, name, preset, api, base_url, model, api_key, daily_limit, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(connId, owner, input.name, preset.id, preset.api, input.baseUrl, input.model, sealed, input.dailyLimit, Date.now());
+        .prepare('INSERT INTO ai_connections (id, user_id, name, preset, api, base_url, model, api_key, daily_limit, per_minute, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(connId, owner, input.name, preset.id, preset.api, input.baseUrl, input.model, sealed, input.dailyLimit, input.perMinute ?? 0, Date.now());
     }
     return connId;
   }

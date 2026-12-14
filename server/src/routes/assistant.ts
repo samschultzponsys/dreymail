@@ -10,7 +10,8 @@ import { presetFor } from '../../../shared/aiProviders.js';
 import type { RuleInput } from '../../../shared/assistant.js';
 import type { Access } from '../access.js';
 import type { AssistantEngine } from '../ai/engine.js';
-import { AiError, type AiClient, type AiTarget } from '../ai/providers.js';
+import { probeLimits } from '../ai/limits.js';
+import { AiError, type AiClient, type AiTarget, type FetchLike } from '../ai/providers.js';
 import type { AssistantStore } from '../ai/store.js';
 import type { Store } from '../db.js';
 import { assertPublicHost } from '../net/ssrf.js';
@@ -51,12 +52,13 @@ const connectionSchema = z.object({
   apiKey: z.string().max(500).default(''),
   clearKey: z.boolean().default(false),
   dailyLimit: z.number().int().min(0).max(1_000_000).default(500),
+  perMinute: z.number().int().min(0).max(100_000).default(0),
   shared: z.boolean().default(false),
 });
 
 export function registerAssistantRoutes(
   app: FastifyInstance,
-  deps: { store: Store; ai: AssistantStore; engine: AssistantEngine; client: AiClient; access: Access },
+  deps: { store: Store; ai: AssistantStore; engine: AssistantEngine; client: AiClient; access: Access; fetchImpl?: FetchLike },
 ) {
   const { store, ai, engine, client, access } = deps;
   const bad = (reply: FastifyReply, error: string, code = 400) => reply.code(code).send({ error });
@@ -186,6 +188,18 @@ export function registerAssistantRoutes(
         maxTokens: 512,
       });
       return { ok: data.ok === true };
+    } catch (err) {
+      return bad(reply, (err as Error).message, err instanceof AiError ? 400 : 502);
+    }
+  });
+
+  /** "Check limits": one tiny request; the limits the service reports and what to set (26.12.13). */
+  app.post('/api/assistant/connections/limits', async (req, reply) => {
+    const user = allowed(req, reply);
+    if (!user) return reply;
+    try {
+      const t = await targetFrom(req, user.id);
+      return await probeLimits(t, String((req.body as { preset?: unknown }).preset ?? ''), deps.fetchImpl);
     } catch (err) {
       return bad(reply, (err as Error).message, err instanceof AiError ? 400 : 502);
     }

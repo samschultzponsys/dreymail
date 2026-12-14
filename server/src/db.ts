@@ -38,6 +38,7 @@
 // Modified by samschultzponsys, 2026-11-22: device settings backups (device_backups); inbox tabs off by default; folders pinned to the top bar; images from everyone you know, or from all mail; calendar nicknames and mailbox colors.
 // Modified by samschultzponsys, 2026-11-25: one known address looked up without reading the whole address book (the read-all version removed).
 // Modified by samschultzponsys, 2026-12-14: ai_mailboxes.hold_new (new mail shown once the assistant has sorted it) and where a cleanup stopped.
+// Modified by samschultzponsys, 2026-12-14: ai_connections.per_minute (an AI connection's pace).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -658,6 +659,11 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     if (!cols.includes('scan_uidvalidity')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN scan_uidvalidity TEXT NOT NULL DEFAULT ''");
     if (!cols.includes('scan_below')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN scan_below INTEGER NOT NULL DEFAULT 0');
     if (!cols.includes('scan_checked')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN scan_checked INTEGER NOT NULL DEFAULT 0');
+  },
+  // DreyMail 26.12.13: an AI connection's pace (requests a minute; 0 = as fast as it answers).
+  (db) => {
+    const cols = (db.prepare("SELECT name FROM pragma_table_info('ai_connections')").all() as { name: string }[]).map((c) => c.name);
+    if (!cols.includes('per_minute')) db.exec('ALTER TABLE ai_connections ADD COLUMN per_minute INTEGER NOT NULL DEFAULT 0');
   },
 ];
 

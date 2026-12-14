@@ -30,6 +30,8 @@ export type FetchLike = (url: string, init: { method: string; headers: Record<st
   status: number;
   json(): Promise<unknown>;
   text(): Promise<string>;
+  /** The response headers ("Check limits" reads the rate-limit ones). */
+  headers?: { forEach(cb: (value: string, key: string) => void): void };
 }>;
 
 const TIMEOUT_MS = 90_000;
@@ -64,6 +66,33 @@ async function errorText(res: { status: number; text(): Promise<string> }): Prom
     /* not JSON */
   }
   return `${t.slice(0, 200) || 'Request failed'} (${res.status})`;
+}
+
+/**
+ * A rate-limit answer (429) as an error. One that says a daily quota is used up reads "daily limit",
+ * so a cleanup stops there and goes on next time instead of retrying all day (26.12.13).
+ */
+export function rateLimitError(text: string, daily = false): AiError {
+  return daily || /per[ -]?day|daily|\bRPD\b|PerDay/i.test(text) ? new AiError(`The AI service's daily limit was reached: ${text}`) : new AiError(`Rate limit reached: ${text}`);
+}
+
+/** Google's 429 body: the quotas that ran out (QuotaFailure details) tell a daily one from a per-minute one. */
+export function geminiRateLimit(status: number, body: string): AiError {
+  let message = body.slice(0, 300);
+  let daily = false;
+  try {
+    const j = JSON.parse(body) as { error?: { message?: string; details?: { violations?: { quotaId?: string; quotaValue?: string }[] }[] } };
+    message = j.error?.message ?? message;
+    const v = (j.error?.details ?? []).flatMap((d) => d.violations ?? []);
+    const day = v.find((x) => /PerDay/i.test(x.quotaId ?? ''));
+    if (day) {
+      daily = true;
+      if (day.quotaValue) message = `Google allows ${day.quotaValue} requests a day for this model with this key. ${message}`;
+    }
+  } catch {
+    /* not JSON */
+  }
+  return rateLimitError(`${message} (${status})`, daily);
 }
 
 export class AiClient {
@@ -141,7 +170,7 @@ export class AiClient {
       const res = await this.post(url, headers, { model: t.model, messages, temperature: 0, ...(format ? { response_format: format } : {}) });
       if (res.status === 401 || res.status === 403) throw new AiError(`The API key was not accepted: ${await errorText(res)}`);
       if (res.status === 404) throw new AiError(`Not found: check the server address and the model "${t.model}". ${await errorText(res)}`);
-      if (res.status === 429) throw new AiError(`Rate limit reached: ${await errorText(res)}`);
+      if (res.status === 429) throw rateLimitError(await errorText(res));
       if (!res.ok) {
         lastError = await errorText(res);
         if (res.status === 400 || res.status === 422) continue; // try a simpler format
@@ -167,6 +196,7 @@ export class AiClient {
     });
     if (res.status === 400 || res.status === 401 || res.status === 403) throw new AiError(`Google refused the request: ${await errorText(res)}`);
     if (res.status === 404) throw new AiError(`Google doesn't know the model "${model}"`);
+    if (res.status === 429) throw geminiRateLimit(res.status, await res.text().catch(() => ''));
     if (!res.ok) throw new AiError(`Google error: ${await errorText(res)}`);
     const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
     const c = j.candidates?.[0];

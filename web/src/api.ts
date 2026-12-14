@@ -29,8 +29,9 @@
 // Modified by samschultzponsys, 2026-12-02: sending and saving drafts report upload progress.
 // Modified by samschultzponsys, 2026-12-04: a request that can't reach the server says so plainly.
 // Modified by samschultzponsys, 2026-12-14: cleanup can go on where it stopped or start over.
+// Modified by samschultzponsys, 2026-12-14: Check limits for an AI connection; its pace.
 
-import type { AiConnectionView } from '../../shared/aiProviders';
+import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
@@ -42,6 +43,7 @@ export interface AiConnectionInput {
   apiKey: string;
   clearKey?: boolean;
   dailyLimit: number;
+  perMinute: number;
   shared: boolean;
 }
 import type { SavedSearch } from '../../shared/search';
@@ -232,6 +234,7 @@ export const api = {
   deleteAiConnection: (id: string) => request<AiConnectionView[]>('DELETE', `/api/assistant/connections/${encodeURIComponent(id)}`),
   aiConnectionMailboxes: (id: string, accountIds: string[]) => request<AiConnectionView[]>('PUT', `/api/assistant/connections/${encodeURIComponent(id)}/mailboxes`, { accountIds }),
   aiModels: (t: { id?: string; preset: string; baseUrl: string; apiKey: string }) => request<{ models: string[] }>('POST', '/api/assistant/connections/models', t),
+  aiLimits: (t: { id?: string; preset: string; baseUrl: string; apiKey: string; model: string }) => request<AiLimitReport>('POST', '/api/assistant/connections/limits', t),
   aiTest: (t: { id?: string; preset: string; baseUrl: string; apiKey: string; model: string }) => request<{ ok: boolean }>('POST', '/api/assistant/connections/test', t),
   assistantMailbox: (accountId: string) => request<{ settings: MailboxAssistantSettings; rules: AssistantRule[] }>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}`),
   saveAssistantSettings: (accountId: string, s: Omit<MailboxAssistantSettings, 'accountId'>) =>

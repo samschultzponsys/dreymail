@@ -58,7 +58,8 @@
    Modified by samschultzponsys, 2026-12-02: the composer's attachments total and size warnings.
    Modified by samschultzponsys, 2026-12-02: composer attachments under the message: picture thumbnails, chips, upload progress.
    Modified by samschultzponsys, 2026-12-04: Try again beside a message that did not load.
-   Modified by samschultzponsys, 2026-12-14: the folded quoted message ("•••") in the composer; dividing lines in right-click menus. */
+   Modified by samschultzponsys, 2026-12-14: the folded quoted message ("•••") in the composer; dividing lines in right-click menus.
+   Modified by samschultzponsys, 2026-12-14: what Check limits found for an AI connection. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -945,6 +946,8 @@ img.account-mark { object-fit: cover; }
 .model-tips { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .model-tips .chip { cursor: pointer; font-family: var(--mono, ui-monospace, monospace); }
 .chip.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+.limit-report { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--accent-soft); }
+.limit-report ul { margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
 .ai-conn { align-items: flex-start !important; }
 .ai-conn-boxes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; }
 .ai-conn-boxes .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }

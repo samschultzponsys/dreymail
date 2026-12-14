@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Pencil, Plus, Server, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { AI_PRESETS, presetFor, README_AI_URL, type AiConnectionView } from '../../../shared/aiProviders';
+import { AI_PRESETS, presetFor, README_AI_URL, type AiConnectionView, type AiLimitReport } from '../../../shared/aiProviders';
 import type { AccountView } from '../../../shared/types';
 import { api, type AiConnectionInput } from '../api';
 
@@ -38,12 +38,13 @@ export function ConnectionForm({
 }) {
   const [v, setV] = useState<AiConnectionInput>(() =>
     initial
-      ? { name: initial.name, preset: initial.preset, baseUrl: initial.baseUrl, model: initial.model, apiKey: '', dailyLimit: initial.dailyLimit, shared: initial.shared }
-      : { name: 'Claude', preset: 'anthropic', baseUrl: presetFor('anthropic')!.baseUrl, model: 'claude-haiku-5-5', apiKey: '', dailyLimit: 500, shared: false },
+      ? { name: initial.name, preset: initial.preset, baseUrl: initial.baseUrl, model: initial.model, apiKey: '', dailyLimit: initial.dailyLimit, perMinute: initial.perMinute ?? 0, shared: initial.shared }
+      : { name: 'Claude', preset: 'anthropic', baseUrl: presetFor('anthropic')!.baseUrl, model: 'claude-haiku-5-5', apiKey: '', dailyLimit: 500, perMinute: 0, shared: false },
   );
   const [models, setModels] = useState<string[]>([]);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [limits, setLimits] = useState<AiLimitReport | null>(null);
   const preset = presetFor(v.preset) ?? presetFor('custom')!;
   const target = { ...(initial ? { id: initial.id } : {}), preset: v.preset, baseUrl: v.baseUrl, apiKey: v.apiKey };
 
@@ -179,6 +180,66 @@ export function ConnectionForm({
           <input id="ai-limit" className="input" type="number" min={0} value={v.dailyLimit} onChange={(e) => setV({ ...v, dailyLimit: Math.max(0, Number(e.target.value) || 0) })} />
           <div className="hint">One request per message the AI looks at. 0 = no limit.</div>
         </div>
+        <div>
+          <label className="label" htmlFor="ai-pace">
+            Requests a minute
+          </label>
+          <input id="ai-pace" className="input" type="number" min={0} value={v.perMinute} onChange={(e) => setV({ ...v, perMinute: Math.max(0, Number(e.target.value) || 0) })} />
+          <div className="hint">Spaced out evenly, to stay under the service's limit. 0 = as fast as it answers.</div>
+        </div>
+      </div>
+      <div className="stack">
+        <div className="row-buttons">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy || !v.model}
+            onClick={() =>
+              void run(async () => {
+                setLimits(null);
+                setLimits(await api.aiLimits({ ...target, model: v.model }));
+              })
+            }
+          >
+            Check limits
+          </button>
+          <span className="hint">Asks the service what this key and model allow (one tiny request) and suggests the two settings above.</span>
+        </div>
+        {limits && (
+          <div className="limit-report">
+            <ul>
+              {limits.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+            {(limits.suggest.dailyLimit !== null || limits.suggest.perMinute !== null) && (
+              <div className="row-buttons">
+                <span className="grow">
+                  Suggested:{' '}
+                  {[
+                    limits.suggest.dailyLimit !== null ? `daily limit ${limits.suggest.dailyLimit ? limits.suggest.dailyLimit.toLocaleString() : 'none'}` : '',
+                    limits.suggest.perMinute !== null ? `${limits.suggest.perMinute ? limits.suggest.perMinute.toLocaleString() : 'no limit on'} requests a minute` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setV({ ...v, dailyLimit: limits.suggest.dailyLimit ?? v.dailyLimit, perMinute: limits.suggest.perMinute ?? v.perMinute });
+                    setLimits(null);
+                    setStatus({ ok: true, text: 'Limits filled in: Save to keep them.' });
+                  }}
+                >
+                  Use these
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="grid2">
         {canShare && (
           <label className="check" style={{ alignSelf: 'center' }}>
             <input type="checkbox" checked={v.shared} disabled={!!initial} onChange={(e) => setV({ ...v, shared: e.target.checked })} />
@@ -240,7 +301,7 @@ export function AiConnections({ accounts, canShare }: { accounts: AccountView[];
               </div>
               <div className="muted user-meta">
                 {presetFor(c.preset)?.label ?? c.preset} · {c.model || 'no model'} · {c.usedToday}
-                {c.dailyLimit ? ` / ${c.dailyLimit}` : ''} requests today
+                {c.dailyLimit ? ` / ${c.dailyLimit}` : ''} requests today{c.perMinute ? ` · at most ${c.perMinute} a minute` : ''}
               </div>
               <div className="ai-conn-boxes">
                 {accounts.map((a) => (

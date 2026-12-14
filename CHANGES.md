@@ -13,6 +13,27 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Check limits for AI connections** (Settings → AI connections, or *Add AI connection* in the
+  assistant): one tiny request (a one-token answer) to the AI service, and DreyMail reads the limits
+  it reports for your key and model (requests a minute, requests a day, input tokens a minute), says
+  what it found and suggests the daily limit and pace to match (*Use these*, then Save). It knows
+  Anthropic's, OpenAI's and most OpenAI-style services' rate-limit headers (Groq, xAI, Mistral, …),
+  OpenRouter's daily cap on free models, that Google Gemini doesn't report its limits, and that
+  local servers have none.
+- **Requests a minute** for each AI connection: requests are spaced out evenly to stay under the
+  service's limit, instead of running into it and waiting. 0 (the default) is as fast as it answers.
+- **A used-up daily quota at the AI service stops a cleanup** where it is, to go on the next day
+  (*Continue cleanup*), instead of being retried. DreyMail reads it from Google's answer (which quota
+  ran out) and from the wording of Groq's and OpenRouter's.
+- Files: `server/src/ai/limits.ts` (new), `server/src/ai/providers.ts`, `server/src/ai/engine.ts`,
+  `server/src/ai/store.ts`, `server/src/db.ts` (a migration adding `ai_connections.per_minute`),
+  `server/src/routes/assistant.ts`, `shared/aiProviders.ts`, `web/src/api.ts`,
+  `web/src/components/AiConnections.tsx`, `web/src/components/AssistantDialog.tsx`,
+  `web/src/styles.css`, `server/test/aiLimits.test.ts` (new), `server/test/assistant.test.ts`,
+  `server/test/migrations.test.ts`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-14 (v26.12.12): new mail shows once the assistant has sorted it; cleanup of big inboxes goes on where it stopped
 
 - **New mail shows once it's sorted** (AI assistant → Setup, on by default when *Sort new mail

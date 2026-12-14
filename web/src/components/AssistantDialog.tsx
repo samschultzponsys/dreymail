@@ -501,8 +501,9 @@ function CleanupTab({ accountId, hasConnection, hasRules, dailyLimit, onRules }:
         <label className="label">Sort existing mail</label>
         <div className="hint">
           Run your rules once over mail already in the inbox, newest first. Each message is one AI request (rules with only exact conditions are
-          free){dailyLimit > 0 ? `, and this mailbox's AI connection allows ${dailyLimit.toLocaleString()} a day (Settings → AI connections)` : ''}. A run that
-          stops (at that limit, or when you stop it) goes on from where it stopped next time.
+          free){dailyLimit > 0 ? `, and this mailbox's AI connection allows ${dailyLimit.toLocaleString()} a day` : ''}. A run that
+          stops (at that limit, or when you stop it) goes on from where it stopped next time. To go faster, open Settings → AI connections, edit the
+          connection and use Check limits: it sees what your AI service allows and sets the limit to match.
         </div>
         <div className="row-buttons" style={{ marginTop: 8 }}>
           <select className="input" style={{ width: 'auto' }} value={limit} disabled={s?.running} onChange={(e) => setLimit(Number(e.target.value))}>

@@ -112,6 +112,24 @@ describe('rules', () => {
   });
 });
 
+describe('AI connection pace (26.12.13)', () => {
+  it('spaces requests out to the connection\'s requests a minute', async () => {
+    const store = new Store(':memory:', new Keyring(secret).credentialKey);
+    const ai = new AssistantStore(store);
+    const { f, calls } = fakeFetch(() => ({ json: { choices: [{ message: { content: '{"rule": null, "reason": "no"}' } }] } }));
+    const waits: number[] = [];
+    const engine = new AssistantEngine({ store, ai, client: new AiClient(f), pool: {} as never, mail: {} as never, access: {} as never, sleep: async (ms) => void waits.push(ms) });
+    const conn = { id: 'paced', userId: 'u', name: 'Paced', preset: 'ollama', api: 'openai' as const, baseUrl: 'http://x/v1', model: 'm', apiKey: '', dailyLimit: 0, perMinute: 30 };
+    const view = { ...msg, uid: 1, uidValidity: '1', folder: 'INBOX', date: '', prompt: 'p' };
+    for (let i = 0; i < 3; i++) await engine.decide(conn, [rule({ instructions: 'x' })], view);
+    expect(calls).toHaveLength(3);
+    // The first goes at once; each next one waits its 2-second slot.
+    expect(waits).toHaveLength(2);
+    expect(waits[0]).toBeGreaterThan(1_900);
+    expect(waits[1]).toBeGreaterThan(3_900);
+  });
+});
+
 describe('assistant API', () => {
   let ctx: App | null = null;
   afterEach(async () => {

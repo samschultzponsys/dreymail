@@ -125,6 +125,7 @@
      Modified by samschultzponsys, 2026-12-04: codes first in notifications with a Copy button; messages fetched ahead.
      Modified by samschultzponsys, 2026-12-04: v26.12.10 (the right codes, code-first notifications, messages fetched ahead).
      Modified by samschultzponsys, 2026-12-14: v26.12.11 (faster notifications and Reply, a full right-click menu, recent mail kept on the device).
+     Modified by samschultzponsys, 2026-12-14: Check limits and a pace for AI connections.
      Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
@@ -652,6 +653,18 @@ own.
 
 **Sorting mail is a simple job:** a small, inexpensive model is usually all it takes, and large
 models cost more without sorting much better.
+
+**Limits:** each connection has a **daily limit** (AI requests a day, 500 to start with) and a
+**requests a minute** pace (requests spaced out evenly; 0 = as fast as it answers). **Check limits**
+sends one tiny request and reads what the service allows for your key and model, then suggests both
+(*Use these*, then Save):
+- **Anthropic, OpenAI, Groq, xAI, Mistral** and most OpenAI-style services report their limits
+  with each answer. Where there's no daily cap, the daily limit only guards what you spend, and the
+  suggestion (5,000) allows a big cleanup in a day.
+- **OpenRouter:** free models (`…:free`) have a daily cap, which Check limits knows.
+- **Google Gemini** doesn't tell apps its limits; see them in Google AI Studio. When Google says a
+  model's daily quota is used up, a cleanup stops there and goes on the next day.
+- **Local servers** have no limits other than their speed.
 
 **Local models (LM Studio, Ollama, …):**
 - **LM Studio:** Developer → *Start server*; the address is `http://<computer>:1234/v1`.
