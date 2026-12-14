@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-14 (v26.12.13): Check limits for AI connections, a requests-a-minute pace
 
 - **Check limits for AI connections** (Settings → AI connections, or *Add AI connection* in the
   assistant): one tiny request (a one-token answer) to the AI service, and DreyMail reads the limits
