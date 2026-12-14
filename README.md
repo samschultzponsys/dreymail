@@ -130,7 +130,8 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.15 (the assistant's cleanup in the background, with a corner card).
      Modified by samschultzponsys, 2026-12-14: v26.12.16 (cleanups, unsorted new mail and the mail cache go on after a restart).
      Modified by samschultzponsys, 2026-12-14: v26.12.12 (new mail shows once the assistant has sorted it; resumable cleanup).
-     Modified by samschultzponsys, 2026-12-14: two ways to run it (a server, or the desktop app on its own), compared. -->
+     Modified by samschultzponsys, 2026-12-14: two ways to run it (a server, or the desktop app on its own), compared.
+     Modified by samschultzponsys, 2026-12-14: v26.12.17 (the desktop apps run DreyMail by themselves; updates wait for their file). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -142,10 +143,10 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.16**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.17**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
-apps for Linux (flatpak, deb, rpm) and Windows, and an Android app with instant, end-to-end
+apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
 encrypted notifications that sound and look different per account, and point-and-click search
 filters with saved searches, roles with permission flags, a calendar that brings together DreyMail's own shared calendars with Google, Outlook and CalDAV calendars, sends and answers invitations (with Teams or Meet meetings) and reminds you before events, and an optional [AI mailbox
 assistant](#ai-mailbox-assistant) that sorts mail by rules you write in plain language. What's planned is in

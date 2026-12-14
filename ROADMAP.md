@@ -222,9 +222,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Android Back stays within the mailbox you are in; at an inbox it leaves the app (11.6).
 - [x] Desktop apps for Linux (deb, rpm, flatpak) and Windows, with per-account colored
       notifications and an updater that knows how it was installed (1.6).
-- [x] Desktop apps run DreyMail by themselves, without a server ("Run on this computer"; unreleased).
+- [x] Desktop apps run DreyMail by themselves, without a server ("Run on this computer"; 26.12.17).
 - [x] Desktop and Android apps offer an update once its file is attached; the release page says
-      when the apps are still being built (unreleased).
+      when the apps are still being built (26.12.17).
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,
       restart; checked against the release's SHA-256 (26.11.7).
 - [x] Android: attachments are saved into Downloads (they were lost) with progress, and open with a

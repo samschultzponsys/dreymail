@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-14 (v26.12.17): the desktop apps run DreyMail by themselves; updates wait for their file
 
 - **The desktop apps run DreyMail by themselves, without a server.** On first start (or *DreyMail →
   Change server…*) the Linux and Windows apps offer **Run on this computer** next to a server
