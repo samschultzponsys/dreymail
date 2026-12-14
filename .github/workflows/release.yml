@@ -8,6 +8,7 @@
 # Modified by samschultzponsys, 2026-11-15: Node 24 (image, CI and GitHub Actions on their Node 24 versions).
 # Modified by samschultzponsys, 2026-11-27: calendar versions YY.M.N; desktop files also under the two-part names apps before 26.11 look for.
 # Modified by samschultzponsys, 2026-11-27: the Linux file list is expanded before the two-part copies are made.
+# Modified by samschultzponsys, 2026-12-14: the release notes say the apps are being built until they're attached.
 name: Release
 
 # Every push to main runs the tests. When package.json carries a version that has no tag yet
@@ -164,12 +165,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.version.outputs.value }}
           SHA: ${{ needs.version.outputs.sha }}
-        run: >
-          gh release create "v$VERSION"
-          --target "$SHA"
-          --title "DreyMail v$VERSION"
-          --generate-notes
-          --notes "Image: \`ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION\`. See CHANGES.md for the dated change log."
+        run: |
+          {
+            echo "⏳ **The desktop apps and the Android app are still being built.** They appear under Assets below within about 20 minutes; this line goes once they're all there."
+            echo
+            echo "Image: \`ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION\`. See CHANGES.md for the dated change log."
+          } > notes.md
+          gh release create "v$VERSION" --target "$SHA" --title "DreyMail v$VERSION" --generate-notes --notes-file notes.md
 
   # ---- desktop apps, attached to the GitHub Release just created ------------------------------
   # File names carry the version: DreyMail-26.11.2-amd64.deb, DreyMail-26.11.2-x86_64.rpm,
@@ -304,3 +306,26 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "DreyMail-$VERSION.apk"
           gh release upload "v$VERSION" "DreyMail-$VERSION.apk" --clobber --repo "$GITHUB_REPOSITORY"
 
+  # ---- once every app file is attached (26.12.17) ---------------------------------------------
+  # The release is published before the apps are built, so its notes say they're on the way; this
+  # takes that line out (or says what didn't build) when the three builds are done.
+  finish:
+    needs: [release, desktop-linux, desktop-windows, android]
+    if: always() && needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ALL_BUILT: ${{ needs.desktop-linux.result == 'success' && needs.desktop-windows.result == 'success' && needs.android.result == 'success' }}
+    steps:
+      - name: Update the release notes
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          if [ "$ALL_BUILT" = true ]; then
+            grep -v '^⏳ ' notes.md > next.md || true
+          else
+            sed 's/^⏳ .*/⚠️ **Not every app could be built for this release.** Use the files under Assets, or those of the previous release./' notes.md > next.md
+          fi
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file next.md

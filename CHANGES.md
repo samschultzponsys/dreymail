@@ -22,9 +22,12 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   Android apps offer an update only once their file is on the release; until then the desktop app
   looks again every 10 minutes by itself, and *Check for updates* says it's on its way. The desktop
   app also checks every 6 hours while it runs, not only when it starts.
+- **The release page says when its apps are still being built.** A new release's notes start
+  with a line saying the desktop apps and the Android app are on the way; it goes once they're all
+  attached (or says which didn't build).
 - Files: `desktop/update.cjs`, `desktop/main.cjs`,
   `android/app/src/main/java/io/github/samschultzponsys/dreymail/Updater.kt`,
-  `web/test/desktopUpdate.test.ts`.
+  `web/test/desktopUpdate.test.ts`, `.github/workflows/release.yml`.
 
 ## 2026-12-14 (v26.12.16): the assistant's work and the mail cache go on after a restart or update
 
