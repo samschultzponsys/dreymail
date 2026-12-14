@@ -13,6 +13,42 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-14 (v26.12.11): faster notifications and Reply, a full right-click menu, recent mail kept on the device
+
+- **Faster: tapping a notification in the Android app while DreyMail is open.** It reloaded the
+  whole app, throwing away everything it had loaded, so the message waited for the app to start
+  again. Now the running app goes straight to the message, as a browser notification already did.
+  (An older server, or the app on its sign-in page, loads the page as before.)
+- **Faster: opening on a notification's message.** The message is asked for first thing, while the
+  app's script loads, instead of after the app has asked who you are; and the loading screen goes
+  as soon as the message is there, without waiting for the mail list, which fills in behind it.
+- **Faster: Reply and Forward on long messages.** The original was put into the writing area whole,
+  and laying out a long HTML newsletter there (and the spell checker reading all of it) made Reply
+  slow to open and typing slow on phones. It now stays out of the editor, folded behind "•••" like
+  Gmail, and is sent after what you write either way; click "•••" to see or change it.
+- **The keys r, a and f** reply or forward even before the open message has finished loading (they
+  did nothing then).
+- **A full right-click menu on messages in the list:** *Open*, *Reply*, *Reply all*, *Forward*,
+  *Mark as read/unread*, *Flag*, *Snooze…*, *Move to…*, *Archive*, *Delete* (*Delete permanently* in
+  Trash), *Report spam* (*Not spam* in Junk), *Find mail from this sender*, then *Copy sender's
+  address*, *Copy subject* and *Show original*, grouped by lines. It fits the folder (Drafts offers
+  *Edit draft*; Sent copies the recipient's address). Right-click one of several ticked messages to
+  act on all of them.
+- **Recent mail kept on this device** (Settings → This device, which kept only the first page of one
+  list before, and only when chosen): the lists you look at (up to 12) and the messages you opened
+  or that were fetched ahead (up to 100) are kept in the browser's own database and show the moment
+  DreyMail starts or you switch folders, then update. On by default in the installed app (Android,
+  desktop, an installed web app), off in a browser tab. Never in a device backup; removed when you
+  sign out or turn it off. The privacy page says so.
+- Changed: `android/app/src/main/java/io/github/samschultzponsys/dreymail/MainActivity.kt`,
+  `web/index.html`, `web/src/App.tsx`, `web/src/main.tsx`, `web/src/hooks.ts`,
+  `web/src/listSnapshot.ts`, `web/src/replies.ts`, `web/src/components/Composer.tsx`,
+  `web/src/components/MessageList.tsx`, `web/src/components/MailboxMenu.tsx`,
+  `web/src/components/SettingsDialog.tsx`, `web/src/styles.css`, `web/public/privacy.html`,
+  `web/test/bootPreload.test.ts`, `web/test/listSnapshot.test.ts`, `README.md`, `ROADMAP.md`,
+  `package.json`, `package-lock.json`. New: `web/src/rowMenu.ts`, `web/test/rowMenu.test.ts`,
+  `web/test/replies.test.ts`.
+
 ## 2026-12-04 (v26.12.10): the right codes, code-first notifications, messages fetched ahead
 
 - **Fix: the wrong one-time code could be picked** (a member number near a "code" word, a number
