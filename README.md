@@ -140,7 +140,8 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.21 (phones: the toolbar at the bottom; the action wheel).
      Modified by samschultzponsys, 2026-12-15: v26.12.22 (Android app: no empty band at the bottom; dialog titles clear of Close).
      Modified by samschultzponsys, 2026-12-15: v26.12.23 (the assistant suggests rules from your mail itself; today stands out in the calendar).
-     Modified by samschultzponsys, 2026-12-15: v26.12.24 (assistant fix; shared mailboxes, mail merge, command palette, asking your mail and more). -->
+     Modified by samschultzponsys, 2026-12-15: v26.12.24 (assistant fix; shared mailboxes, mail merge, command palette, asking your mail and more).
+     Modified by samschultzponsys, 2026-12-15: v26.12.25 (every long job in the bottom-corner card). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -152,7 +153,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.24**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.25**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end

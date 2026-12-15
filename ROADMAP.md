@@ -293,7 +293,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] An assistant report in History: per rule sorted, undone and moved elsewhere, errors, AI
       requests, idle and often-undone rules pointed out (26.12.24).
 - [x] Every long job (suggestions, invoices, mail merge, cleanups) in the bottom-corner card, with
-      Stop and a way back to it (unreleased).
+      Stop and a way back to it (26.12.25).
 - [x] A command palette (Ctrl+K) for folders, pages and the assistant; remind me if no reply; mail
       merge from a CSV, one message per person (26.12.24).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving

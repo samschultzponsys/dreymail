@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-15 (v26.12.25): every long job in the bottom-corner card
 
 - **Every long job in the bottom-corner card**, not only cleanups: rules being suggested from your
   mail (with *Keep going in the background*, and "N rules suggested" when done, a click away),
