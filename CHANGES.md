@@ -13,6 +13,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **The assistant suggests rules from your mail itself.** No learning period and no rules to
+  write first: **Clean up → Suggest rules from your mail** reads the newest 250–5,000 inbox
+  messages (headers, plus the start of the text where the mailbox's accuracy allows), folds similar
+  mail into one line (same sender and recipient, the same kind of subject with numbers and dates
+  left out) and asks the AI for groups in a few large requests (about one per 30,000 characters of
+  those lines, plus one to merge them), not one per message. An optional hint says what to group
+  by, such as "group by restaurant location". It looks at what the mail is about as well as who
+  sends it, puts related groups under one parent folder ("Locations/Main Street"), and prefers exact
+  conditions (sender, recipient, subject words) so the rules cost no AI requests when they run.
+  Each suggestion shows how many of the messages read it is for (counted exactly for rules on
+  conditions, the AI's estimate otherwise), and can be accepted, edited or rejected, or all accepted
+  at once. Within a daily limit, only the most common kinds of mail are looked at, and it says so.
+  It runs on the server with progress and Stop. Files: `server/src/ai/mailSuggest.ts` (new),
+  `server/src/ai/engine.ts`, `server/src/routes/assistant.ts`, `shared/assistant.ts`,
+  `web/src/api.ts`, `web/src/components/AssistantDialog.tsx` (the suggestion list shared with
+  learning mode), `server/test/mailSuggest.test.ts` (new), `README.md`, `ROADMAP.md`.
+
 ## 2026-12-15 (v26.12.22): no empty band at the bottom in the Android app; dialog titles clear of Close
 
 - **No empty band under the toolbar in the Android app.** The app keeps the page clear of the

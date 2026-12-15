@@ -98,9 +98,34 @@ export const LEARNING_PERIODS = [
   { days: 30, label: '1 month' },
 ] as const;
 
-/** A rule learning mode proposes, with the evidence for it. */
+/** A rule learning mode (or a look at the mail itself) proposes, with the evidence for it. */
 export interface RuleSuggestion extends RuleInput {
   evidence: string;
+  /**
+   * How many of the messages read it is for (suggestions from the mail itself, 26.12.23): counted
+   * exactly for a rule on exact conditions only, the AI's estimate when it has instructions.
+   */
+  matches?: number;
+  matchesEstimated?: boolean;
+}
+
+/** Rules suggested from the mail itself (26.12.23): reading the inbox, then asking the AI. */
+export interface MailSuggestStatus {
+  running: boolean;
+  phase: 'reading' | 'thinking' | null;
+  /** Messages read so far, of `total`. */
+  read: number;
+  total: number;
+  /** Kinds of mail the messages read fold into (one line each for the AI). */
+  patterns: number;
+  /** AI requests made so far, of `requests`. */
+  asked: number;
+  requests: number;
+  suggestions: RuleSuggestion[] | null;
+  /** E.g. only part of the mail was looked at, for the daily limit. */
+  note: string | null;
+  error: string | null;
+  finishedAt: string | null;
 }
 
 /** One message the assistant handled (or would handle, in a preview). */

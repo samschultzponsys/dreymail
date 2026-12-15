@@ -34,9 +34,10 @@
 // Modified by samschultzponsys, 2026-12-14: requests say whether the server can be reached (offline mode).
 // Modified by samschultzponsys, 2026-12-14: offline only when the server doesn't answer at all (one slow request is just an error).
 // Modified by samschultzponsys, 2026-12-15: folder lists can be cancelled.
+// Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
-import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
+import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
 export interface AiConnectionInput {
@@ -273,6 +274,9 @@ export const api = {
   assistantStartLearning: (accountId: string, days: number) => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning`, { days }),
   assistantStopLearning: (accountId: string) => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/stop`),
   assistantSuggest: (accountId: string) => request<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`),
+  assistantMailSuggest: (accountId: string) => request<MailSuggestStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`),
+  assistantStartMailSuggest: (accountId: string, limit: number, focus: string) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`, { limit, focus }),
+  assistantStopMailSuggest: (accountId: string) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail/stop`),
   assistantReview: (accountId: string, what: 'done' | 'later') => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/${what}`),
   /** Cleanups of every mailbox, for the corner indicator (26.12.15). */
   assistantScans: () => request<(ScanStatus & { accountId: string })[]>('GET', '/api/assistant/scans'),

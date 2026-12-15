@@ -11,15 +11,17 @@
 import { convert } from 'html-to-text';
 import type { ImapFlow, MessageStructureObject } from 'imapflow';
 import { z } from 'zod';
-import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
+import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
 import type { MessageAction, MessageRef } from '../../../shared/types.js';
 import type { Access } from '../access.js';
 import type { Store, User } from '../db.js';
 import type { MailService } from '../imap/mail.js';
 import type { ImapPool } from '../imap/pool.js';
+import { fetchSnippets } from '../imap/summary.js';
 import { parseRaw } from '../mail/parse.js';
 import { parseUnsubscribe } from '../../../shared/unsubscribe.js';
 import { oneClickUnsubscribe } from '../net/unsubscribe.js';
+import { chunkLines, countMatches, mailPatterns, mailSuggestionSchema, mergePrompt, patternLine, patternsPrompt, type MailItem, type MailSuggestionAnswer } from './mailSuggest.js';
 import { AiError, type AiClient } from './providers.js';
 import type { AssistantStore, StoredConnection, UndoStep } from './store.js';
 
@@ -878,6 +880,162 @@ export class AssistantEngine {
       out.push({ name: sgg.name.slice(0, 100) || 'Suggested rule', instructions: sgg.instructions.slice(0, 2000), conditions, actions: actions.slice(0, 8), enabled: true, evidence: sgg.evidence.slice(0, 500) });
     }
     return out;
+  }
+
+  // ---- rules suggested from the mail itself (26.12.23) -------------------------------------
+
+  private readonly mailSuggests = new Map<string, MailSuggestStatus & { stop: boolean }>();
+
+  mailSuggestStatus(userId: string, accountId: string): MailSuggestStatus {
+    const s = this.mailSuggests.get(`${userId}:${accountId}`);
+    if (!s) return { running: false, phase: null, read: 0, total: 0, patterns: 0, asked: 0, requests: 0, suggestions: null, note: null, error: null, finishedAt: null };
+    const { stop: _stop, ...status } = s;
+    return status;
+  }
+
+  stopMailSuggest(userId: string, accountId: string) {
+    const s = this.mailSuggests.get(`${userId}:${accountId}`);
+    if (s?.running) s.stop = true;
+  }
+
+  /**
+   * Read the newest `limit` inbox messages and have the AI suggest rules for them, in the
+   * background (progress and result: mailSuggestStatus). `focus` is the owner's own hint, like
+   * "group by restaurant location". A few large AI requests, not one per message.
+   */
+  startMailSuggest(userId: string, accountId: string, limit: number, focus: string): MailSuggestStatus {
+    const key = `${userId}:${accountId}`;
+    if (this.mailSuggests.get(key)?.running) return this.mailSuggestStatus(userId, accountId);
+    const settings = this.deps.ai.mailbox(userId, accountId);
+    const connection = settings.connectionId ? this.deps.ai.connection(userId, settings.connectionId, true) : null;
+    if (!connection) throw new AiError('Choose an AI connection for this mailbox first');
+    const leftToday = () => (connection.dailyLimit > 0 ? connection.dailyLimit - this.deps.ai.usedToday(connection.id) : Infinity);
+    if (leftToday() < 1) throw new AiError(`Daily limit of ${connection.dailyLimit} AI requests reached for "${connection.name}"`);
+    const job: MailSuggestStatus & { stop: boolean } = { running: true, phase: 'reading', read: 0, total: 0, patterns: 0, asked: 0, requests: 0, suggestions: null, note: null, error: null, finishedAt: null, stop: false };
+    this.mailSuggests.set(key, job);
+    const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const patiently = async <T>(fn: () => Promise<T>): Promise<T> => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await fn();
+        } catch (err) {
+          if (!passing(err) || attempt >= 3 || job.stop) throw err;
+          await sleep([5_000, 20_000, 60_000][attempt]!);
+        }
+      }
+    };
+    // Headers only at the lowest accuracy; otherwise the start of the text, a little more at higher levels.
+    const snippetLength = settings.accuracy <= 1 ? 0 : settings.accuracy >= 3 ? 220 : 140;
+    void (async () => {
+      try {
+        const uids = await patiently(() =>
+          this.deps.pool.withMailbox(userId, accountId, 'INBOX', async (client, mailbox) => {
+            if (!mailbox.exists) return [] as number[];
+            return ((await client.search({ all: true }, { uid: true })) || []).sort((a, b) => b - a).slice(0, limit);
+          }, 'ai'),
+        );
+        job.total = uids.length;
+        if (!uids.length) throw new AiError('The inbox is empty: nothing to suggest rules for');
+        const items: MailItem[] = [];
+        for (let i = 0; i < uids.length && !job.stop; i += 250) {
+          const batch = uids.slice(i, i + 250);
+          const read = await patiently(() =>
+            this.deps.pool.withMailbox(userId, accountId, 'INBOX', async (client) => {
+              const msgs = await client.fetchAll(batch.join(','), { uid: true, envelope: true, bodyStructure: true }, { uid: true });
+              const snippets = snippetLength ? await fetchSnippets(client, msgs, { length: snippetLength }).catch(() => new Map<number, string>()) : new Map<number, string>();
+              return msgs.map((m) => ({ from: addr(m.envelope?.from?.slice(0, 1)), to: (m.envelope?.to?.[0]?.address ?? '').toLowerCase(), subject: m.envelope?.subject ?? '', snippet: snippets.get(m.uid) ?? '' }));
+            }, 'ai'),
+          );
+          items.push(...read);
+          job.read = Math.min(uids.length, i + batch.length);
+        }
+        if (job.stop) return;
+        const patterns = mailPatterns(items);
+        job.patterns = patterns.length;
+        // Most common kinds of mail first, so a limit on requests drops the rare ones.
+        let chunks = chunkLines(patterns.map(patternLine), 30_000);
+        const left = leftToday();
+        if (chunks.length + (chunks.length > 1 ? 1 : 0) > left) {
+          const fit = Math.max(1, left === 1 ? 1 : left - 1);
+          const covered = chunks.slice(0, fit).reduce((n, c) => n + c.length, 0);
+          job.note = `Only the ${covered.toLocaleString('en-US')} most common kinds of mail (of ${patterns.length.toLocaleString('en-US')}) were looked at, to stay within the AI connection's daily limit.`;
+          chunks = chunks.slice(0, fit);
+        }
+        job.phase = 'thinking';
+        job.requests = chunks.length + (chunks.length > 1 ? 1 : 0);
+        const folders = (await this.deps.pool.folders(userId, accountId).catch(() => [])).map((f) => f.path).slice(0, 200);
+        const existing = this.deps.ai.listRules(userId, accountId).map((r) => `${r.name}: ${[r.instructions, JSON.stringify(r.conditions)].filter(Boolean).join(' ')}`);
+        const askFor = async (system: string, user: string, maxTokens: number) => {
+          if (leftToday() < 1) throw new AiError(`Daily limit of ${connection.dailyLimit} AI requests reached for "${connection.name}"`);
+          const { data, usage } = await patiently(() => this.ask(connection, { system, user, schema: mailSuggestionSchema, maxTokens }));
+          this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens);
+          job.asked++;
+          return data.suggestions;
+        };
+        const context = `Existing rules:\n${existing.join('\n') || '(none)'}\n\nExisting folders:\n${folders.join('\n') || '(none)'}`;
+        let found: MailSuggestionAnswer[] = [];
+        for (const [n, lines] of chunks.entries()) {
+          if (job.stop) return;
+          try {
+            found.push(...(await askFor(patternsPrompt(focus), `${context}\n\nInbox (part ${n + 1} of ${chunks.length}):\n${lines.join('\n')}`, 4096)));
+          } catch (err) {
+            // A part that fails is left out; the rest still makes suggestions.
+            if (n === 0 && chunks.length === 1) throw err;
+            job.error = (err as Error).message;
+            if (err instanceof AiError && /daily limit|not accepted|key|not found|refused|reach/i.test(job.error)) break;
+          }
+        }
+        if (job.stop) return;
+        if (chunks.length > 1 && found.length) {
+          try {
+            found = await askFor(mergePrompt(focus), `${context}\n\nSuggestions:\n${JSON.stringify(found)}`, 8192);
+          } catch (err) {
+            // Without the merge, the parts' own suggestions, biggest first.
+            job.error = `Couldn't merge the suggestions (${(err as Error).message}); showing them as they came.`;
+            found.sort((a, b) => b.messages - a.messages);
+          }
+        }
+        job.suggestions = this.toSuggestions(found, items);
+      } catch (err) {
+        job.error = (err as Error).message;
+      } finally {
+        job.running = false;
+        job.phase = null;
+        job.finishedAt = new Date().toISOString();
+      }
+    })();
+    return this.mailSuggestStatus(userId, accountId);
+  }
+
+  /** The AI's answer as rule suggestions, with how many of the messages read each one is for. */
+  private toSuggestions(found: MailSuggestionAnswer[], items: MailItem[]) {
+    const out: RuleSuggestion[] = [];
+    const seen = new Set<string>();
+    for (const sg of found) {
+      const actions: RuleAction[] = [];
+      for (const a of sg.actions) {
+        if (a.type === 'move' && a.folder.trim()) actions.push({ type: 'move', folder: a.folder.trim().slice(0, 200) });
+        else if (a.type === 'label' && a.name.trim()) actions.push({ type: 'label', name: a.name.trim().slice(0, 100) });
+        else if (a.type !== 'move' && a.type !== 'label') actions.push({ type: a.type });
+      }
+      const conditions = {
+        ...(sg.from.trim() ? { from: sg.from.trim().slice(0, 200) } : {}),
+        ...(sg.to.trim() ? { to: sg.to.trim().slice(0, 200) } : {}),
+        ...(sg.subject.trim() ? { subject: sg.subject.trim().slice(0, 200) } : {}),
+      };
+      const instructions = sg.instructions.trim().slice(0, 2000);
+      if (!actions.length || (!instructions && !Object.keys(conditions).length)) continue;
+      const k = JSON.stringify([instructions, conditions, actions]);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      // Exact conditions are counted on the mail read; with instructions, the AI's own count (at most what the conditions allow).
+      const exact = countMatches(conditions, items);
+      const matches = instructions ? Math.min(sg.messages, exact) : exact;
+      if (!instructions && matches === 0) continue;
+      out.push({ name: sg.name.trim().slice(0, 100) || 'Suggested rule', instructions, conditions, actions: actions.slice(0, 8), enabled: true, evidence: sg.evidence.slice(0, 500), matches, matchesEstimated: !!instructions });
+      if (out.length >= 30) break;
+    }
+    return out.sort((a, b) => (b.matches ?? 0) - (a.matches ?? 0));
   }
 
   // ---- senders (no AI) ---------------------------------------------------------------------

@@ -138,7 +138,8 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.19 (actions while offline, and faster).
      Modified by samschultzponsys, 2026-12-15: v26.12.20 (no more waiting while the assistant cleans up; HTTP/2 at the proxy).
      Modified by samschultzponsys, 2026-12-15: v26.12.21 (phones: the toolbar at the bottom; the action wheel).
-     Modified by samschultzponsys, 2026-12-15: v26.12.22 (Android app: no empty band at the bottom; dialog titles clear of Close). -->
+     Modified by samschultzponsys, 2026-12-15: v26.12.22 (Android app: no empty band at the bottom; dialog titles clear of Close).
+     Modified by samschultzponsys, 2026-12-15: the assistant suggests rules from your mail itself. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -813,6 +814,14 @@ applies one. **History** lists everything the assistant did, with **Undo**.
 
 ### Clean up
 
+- **Suggest rules from your mail:** no need to write rules first. The assistant reads your newest
+  250–5,000 inbox messages, puts similar mail together and suggests a rule for each group: by
+  sender, and by what the mail is about, so mail for each location, store, client or project gets
+  a folder of its own (for example *Locations/Main Street*). Add a hint if you like (*"group by
+  restaurant location; keep vendor invoices separate"*). It uses a few AI requests for the whole
+  lot rather than one per message, and prefers rules on exact conditions (sender, recipient,
+  subject words), which then sort without any AI requests. Each suggestion shows how many messages
+  it is for; accept, edit or reject each, or accept them all, then sort existing mail with them.
 - **Sort existing mail:** runs your rules once over the newest 50–5,000 inbox messages, with
   progress and Stop. Each message the AI decides counts toward the connection's daily limit; a run
   that stops at the limit (or when you press Stop) goes on from where it stopped with **Continue

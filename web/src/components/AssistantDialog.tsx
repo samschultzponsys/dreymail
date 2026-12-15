@@ -311,6 +311,118 @@ function Decisions({ items, rules, onApply, busy }: { items: AssistantDecision[]
   );
 }
 
+/** Suggested rules to accept (as they are, or edited first) or reject. */
+function SuggestionList({
+  accountId,
+  items,
+  onChange,
+  folders,
+  onRules,
+}: {
+  accountId: string;
+  items: RuleSuggestion[];
+  onChange: (items: RuleSuggestion[]) => void;
+  folders: string[];
+  onRules: (r: AssistantRule[]) => void;
+}) {
+  const [editing, setEditing] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const without = (sg: RuleSuggestion) => items.filter((x) => x !== sg);
+  const ruleOf = ({ evidence: _e, matches: _m, matchesEstimated: _x, ...rule }: RuleSuggestion): RuleInput => rule;
+  const acceptAll = () =>
+    run(async () => {
+      let left = items;
+      for (const sg of items) {
+        onRules(await api.saveAssistantRule(accountId, null, ruleOf(sg)));
+        left = left.filter((x) => x !== sg);
+        onChange(left);
+      }
+    });
+
+  return (
+    <>
+      {items.length > 1 && (
+        <div className="row-buttons" style={{ marginTop: 8 }}>
+          <button className="btn" disabled={busy} onClick={() => void acceptAll()}>
+            <Check size={14} /> Accept all {items.length}
+          </button>
+        </div>
+      )}
+      <ul className="role-list" style={{ marginTop: 10 }}>
+        {items.map((sg, i) =>
+          editing === i ? (
+            <li key={i}>
+              <div className="grow">
+                <RuleEditor
+                  initial={ruleOf(sg)}
+                  folders={folders}
+                  busy={busy}
+                  onCancel={() => setEditing(null)}
+                  onTest={() => undefined}
+                  onSave={(rule) =>
+                    void run(async () => {
+                      onRules(await api.saveAssistantRule(accountId, null, rule));
+                      setEditing(null);
+                      onChange(without(sg));
+                    })
+                  }
+                />
+              </div>
+            </li>
+          ) : (
+            <li key={i}>
+              <div className="user-main">
+                <div className="user-name">
+                  {sg.name}
+                  {sg.matches !== undefined && (
+                    <span className="muted">
+                      {' '}
+                      · {sg.matchesEstimated ? 'about ' : ''}
+                      {sg.matches.toLocaleString()} message{sg.matches === 1 ? '' : 's'}
+                    </span>
+                  )}
+                </div>
+                <div className="muted user-meta">
+                  {sg.instructions ? `“${sg.instructions}”` : ''}
+                  {sg.conditions.from ? ` from ${sg.conditions.from}` : ''}
+                  {sg.conditions.to ? ` · to ${sg.conditions.to}` : ''}
+                  {sg.conditions.subject ? ` · subject has “${sg.conditions.subject}”` : ''} → {sg.actions.map(actionText).join(', ')}
+                  {!sg.instructions && ' · no AI needed'}
+                </div>
+                <div className="hint">{sg.evidence}</div>
+              </div>
+              <div className="user-actions">
+                <button className="btn primary" disabled={busy} onClick={() => void run(async () => (onRules(await api.saveAssistantRule(accountId, null, ruleOf(sg))), onChange(without(sg))))}>
+                  Accept
+                </button>
+                <button className="icon-btn" title="Edit, then add" onClick={() => setEditing(i)}>
+                  <Pencil size={15} />
+                </button>
+                <button className="icon-btn" title="Reject" onClick={() => onChange(without(sg))}>
+                  <X size={15} />
+                </button>
+              </div>
+            </li>
+          ),
+        )}
+      </ul>
+      {error && <div className="error-text">{error}</div>}
+    </>
+  );
+}
+
 /**
  * Learning mode: for a period you pick (up to a month) the assistant watches what arrives and what
  * you do with it, then suggests rules to accept, edit or reject.
@@ -320,7 +432,6 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
   const learning = useQuery({ queryKey: ['ai', 'learning', accountId], queryFn: () => api.assistantLearning(accountId) });
   const [days, setDays] = useState(14);
   const [suggestions, setSuggestions] = useState<RuleSuggestion[] | null>(null);
-  const [editing, setEditing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => {
@@ -341,7 +452,6 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
   const l = learning.data;
   if (!l) return <div className="hint">Loading…</div>;
   const left = l.active && l.until ? Math.max(0, Math.ceil((Date.parse(l.until) - Date.now()) / 86_400_000)) : 0;
-  const remove = (i: number) => setSuggestions((cur) => (cur ?? []).filter((_, j) => j !== i));
 
   return (
     <div className="stack">
@@ -412,59 +522,97 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
             )}
           </div>
           {suggestions && suggestions.length === 0 && <div className="hint">No rule stood out yet. Learning longer gives clearer patterns.</div>}
-          {suggestions && suggestions.length > 0 && (
-            <ul className="role-list" style={{ marginTop: 10 }}>
-              {suggestions.map((sg, i) =>
-                editing === i ? (
-                  <li key={i}>
-                    <div className="grow">
-                      <RuleEditor
-                        initial={sg}
-                        folders={folders}
-                        busy={busy}
-                        onCancel={() => setEditing(null)}
-                        onTest={() => undefined}
-                        onSave={(rule) =>
-                          void run(async () => {
-                            onRules(await api.saveAssistantRule(accountId, null, rule));
-                            setEditing(null);
-                            remove(i);
-                          })
-                        }
-                      />
-                    </div>
-                  </li>
-                ) : (
-                  <li key={i}>
-                    <div className="user-main">
-                      <div className="user-name">{sg.name}</div>
-                      <div className="muted user-meta">
-                        {sg.instructions ? `“${sg.instructions}”` : ''}
-                        {sg.conditions.from ? ` from ${sg.conditions.from}` : ''}
-                        {sg.conditions.subject ? ` · subject has “${sg.conditions.subject}”` : ''} → {sg.actions.map(actionText).join(', ')}
-                      </div>
-                      <div className="hint">{sg.evidence}</div>
-                    </div>
-                    <div className="user-actions">
-                      <button className="btn primary" disabled={busy} onClick={() => void run(async () => (onRules(await api.saveAssistantRule(accountId, null, { ...sg })), remove(i)))}>
-                        Accept
-                      </button>
-                      <button className="icon-btn" title="Edit, then add" onClick={() => setEditing(i)}>
-                        <Pencil size={15} />
-                      </button>
-                      <button className="icon-btn" title="Reject" onClick={() => remove(i)}>
-                        <X size={15} />
-                      </button>
-                    </div>
-                  </li>
-                ),
-              )}
-            </ul>
-          )}
+          {suggestions && suggestions.length > 0 && <SuggestionList accountId={accountId} items={suggestions} onChange={setSuggestions} folders={folders} onRules={onRules} />}
           <div className="hint">Accepted rules are added to the Rules tab, switched on. They only run on new mail if “Sort new mail automatically” is on in Setup.</div>
         </div>
       )}
       {error && <div className="error-text">{error}</div>}
+    </div>
+  );
+}
+
+/**
+ * Rules suggested from the mail itself (26.12.23): no learning period, no rules to write first. The
+ * server reads the inbox, folds similar mail together and asks the AI for groups in a few large
+ * requests; an optional hint says what to group by ("by restaurant location").
+ */
+function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId: string; hasConnection: boolean; folders: string[]; onRules: (r: AssistantRule[]) => void }) {
+  const qc = useQueryClient();
+  const key = ['ai', 'mail-suggest', accountId];
+  const status = useQuery({ queryKey: key, queryFn: () => api.assistantMailSuggest(accountId), refetchInterval: (q) => (q.state.data?.running ? 1500 : false) });
+  const [limit, setLimit] = useState(1000);
+  const [focus, setFocus] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const s = status.data;
+  const start = async () => {
+    setError(null);
+    try {
+      qc.setQueryData(key, await api.assistantStartMailSuggest(accountId, limit, focus));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const setItems = (items: RuleSuggestion[]) => s && qc.setQueryData(key, { ...s, suggestions: items });
+
+  return (
+    <div>
+      <label className="label">Suggest rules from your mail</label>
+      <div className="hint">
+        The assistant reads your inbox, puts similar mail together and suggests rules for each group: by sender, and by what the mail is about (each location,
+        store, client or project of its own). It uses a few AI requests for the lot, not one per message. Say what you'd like it grouped by, if anything.
+      </div>
+      <input
+        className="input"
+        style={{ marginTop: 8 }}
+        placeholder="Optional, e.g. group by restaurant location; keep vendor invoices separate"
+        value={focus}
+        maxLength={500}
+        disabled={s?.running}
+        onChange={(e) => setFocus(e.target.value)}
+      />
+      <div className="row-buttons" style={{ marginTop: 8 }}>
+        <select className="input" style={{ width: 'auto' }} value={limit} disabled={s?.running} onChange={(e) => setLimit(Number(e.target.value))}>
+          {[250, 500, 1000, 2500, 5000].map((n) => (
+            <option key={n} value={n}>
+              Newest {n.toLocaleString()}
+            </option>
+          ))}
+        </select>
+        {s?.running ? (
+          <button className="btn" onClick={() => void api.assistantStopMailSuggest(accountId).then((r) => qc.setQueryData(key, r))}>
+            <Square size={14} /> Stop
+          </button>
+        ) : (
+          <button className="btn primary" disabled={!hasConnection} onClick={() => void start()}>
+            <Sparkles size={15} /> {s?.suggestions ? 'Suggest again' : 'Suggest rules'}
+          </button>
+        )}
+      </div>
+      {!hasConnection && <div className="hint">Choose an AI connection in Setup first.</div>}
+      {s?.running && (
+        <div className="scan-progress">
+          <div className="bar">
+            <span style={{ width: `${s.phase === 'reading' ? (s.total ? Math.round((s.read / s.total) * 50) : 0) : 50 + (s.requests ? Math.round((s.asked / s.requests) * 50) : 0)}%` }} />
+          </div>
+          <div className="hint">
+            {s.phase === 'reading'
+              ? `Reading your inbox… ${s.read.toLocaleString()} of ${s.total.toLocaleString()}`
+              : `Looking for groups in ${s.patterns.toLocaleString()} kinds of mail… AI request ${Math.min(s.asked + 1, s.requests)} of ${s.requests}`}
+          </div>
+        </div>
+      )}
+      {s?.note && <div className="hint">{s.note}</div>}
+      {(error || s?.error) && <div className="error-text">{error || s?.error}</div>}
+      {s && !s.running && s.suggestions && s.suggestions.length === 0 && <div className="hint">No groups stood out. Try a hint above, or more messages.</div>}
+      {s && !s.running && s.suggestions && s.suggestions.length > 0 && (
+        <>
+          <SuggestionList accountId={accountId} items={s.suggestions} onChange={setItems} folders={folders} onRules={onRules} />
+          <div className="hint">
+            Accepted rules are added to the Rules tab, in the order you accept them (the first rule that fits a message wins). Rules marked “no AI needed” sort without
+            AI requests. Then sort your mail with them below: “Start over from the newest” also takes in mail an earlier cleanup already checked.
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -475,6 +623,7 @@ function CleanupTab({
   hasConnection,
   hasRules,
   dailyLimit,
+  folders,
   onRules,
   onBackground,
 }: {
@@ -482,6 +631,7 @@ function CleanupTab({
   hasConnection: boolean;
   hasRules: boolean;
   dailyLimit: number;
+  folders: string[];
   onRules: (r: AssistantRule[]) => void;
   /** Close the assistant and let the cleanup go on (its progress shows in the corner, 26.12.15). */
   onBackground: () => void;
@@ -512,6 +662,8 @@ function CleanupTab({
 
   return (
     <div className="stack">
+      <MailSuggest accountId={accountId} hasConnection={hasConnection} folders={folders} onRules={onRules} />
+
       <div>
         <label className="label">Sort existing mail</label>
         <div className="hint">
@@ -897,7 +1049,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
 
           {tab === 'learning' && <LearningTab accountId={account.id} hasConnection={!!settings.connectionId} folders={folderPaths} onRules={setRules} />}
 
-          {tab === 'cleanup' && <CleanupTab accountId={account.id} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
+          {tab === 'cleanup' && <CleanupTab accountId={account.id} folders={folderPaths} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
 
           {tab === 'history' && (
             <div className="stack">

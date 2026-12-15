@@ -2,7 +2,8 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
 // The AI mailbox assistant's API: the "AI can make mistakes" notice, AI connections (with mailbox
-// checkboxes), and per mailbox its settings, rules, preview, history and undo.
+// checkboxes), and per mailbox its settings, rules, preview, history and undo, and rules suggested
+// from the mail itself.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -365,6 +366,31 @@ export function registerAssistantRoutes(
     if (req.params.what !== 'done' && req.params.what !== 'later') return bad(reply, 'Not found', 404);
     ai.setReviewAfter(user.id, req.params.accountId, req.params.what === 'done' ? 0 : Date.now() + 86_400_000);
     return ai.learning(user.id, req.params.accountId);
+  });
+
+  // ---- rules suggested from the mail itself (26.12.23) ----------------------------------------
+
+  app.get<P>('/api/assistant/mailbox/:accountId/suggest-from-mail', async (req, reply) => {
+    const user = mailbox(req, reply);
+    return user ? engine.mailSuggestStatus(user.id, req.params.accountId) : reply;
+  });
+  app.post<P>('/api/assistant/mailbox/:accountId/suggest-from-mail', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (needsTerms(user.id, reply)) return reply;
+    const body = z.object({ limit: z.number().int().min(50).max(5000), focus: z.string().trim().max(500).default('') }).safeParse(req.body);
+    if (!body.success) return bad(reply, 'Invalid request');
+    try {
+      return engine.startMailSuggest(user.id, req.params.accountId, body.data.limit, body.data.focus);
+    } catch (err) {
+      return bad(reply, (err as Error).message);
+    }
+  });
+  app.post<P>('/api/assistant/mailbox/:accountId/suggest-from-mail/stop', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    engine.stopMailSuggest(user.id, req.params.accountId);
+    return engine.mailSuggestStatus(user.id, req.params.accountId);
   });
 
   // ---- one-time cleanup and senders ----------------------------------------------------------
