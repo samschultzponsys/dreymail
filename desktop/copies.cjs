@@ -25,11 +25,16 @@ const LABELS = {
 function parseFlatpakList(out) {
   const copies = [];
   for (const line of String(out).split('\n')) {
-    const [id, version, installation] = line.trim().split(/\t+|\s{2,}/);
-    if (id !== APP_ID) continue;
-    const where = (installation || '').toLowerCase();
-    if (where === 'user') copies.push({ kind: 'flatpak-user', version: version || '' });
-    else if (where === 'system') copies.push({ kind: 'flatpak-system', version: version || '' });
+    // Piped, columns are split by single tabs, and an empty one stays empty (DreyMail's flatpak has
+    // no version listed: "id<TAB><TAB>system"); on a terminal by runs of spaces, an empty one vanishing.
+    // So: the id first, the installation last, the version only if there is something between.
+    const fields = line.includes('\t') ? line.split('\t').map((f) => f.trim()) : line.trim().split(/\s{2,}/);
+    const id = fields[0];
+    if (id !== APP_ID || fields.length < 2) continue;
+    const where = (fields[fields.length - 1] || '').toLowerCase();
+    const version = fields.length > 2 ? fields.slice(1, -1).join(' ').trim() : '';
+    if (where === 'user') copies.push({ kind: 'flatpak-user', version });
+    else if (where === 'system') copies.push({ kind: 'flatpak-system', version });
   }
   return copies;
 }

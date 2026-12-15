@@ -13,6 +13,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-15 (v26.12.28): other Flatpak copies are found when the Flatpak lists no version
+
+- **Fixed: 26.12.27 missed other Flatpak copies of DreyMail.** DreyMail's Flatpak lists no version,
+  so `flatpak list` gives its line as the id, an empty column and the installation; the empty
+  column was dropped and the installation read as the version, so neither the per-user nor the
+  system-wide copy was found. The list is now read column by column. Files: `desktop/copies.cjs`,
+  `web/test/desktopCopies.test.ts`.
+
 ## 2026-12-15 (v26.12.27): the desktop apps remove other copies left by earlier installs
 
 - **The desktop apps find other copies of DreyMail and offer to remove them.** Installs that weren't

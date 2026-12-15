@@ -43,6 +43,28 @@ describe('other copies of DreyMail', () => {
     expect(copies.otherCopies(found, { platform: 'linux', kind: copies.selfKind('unknown', null) })).toEqual([]);
   });
 
+  it("reads flatpak's list with DreyMail's empty version column, piped or as shown on a terminal", async () => {
+    // As flatpak prints it into a pipe: single tabs, the empty version kept as an empty column.
+    const piped: Run = async (cmd) =>
+      cmd === 'flatpak'
+        ? { code: 0, out: 'io.github.samschultzponsys.CatFlap\t2.3\tsystem\nio.github.samschultzponsys.dreymail\t\tsystem\nio.github.samschultzponsys.dreymail\t\tuser\nio.mpv.Mpv\t0.42.0\tsystem' }
+        : { code: 1, out: '' };
+    const found = await copies.findLinuxCopies(piped);
+    expect(found).toEqual([
+      { kind: 'flatpak-system', version: '' },
+      { kind: 'flatpak-user', version: '' },
+    ]);
+    expect(copies.otherCopies(found, { platform: 'linux', kind: copies.selfKind('flatpak', '--user') })).toEqual([{ kind: 'flatpak-system', version: '' }]);
+    expect(copies.describe(found[0]!)).toBe('the Flatpak installed for all users');
+    // As shown on a terminal (padded with spaces).
+    const shown: Run = async (cmd) =>
+      cmd === 'flatpak' ? { code: 0, out: 'io.github.samschultzponsys.dreymail                                     system\nio.github.samschultzponsys.dreymail             26.12.27            user' } : { code: 1, out: '' };
+    expect(await copies.findLinuxCopies(shown)).toEqual([
+      { kind: 'flatpak-system', version: '' },
+      { kind: 'flatpak-user', version: '26.12.27' },
+    ]);
+  });
+
   it('counts a deb only when installed, not when only its settings are left', async () => {
     const run = (status: string): Run => async (cmd) => (cmd === 'dpkg-query' ? { code: 0, out: `${status} 26.12.1` } : { code: 1, out: '' });
     expect(await copies.findLinuxCopies(run('ii'))).toEqual([{ kind: 'deb', version: '26.12.1' }]);
