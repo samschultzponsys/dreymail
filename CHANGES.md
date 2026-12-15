@@ -13,6 +13,22 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-15 (v26.12.21): the toolbar at the bottom on phones, and the action wheel
+
+- **Phones: the reading toolbar sits along the bottom of the screen,** in reach of a thumb, with
+  Back first; its menus (snooze, move, follow up) open as a sheet above it, no longer cut off by the
+  scrolling bar. The second row of big buttons under the subject is left out on phones (the toolbar
+  does the same). The version banner no longer squeezes into a narrow column on phones. Files:
+  `web/src/styles.css`, `web/src/components/Reader.tsx`, `web/src/components/SettingsDialog.tsx`.
+- **The action wheel** (Settings → This device, off by default): a small dot beside an open
+  message. Hold it and the chosen actions fan out around it in a quarter circle (four near the dot,
+  up to four more farther out); slide onto one and let go to do it, or tap the dot and then an
+  action. Choose up to 8 from Reply, Reply all, Forward, Archive, Delete, Flag, Mark read/unread,
+  Snooze, Spam, Next or Previous message and Back to the list, their order, and the side the dot
+  sits on. Files: `web/src/actionWheel.ts` (new), `web/src/components/ActionWheel.tsx` (new),
+  `web/src/components/Reader.tsx`, `web/src/components/SettingsDialog.tsx`, `web/src/App.tsx`,
+  `web/src/styles.css`, `web/test/actionWheel.test.ts` (new).
+
 ## 2026-12-15 (v26.12.20): no more waiting while the assistant cleans up
 
 - **Folder lists no longer pile up on the mail server.** Every message an assistant's cleanup

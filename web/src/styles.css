@@ -62,7 +62,8 @@
    Modified by samschultzponsys, 2026-12-14: what Check limits found for an AI connection.
    Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner.
    Modified by samschultzponsys, 2026-12-14: offline banner and the screen when the server can't be reached.
-   Modified by samschultzponsys, 2026-12-14: offline banner at the top center, clear of the composer. */
+   Modified by samschultzponsys, 2026-12-14: offline banner at the top center, clear of the composer.
+   Modified by samschultzponsys, 2026-12-15: phones: the reader's toolbar at the bottom, menus as sheets above it, no bar of big buttons; the action wheel. */
 :root {
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
@@ -1628,29 +1629,69 @@ body.resizing iframe { pointer-events: none; }
 .msg-button-row { display: flex; align-items: center; gap: 8px; }
 
 /* Phones (DreyMail 13.1): the reader's toolbar keeps one row. Back stands out and stays put; the
-   other buttons scroll sideways (a fade shows there are more). Each message's buttons become large
-   icons in one row. */
+   other buttons scroll sideways (a fade shows there are more). Since 26.12.21 it sits along the
+   bottom of the screen, in reach of a thumb, and its menus (snooze, move, follow up) open as a sheet
+   above it; each message's bar of big buttons is left out (the toolbar does the same). */
 @media (max-width: 640px) {
-  .reader-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .reader-toolbar {
+    order: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 28px;
+    border-bottom: 0; border-top: 1px solid var(--border); padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  /* The fade over its right end (not a mask on the bar: that would hide its menus too). */
+  .reader:has(.reader-toolbar)::after {
+    content: ''; position: absolute; right: 0; bottom: env(safe-area-inset-bottom); z-index: 3; width: 28px; height: 49px;
+    background: linear-gradient(to right, transparent, var(--surface)); pointer-events: none;
+  }
+  .reader-toolbar .menu {
+    position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 36;
+    min-width: 0; max-height: 60vh;
+  }
+  .msg-actionbar { display: none; }
   .reader-toolbar::-webkit-scrollbar { display: none; }
   .reader-toolbar > * { flex: none; }
   .reader-toolbar .spacer { flex: 0 0 4px; }
   .reader-toolbar .toolbar-back { position: sticky; left: 0; z-index: 2; width: 40px; height: 40px; margin-right: 6px; border-radius: 12px; background: var(--accent-fill); color: var(--accent-text); box-shadow: 6px 0 10px -4px var(--surface); }
   .reader-toolbar .toolbar-back:hover { background: var(--accent-fill); filter: brightness(1.08); }
   .reader-toolbar.big { flex-wrap: nowrap; }
-  .msg-actionbar { flex-wrap: nowrap; gap: 8px; }
-  .msg-actionbar .msg-action { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 !important; }
-  .msg-actionbar .msg-action span { display: none; }
-  .msg-actionbar.size-small .msg-action { height: 36px; }
-  .msg-actionbar.size-medium .msg-action { height: 44px; }
-  .msg-actionbar.size-large .msg-action { height: 52px; }
-  .msg-actionbar .msg-action svg { width: 26px; height: 26px; }
-  /* Large, highlighted icons (DreyMail 13.2): the first one filled, the others tinted. */
-  .msg-actionbar .msg-action { background: color-mix(in srgb, var(--accent-fill) 16%, var(--surface-2)); border-color: color-mix(in srgb, var(--accent-fill) 45%, transparent); color: var(--text); }
-  .msg-actionbar .msg-action:first-child { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-text); }
-  .msg-actionbar.size-small .msg-action { height: 44px; }
-  .msg-actionbar.size-medium .msg-action { height: 52px; }
-  .msg-actionbar.size-large .msg-action { height: 60px; }
+  .version-banner { width: calc(100vw / var(--ui-zoom, 1) - 24px); }
+}
+
+/* The action wheel (26.12.21): a dot beside an open message; its actions fan out around it. */
+.wheel { position: fixed; z-index: 32; right: 20px; bottom: 24px; width: 52px; height: 52px; }
+.wheel.left { right: auto; left: 20px; }
+.wheel-dot {
+  position: absolute; inset: 0; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+  background: color-mix(in srgb, var(--accent-fill) 88%, transparent); box-shadow: var(--shadow-lg);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform 0.15s;
+}
+.wheel-dot-core { width: 14px; height: 14px; border-radius: 50%; background: var(--accent-text); opacity: 0.85; transition: transform 0.15s; }
+.wheel.held .wheel-dot, .wheel.open .wheel-dot { transform: scale(0.92); }
+.wheel.held .wheel-dot-core, .wheel.open .wheel-dot-core { transform: scale(0.6); }
+.wheel-item {
+  position: absolute; left: 3px; top: 3px; width: 46px; height: 46px; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
+  opacity: 0; pointer-events: none; transform: translate(0, 0) scale(0.3);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1.25), opacity 0.12s, background 0.1s;
+}
+.wheel.held .wheel-item, .wheel.open .wheel-item {
+  opacity: 1; transform: translate(var(--wx), var(--wy)) scale(1); transition-delay: calc(var(--wi) * 18ms);
+}
+.wheel.open .wheel-item { pointer-events: auto; }
+.wheel .wheel-item.hot {
+  background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-text);
+  transform: translate(var(--wx), var(--wy)) scale(1.2); transition-delay: 0s;
+}
+.wheel-item.active:not(.hot) { color: var(--accent); }
+.wheel-label {
+  position: absolute; right: 0; bottom: calc(50% + var(--wr, 100px) + 36px); padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; box-shadow: var(--shadow-lg); pointer-events: none;
+}
+.wheel.left .wheel-label { right: auto; left: 0; }
+.wheel-backdrop { position: fixed; inset: 0; z-index: 31; background: rgba(0, 0, 0, 0.18); }
+@media (max-width: 640px) {
+  /* Above the toolbar along the bottom. */
+  .wheel { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .wheel.left { right: auto; left: 14px; }
 }
 
 /* Versions out of step (DreyMail 13.8): a banner at the top. */

@@ -231,6 +231,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       down, done once it's back (26.12.19).
 - [x] An assistant's cleanup no longer slows the app: folder lists fetched one at a time per mailbox,
       the app refreshing only what changed, mail read in worker threads (26.12.20).
+- [x] Phones: the reading toolbar along the bottom, no second row of big buttons; the action wheel,
+      a dot whose actions fan out to slide onto (26.12.21).
 - [x] Desktop and Android apps offer an update once its file is attached; the release page says
       when the apps are still being built (26.12.17).
 - [x] Desktop deb and rpm update in one click: download, password prompt (pkexec), install,

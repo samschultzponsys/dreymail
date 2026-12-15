@@ -136,7 +136,8 @@
      Modified by samschultzponsys, 2026-12-14: v26.12.18 (offline: the apps keep going while the server is down).
      Modified by samschultzponsys, 2026-12-14: actions while offline; one slow request no longer counts as offline.
      Modified by samschultzponsys, 2026-12-14: v26.12.19 (actions while offline, and faster).
-     Modified by samschultzponsys, 2026-12-15: v26.12.20 (no more waiting while the assistant cleans up; HTTP/2 at the proxy). -->
+     Modified by samschultzponsys, 2026-12-15: v26.12.20 (no more waiting while the assistant cleans up; HTTP/2 at the proxy).
+     Modified by samschultzponsys, 2026-12-15: v26.12.21 (phones: the toolbar at the bottom; the action wheel). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -148,7 +149,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.20**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.21**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -302,7 +303,14 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
 - **Reading toolbar:** the arrow at its right end switches between compact icons and bigger buttons
   with their names (kept per device). Every opened message (on its own or in a conversation) also has small
   buttons of its own (Reply, Reply all, Forward and Delete by default; Settings → General picks which, from those
-  plus Mark read/unread, Flag and Archive) that act on that message only.
+  plus Mark read/unread, Flag and Archive) that act on that message only. On phones the toolbar sits
+  along the bottom of the screen, in reach of your thumb (its menus open as a sheet above it), and
+  the bar of big buttons is left out since the toolbar does the same.
+- **Action wheel** (Settings → This device, off by default): a small dot beside an open message.
+  Hold it and your actions fan out around it; slide onto one and let go. Or tap the dot, then tap
+  an action. Pick up to 8 (Reply, Reply all, Forward, Archive, Delete, Flag, Mark read/unread,
+  Snooze, Spam, Next or Previous message, Back to the list), their order, and which side the dot
+  sits on.
 - **Drag to rearrange** the sidebar: groups among groups, mailboxes among mailboxes, and a
   mailbox onto a group's name to put it in that group (or onto "Not in a group", which shows while
   dragging, to take it out). Saved for your account, on every device.

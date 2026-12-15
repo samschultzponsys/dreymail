@@ -43,6 +43,7 @@
 // Modified by samschultzponsys, 2026-11-25: settingTabsFor moved to settingTabs.ts (the app's start doesn't load this window).
 // Modified by samschultzponsys, 2026-11-25: This device → show your mail list at once when DreyMail starts.
 // Modified by samschultzponsys, 2026-12-14: This device: Keep recent mail on this device (lists and messages; on by default in the app).
+// Modified by samschultzponsys, 2026-12-15: This device: the action wheel.
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -54,6 +55,7 @@ import { DEFAULT_MESSAGE_BUTTON_STYLE, DEFAULT_MESSAGE_BUTTONS, MESSAGE_BUTTONS,
 import { api } from '../api';
 import { desktopBridge, mailboxNotificationIcon } from '../desktop';
 import { effectiveUiScale, saveUiScale, savedUiScale, UI_SCALES, type UiScale } from '../uiScale';
+import { saveWheel, savedWheel, WHEEL_ACTIONS, WHEEL_MAX, WHEEL_NAMES, type WheelAction, type WheelSettings } from '../actionWheel';
 import { SignaturesSettings } from './SignaturesSettings';
 import { AndroidAdmin, GoogleAdmin, OutlookAdmin, RolesAdmin, SignInAdmin, UsersAdmin } from './AdminSettings';
 import { StorageAdmin } from './StorageAdmin';
@@ -889,6 +891,75 @@ function InterfaceSize() {
   );
 }
 
+/** This device → Action wheel (26.12.21): on or off, which actions (up to 8, in order) and which side. */
+function ActionWheelSetting() {
+  const [w, setW] = useState<WheelSettings>(savedWheel);
+  const change = (next: WheelSettings) => {
+    setW(next);
+    saveWheel(next);
+  };
+  const all: WheelAction[] = [...w.actions, ...WHEEL_ACTIONS.filter((a) => !w.actions.includes(a))];
+  const move = (a: WheelAction, by: number) => {
+    const i = w.actions.indexOf(a);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= w.actions.length) return;
+    const next = [...w.actions];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    change({ ...w, actions: next });
+  };
+  const full = w.actions.length >= WHEEL_MAX;
+  return (
+    <div>
+      <label className="check">
+        <input type="checkbox" checked={w.on} onChange={(e) => change({ ...w, on: e.target.checked })} /> Action wheel
+      </label>
+      <div className="hint">
+        A small dot beside an open message. Hold it and your actions fan out around it: slide onto one and let go. Or tap the dot, then tap an action.
+      </div>
+      {w.on && (
+        <div className="stack" style={{ marginTop: 8 }}>
+          <div className="check-list">
+            {all.map((a) => {
+              const on = w.actions.includes(a);
+              const i = w.actions.indexOf(a);
+              return (
+                <div key={a} className="msg-button-row">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={!on && full}
+                      onChange={(e) => change({ ...w, actions: e.target.checked ? [...w.actions, a] : w.actions.filter((x) => x !== a) })}
+                    />{' '}
+                    {WHEEL_NAMES[a]}
+                  </label>
+                  {on && (
+                    <span className="btn-order">
+                      <button className="icon-btn" title="Earlier" aria-label={`Move ${WHEEL_NAMES[a]} earlier`} disabled={i === 0} onClick={() => move(a, -1)}>
+                        <ChevronUp size={14} />
+                      </button>
+                      <button className="icon-btn" title="Later" aria-label={`Move ${WHEEL_NAMES[a]} later`} disabled={i === w.actions.length - 1} onClick={() => move(a, 1)}>
+                        <ChevronDown size={14} />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="hint">Up to {WHEEL_MAX}; the first ones sit nearest the dot.</div>
+          <div className="cal-when-row">
+            <select className="select" aria-label="Side" value={w.side} onChange={(e) => change({ ...w, side: e.target.value as WheelSettings['side'] })}>
+              <option value="right">Dot on the right</option>
+              <option value="left">Dot on the left</option>
+            </select>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Settings → General → Your name: shown at the bottom left (and to administrators). */
 function YourName() {
   const qc = useQueryClient();
@@ -1095,6 +1166,7 @@ function ThisDevice({ prefs, save }: { prefs: Preferences; save: (p: Preferences
       <InstallApp />
       <DeviceSessionSettings />
       <InterfaceSize />
+      <ActionWheelSetting />
       <InstantList />
       <div>
         {(desktop || android) && <label className="label">Notifications on this device</label>}
@@ -1179,6 +1251,7 @@ function MessageButtonsEditor({ buttons, style, onChange }: { buttons: MessageBu
           </>
         )}
       </div>
+      {style.place === 'bar' && <div className="hint">On phones the bar is left out: the buttons along the bottom of the screen do the same.</div>}
     </div>
   );
 }

@@ -46,6 +46,7 @@
 // Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner while they run.
 // Modified by samschultzponsys, 2026-12-14: offline: the mail kept on this device while the server can't be reached.
 // Modified by samschultzponsys, 2026-12-14: offline actions: what's done meanwhile waits in the outbox; gone on sign-out.
+// Modified by samschultzponsys, 2026-12-15: the action wheel can open the next or previous message.
 
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1147,6 +1148,12 @@ export function App() {
         onReply={reply}
         onMailto={composeMailto}
         onBack={() => back(listRoute(route))}
+        onStep={(dir) => {
+          // Like j / k: only onward in that direction (at the end of the list, nothing).
+          const i = open ? rowIndex(open) : -1;
+          const next = i === -1 ? undefined : rows[i + dir];
+          if (next) setOpenRef(toRef(next));
+        }}
         onGone={open ? onGone : () => {}}
       />
       <Suspense fallback={null}>

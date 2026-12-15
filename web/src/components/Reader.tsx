@@ -20,6 +20,7 @@
 // Modified by samschultzponsys, 2026-12-04: an opened message never stays blank: a spinner until it loads, Try again on an error.
 // Modified by samschultzponsys, 2026-12-04: the copy a reply quotes is fetched ahead, so Reply opens at once.
 // Modified by samschultzponsys, 2026-12-14: no error over a message kept on this device while offline.
+// Modified by samschultzponsys, 2026-12-15: phones: the toolbar at the bottom, no second row of big buttons; the action wheel.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -29,10 +30,14 @@ import { printMessage } from '../print';
 import { FollowUpMenu } from './FollowUpMenu';
 import { fetchJson } from '../api';
 import { unreachable } from '../offline';
+import { ActionWheel, type WheelItem } from './ActionWheel';
+import { onWheelChange, savedWheel, WHEEL_NAMES, type WheelAction } from '../actionWheel';
 import {
   AlarmClock,
   Archive,
   ArrowLeft,
+  ArrowDown,
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronUp,
@@ -165,6 +170,15 @@ interface Props {
   messageButtonStyle?: MessageButtonStyle;
   /** A conversation newest first (default, DreyMail 13.2) or oldest first. */
   threadOrder?: 'newest' | 'oldest';
+  /** Opens the next (1) or previous (-1) message of the list (the action wheel, 26.12.21). */
+  onStep?: (dir: 1 | -1) => void;
+}
+
+/** The action wheel's settings on this device, kept current when they change in Settings. */
+function useWheelSettings() {
+  const [w, setW] = useState(savedWheel);
+  useEffect(() => onWheelChange(() => setW(savedWheel())), []);
+  return w;
 }
 
 /** The toolbar's size, per device: compact icons, or larger buttons with their names. */
@@ -192,8 +206,11 @@ function useBigToolbar(): [boolean, (big: boolean) => void] {
 
 const retry = (n: number, err: Error) => !(err instanceof ApiError && err.status < 500) && n < 1;
 
-export function Reader({ openRef, conversation, account, multipleAccounts, folders, isDrafts, theme, markReadOnOpen, contactPhotos, onAction, snoozeSignal, onReply, onMailto, onBack, onGone, messageButtons = DEFAULT_MESSAGE_BUTTONS, messageButtonStyle = DEFAULT_MESSAGE_BUTTON_STYLE, threadOrder = 'newest' }: Props) {
+export function Reader({ openRef, conversation, account, multipleAccounts, folders, isDrafts, theme, markReadOnOpen, contactPhotos, onAction, snoozeSignal, onReply, onMailto, onBack, onGone, messageButtons = DEFAULT_MESSAGE_BUTTONS, messageButtonStyle = DEFAULT_MESSAGE_BUTTON_STYLE, threadOrder = 'newest', onStep }: Props) {
   const [bigToolbar, setBigToolbar] = useBigToolbar();
+  const wheel = useWheelSettings();
+  // The wheel's Snooze opens the toolbar's snooze menu, like the b key.
+  const [wheelSnooze, setWheelSnooze] = useState(0);
   const key = openRef ? refKey(openRef) : '';
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -291,6 +308,26 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
   const seen = threaded ? conversation!.seen : (d?.seen ?? true);
   const flagged = threaded ? conversation!.flagged : (d?.flagged ?? false);
   const subject = threaded ? items[0]!.summary!.subject : d?.subject;
+  const inJunk = folders?.folders.find((f) => f.path === ref.folder)?.specialUse === 'junk';
+
+  // The action wheel's actions, as chosen in Settings → This device (26.12.21).
+  const wheelAct: Record<WheelAction, Omit<WheelItem, 'action'> | null> = {
+    reply: d ? { label: 'Reply', icon: <Reply size={20} />, run: () => replyWith('reply', d) } : null,
+    replyAll: d ? { label: 'Reply all', icon: <ReplyAll size={20} />, run: () => replyWith('replyAll', d) } : null,
+    forward: d ? { label: 'Forward', icon: <Forward size={20} />, run: () => replyWith('forward', d) } : null,
+    archive: { label: 'Archive', icon: <Archive size={20} />, run: () => onAction([ref], { type: 'archive' }) },
+    delete: { label: 'Delete', icon: <Trash2 size={20} />, run: () => onAction([ref], { type: 'delete' }) },
+    flag: { label: flagged ? 'Unflag' : 'Flag', icon: <Flag size={20} fill={flagged ? 'currentColor' : 'none'} />, active: flagged, run: () => onAction([ref], { type: 'flagged', value: !flagged }) },
+    seen: { label: seen ? 'Mark unread' : 'Mark read', icon: seen ? <Mail size={20} /> : <MailOpen size={20} />, run: () => onAction([ref], { type: 'seen', value: !seen }) },
+    snooze: { label: 'Snooze', icon: <AlarmClock size={20} />, run: () => setWheelSnooze((n) => n + 1) },
+    spam: inJunk
+      ? { label: 'Not spam', icon: <ShieldCheck size={20} />, run: () => onAction([ref], { type: 'notJunk' }) }
+      : { label: 'Spam', icon: <ShieldAlert size={20} />, run: () => onAction([ref], { type: 'junk' }) },
+    next: onStep ? { label: WHEEL_NAMES.next, icon: <ArrowDown size={20} />, run: () => onStep(1) } : null,
+    previous: onStep ? { label: WHEEL_NAMES.previous, icon: <ArrowUp size={20} />, run: () => onStep(-1) } : null,
+    back: { label: WHEEL_NAMES.back, icon: <ArrowLeft size={20} />, run: onBack },
+  };
+  const wheelItems: WheelItem[] = wheel.on && !isDrafts ? wheel.actions.flatMap((a) => (wheelAct[a] ? [{ action: a, ...wheelAct[a]! }] : [])) : [];
 
   return (
     <section className="pane reader">
@@ -319,7 +356,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
           </>
         )}
         <span className="spacer" />
-        {folders?.folders.find((f) => f.path === ref.folder)?.specialUse === 'junk' ? (
+        {inJunk ? (
           <button className="icon-btn" title="Not spam: move to the inbox" onClick={() => onAction([ref], { type: 'notJunk' })}>
             <ShieldCheck size={17} />
             <span className="tb-label">Not spam</span>
@@ -349,7 +386,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
           <Archive size={17} />
           <span className="tb-label">Archive</span>
         </button>
-        <SnoozeMenu iconSize={17} label="Snooze" openSignal={snoozeSignal} onSnooze={(until) => onAction([ref], { type: 'snooze', until: until.toISOString() })} />
+        <SnoozeMenu iconSize={17} label="Snooze" openSignal={snoozeSignal + wheelSnooze} onSnooze={(until) => onAction([ref], { type: 'snooze', until: until.toISOString() })} />
         <MoveMenu account={folders} label="Move" exclude={ref.folder} icon={<FolderInput size={17} />} onMove={(destination) => onAction([ref], { type: 'move', destination })} />
         <button className="icon-btn" title="Delete (#)" onClick={() => onAction([ref], { type: 'delete' })}>
           <Trash2 size={17} />
@@ -373,6 +410,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
         </button>
       </div>
       {original && <OriginalDialog messageRef={original} onClose={() => setOriginal(null)} />}
+      {wheelItems.length > 0 && <ActionWheel items={wheelItems} side={wheel.side} />}
 
       <div className="reader-body">
         {localError && <div className="banner error">{localError}</div>}
