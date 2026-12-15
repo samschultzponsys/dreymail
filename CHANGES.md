@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-15 (v26.12.27): the desktop apps remove other copies left by earlier installs
+
+- **The desktop apps find other copies of DreyMail and offer to remove them.** Installs that weren't
+  upgraded in place left DreyMail installed several times: on Linux the rpm or deb next to a
+  Flatpak, or the Flatpak both per user (DreyMail's commands) and system-wide (a software center
+  opening the `.flatpak` file); on Windows an install for all users next to one just for you. On
+  start (and from *DreyMail → Remove other copies…*) the app lists the others with their versions
+  and removes them on request: `flatpak uninstall` (per user, or system-wide with a password),
+  `dnf`/`zypper`/`rpm` or `apt-get remove` through `pkexec`, the Windows uninstaller run silently
+  (it asks for permission for an all-users copy). This copy and its settings stay; no data is
+  deleted. *Not now* is remembered until the list changes. Files: `desktop/copies.cjs` (new),
+  `desktop/main.cjs`, `desktop/electron-builder.yml`, `web/test/desktopCopies.test.ts` (new),
+  `README.md`.
+
 ## 2026-12-15 (v26.12.26): wide mail no longer shrinks to one line on phones
 
 - **Fixed: some HTML mail showed as a strip one line tall on phones** (the Text view was fine). A

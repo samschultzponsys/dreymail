@@ -292,6 +292,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] A Files page: mail with attachments from every mailbox, its files a click away (26.12.24).
 - [x] An assistant report in History: per rule sorted, undone and moved elsewhere, errors, AI
       requests, idle and often-undone rules pointed out (26.12.24).
+- [x] Desktop apps find other copies left by earlier installs (rpm/deb next to a Flatpak, per-user and
+      system-wide Flatpaks, Windows per-user and all-users) and remove them on request (26.12.27).
 - [x] Every long job (suggestions, invoices, mail merge, cleanups) in the bottom-corner card, with
       Stop and a way back to it (26.12.25).
 - [x] A command palette (Ctrl+K) for folders, pages and the assistant; remind me if no reply; mail

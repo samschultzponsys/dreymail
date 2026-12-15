@@ -4,6 +4,7 @@
 # Desktop builds. CI passes the release version in the file names (DreyMail-1.7-x86_64.rpm, ...)
 # with --config.artifactName; see .github/workflows/release.yml.
 # Modified by samschultzponsys, 2026-12-14: the bundled server for "Run on this computer".
+# Modified by samschultzponsys, 2026-12-15: copies.cjs (finding and removing other copies).
 appId: io.github.samschultzponsys.dreymail
 productName: DreyMail
 copyright: Copyright (C) 2026 samschultzponsys. AGPL-3.0-only.
@@ -16,6 +17,7 @@ files:
   - main.cjs
   - preload.cjs
   - update.cjs
+  - copies.cjs
   - contextMenu.cjs
   - notify.cjs
   - dbus.cjs

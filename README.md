@@ -142,7 +142,8 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.23 (the assistant suggests rules from your mail itself; today stands out in the calendar).
      Modified by samschultzponsys, 2026-12-15: v26.12.24 (assistant fix; shared mailboxes, mail merge, command palette, asking your mail and more).
      Modified by samschultzponsys, 2026-12-15: v26.12.25 (every long job in the bottom-corner card).
-     Modified by samschultzponsys, 2026-12-15: v26.12.26 (wide mail no longer shrinks to one line on phones). -->
+     Modified by samschultzponsys, 2026-12-15: v26.12.26 (wide mail no longer shrinks to one line on phones).
+     Modified by samschultzponsys, 2026-12-15: v26.12.27 (the desktop apps remove other copies left by earlier installs). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -154,7 +155,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.26**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.27**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1052,6 +1053,13 @@ under *DreyMail → Change server…*. Then it shows DreyMail in its own window:
     gives you the one-line `flatpak` command. This arrived in 26.12.2, so updating *to* 26.12.2 is
     the last time you need the command.
   - **Windows:** it downloads the new installer and runs it.
+- **Other copies are cleaned up.** Installs that weren't upgraded in place leave DreyMail installed
+  more than once (each with its own entry in your apps): on Linux the rpm or deb next to a Flatpak,
+  or the Flatpak both for you and for all users (opening the `.flatpak` file in a software center
+  installs it system-wide); on Windows a copy "for all users" next to one "just for me". On start
+  the app looks for the others and lists them with their versions; *Remove them* uninstalls them
+  (a password is asked for system-wide ones), keeping this copy and its settings. *Not now* is
+  remembered until the list changes; *DreyMail → Remove other copies…* checks again any time.
 - **Right-click menu:** Copy for selected text, Cut/Copy/Paste while writing, spelling
   suggestions (and *Add to dictionary*), *Open link in browser* / *Copy link address* (*Copy email
   address* for mail links), *Copy image*, and on the page itself *Back*, *Forward*, *Reload* and

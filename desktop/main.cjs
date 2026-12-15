@@ -10,6 +10,7 @@
 // Modified by samschultzponsys, 2026-12-14: an update is offered once its file is attached; checks every 6 hours.
 // Modified by samschultzponsys, 2026-12-14: "Run on this computer": the app runs DreyMail's server itself.
 // Modified by samschultzponsys, 2026-12-14: its own page when the server can't be reached (no proxy error pages), retrying by itself.
+// Modified by samschultzponsys, 2026-12-15: finds other copies of DreyMail left by earlier installs and offers to remove them.
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
@@ -19,6 +20,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const update = require('./update.cjs');
+const copies = require('./copies.cjs');
 const { contextMenuTemplate } = require('./contextMenu.cjs');
 const notify = require('./notify.cjs');
 const dbus = require('./dbus.cjs');
@@ -688,6 +690,92 @@ async function installWindowsUpdate(url, fileName) {
   }
 }
 
+// ---- other copies of DreyMail (26.12.27) --------------------------------------------------------
+
+/** Runs a command, resolving { code, out } (never rejects). */
+function runCommand(cmd, args, timeout = 60_000) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout, windowsHide: true }, (err, stdout, stderr) =>
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: String(stdout || '').trim() || String(stderr || (err && err.message) || '').trim() }),
+    );
+  });
+}
+
+async function findOtherCopies() {
+  if (process.platform === 'win32') {
+    const found = await copies.findWindowsCopies((cmd, args) => runCommand(cmd, args, 15_000));
+    return copies.otherCopies(found, { platform: 'win32', dir: path.dirname(process.execPath) });
+  }
+  if (process.platform !== 'linux') return [];
+  const self = copies.selfKind(installKind, installKind === 'flatpak' ? flatpakScope() : null);
+  if (!self) return [];
+  // From the flatpak, the host is asked (needs flatpak-spawn; 26.12.2's permission).
+  if (installKind === 'flatpak' && !fs.existsSync('/usr/bin/flatpak-spawn')) return [];
+  const found = await copies.findLinuxCopies((cmd, args) => runCommand(cmd, args, 15_000), installKind === 'flatpak');
+  return copies.otherCopies(found, { platform: 'linux', kind: self });
+}
+
+let checkingCopies = false;
+async function checkOtherCopies(manual) {
+  if (checkingCopies || !win) return;
+  checkingCopies = true;
+  try {
+    const others = await findOtherCopies();
+    const signature = others.map((c) => `${c.kind}:${c.version}:${c.location || ''}`).sort().join('|');
+    if (!others.length) {
+      if (manual) void dialog.showMessageBox(win, { type: 'info', message: 'No other copies of DreyMail', detail: 'This is the only DreyMail installed on this computer.' });
+      return;
+    }
+    // "Not now" is remembered for this same set of copies; asked again if it changes, or from the menu.
+    if (!manual && readConfig().otherCopiesDismissed === signature) return;
+    const list = others.map((c) => `• ${copies.describe(c)}`).join('\n');
+    const passwords = others.some((c) => c.kind === 'rpm' || c.kind === 'deb' || c.kind === 'flatpak-system' || c.kind === 'windows-machine');
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'question',
+      message: others.length === 1 ? 'Another copy of DreyMail is installed' : `${others.length} other copies of DreyMail are installed`,
+      detail:
+        `Besides this one (${update.displayVersion(app.getVersion())}), this computer has:\n${list}\n\n` +
+        'They were left by earlier installs that weren\'t upgraded in place, so DreyMail can show up more than once in your apps. ' +
+        'Remove them? This copy stays, with its settings; your mail is on your server and isn\'t touched.' +
+        (passwords ? '\n\nRemoving some of them asks for your password.' : ''),
+      buttons: ['Remove them', 'Not now'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response !== 0) {
+      writeConfig({ ...readConfig(), otherCopiesDismissed: signature });
+      return;
+    }
+    const failed = [];
+    for (const c of others) {
+      let cmd = process.platform === 'win32' ? copies.windowsRemoveCommand(c) : copies.linuxRemoveCommand(c.kind);
+      if (!cmd) {
+        failed.push(`${copies.describe(c)}: DreyMail doesn't know how to remove it`);
+        continue;
+      }
+      if (process.platform === 'linux' && installKind === 'flatpak') cmd = ['flatpak-spawn', '--host', ...cmd];
+      const result = await runCommand(cmd[0], cmd.slice(1), 10 * 60_000);
+      // 126/127 from pkexec: the password prompt was dismissed or refused.
+      if (result.code !== 0) failed.push(`${copies.describe(c)}: ${result.code === 126 || result.code === 127 ? 'not removed (no password given)' : result.out.split('\n').slice(-3).join(' ') || 'it could not be removed'}`);
+    }
+    const left = await findOtherCopies().catch(() => others);
+    writeConfig({ ...readConfig(), otherCopiesDismissed: undefined });
+    if (!left.length) {
+      void dialog.showMessageBox(win, { type: 'info', message: 'The other copies are removed', detail: 'This is now the only DreyMail on this computer.' });
+    } else {
+      void dialog.showMessageBox(win, {
+        type: 'warning',
+        message: 'Some copies are still installed',
+        detail: `${(failed.length ? failed : left.map((c) => copies.describe(c))).join('\n')}\n\nTry again from DreyMail → Remove other copies…, or remove them with your system's software manager.`,
+      });
+    }
+  } catch (err) {
+    if (manual) void dialog.showMessageBox(win, { type: 'error', message: "Couldn't look for other copies", detail: String(err && err.message ? err.message : err) });
+  } finally {
+    checkingCopies = false;
+  }
+}
+
 // ---- menus and tray -----------------------------------------------------------------------------
 
 function buildMenu() {
@@ -697,6 +785,7 @@ function buildMenu() {
       submenu: [
         { label: 'Change server…', click: () => { focusWindow(); showSetup(); } },
         { label: 'Check for updates…', click: () => void checkForUpdates(true) },
+        { label: 'Remove other copies…', click: () => void checkOtherCopies(true) },
         { label: 'Minimize to the tray', type: 'checkbox', checked: minimizeToTray(), click: (item) => setMinimizeToTray(item.checked) },
         { type: 'separator' },
         { role: 'reload' },
@@ -801,5 +890,7 @@ app.whenReady().then(() => {
   // Check for a newer release on every start (quietly: only says something when there is one), and
   // every 6 hours while it runs (it often lives in the tray for days) (26.12.17).
   setTimeout(() => void checkForUpdates(false), 8000);
+  // Other copies of DreyMail left from earlier installs (26.12.27): offered for removal.
+  setTimeout(() => void checkOtherCopies(false), 15000);
   setInterval(() => void checkForUpdates(false), 6 * 3600_000);
 });
