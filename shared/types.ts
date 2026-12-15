@@ -408,12 +408,26 @@ export interface ComposePayload {
   encrypt?: boolean;
   /** Send as another of the mailbox's addresses (26.12.24); its own address when absent. */
   fromAddress?: string;
+  /** Remind me if no reply in this many days (26.12.24). */
+  remindNoReply?: number;
 }
 
 export interface SendResult {
   messageId: string;
   savedToSent: boolean;
   warning: string | null;
+}
+
+/** A mail merge sending on the server (26.12.24). */
+export interface MergeStatus {
+  running: boolean;
+  total: number;
+  sent: number;
+  failed: { to: string; error: string }[];
+  /** Rows without a usable address. */
+  skipped: number;
+  stopped?: boolean;
+  startedAt: string;
 }
 
 export interface DraftResult {

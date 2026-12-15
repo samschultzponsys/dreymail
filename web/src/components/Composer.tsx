@@ -14,7 +14,7 @@
 // Modified by samschultzponsys, 2026-12-04: opens faster: keyboard room set on the composer only when it changes; editor set up once per page.
 // Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded stays out of the editor, behind "•••", until asked for.
 // Modified by samschultzponsys, 2026-12-14: sending while the server can't be reached keeps the message on this device until it's back.
-// Modified by samschultzponsys, 2026-12-15: reply templates (filled in by the AI on request); replies from the address the mail was sent to; mail merge.
+// Modified by samschultzponsys, 2026-12-15: reply templates (filled in by the AI on request); replies from the address the mail was sent to; remind if no reply; mail merge.
 
 import {
   ArrowDown,
@@ -39,6 +39,7 @@ import {
   Strikethrough,
   Trash2,
   Underline,
+  Users,
   X,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -59,6 +60,7 @@ import { unreachable } from '../offline';
 import { dequeue, enqueue } from '../outbox';
 import { bubbleLabel, splitAddresses } from '../addresses';
 import { TemplatePicker } from './AssistantExtras';
+import { MailMergePanel } from './MailMerge';
 
 export interface ComposerInit {
   accountId: string;
@@ -89,6 +91,8 @@ export interface ComposerInit {
   sentTo?: string[];
   /** Send from another address of the mailbox (26.12.24), e.g. orders@ on the info@ mailbox. */
   fromAddress?: string;
+  /** Remind me if no reply in this many days (26.12.24). */
+  remindNoReply?: number;
 }
 
 /** defaultParagraphSeparator is set once per page (26.12). */
@@ -144,6 +148,10 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [bcc, setBcc] = useState(init.bcc);
   const [importance, setImportance] = useState<'high' | 'low' | null>(init.importance ?? null);
   const [readReceipt, setReadReceipt] = useState(!!init.readReceipt);
+  // Mail merge (26.12.24): the panel under the fields; To is taken from the table instead.
+  const [merging, setMerging] = useState(false);
+  // Remind me if no reply in this many days (26.12.24); 0 = off.
+  const [remindDays, setRemindDays] = useState(init.remindNoReply ?? 0);
   /** The quoted message is in the editor (put there with "•••"), or there is none. */
   const [quoteIn, setQuoteIn] = useState(!init.quote);
   /** What's written, with the quoted message after it while it's still folded away. */
@@ -290,6 +298,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     importance,
     readReceipt,
     ...(fromAddress && aliases.includes(fromAddress) ? { fromAddress } : {}),
+    ...(remindDays ? { remindNoReply: remindDays } : {}),
     ...(hasCert && sign ? { sign: true } : {}),
     ...(hasCert && encrypt ? { encrypt: true } : {}),
   });
@@ -311,6 +320,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     importance,
     readReceipt,
     fromAddress: fromAddress || undefined,
+    remindNoReply: remindDays || undefined,
   });
 
   const uploadBytes = files.reduce((n, f) => n + f.size, 0);
@@ -583,7 +593,24 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
         </Tool>
         <span className="sep" />
         <TemplatePicker accountId={accountId} replyTo={init.answering} onInsert={insertTemplate} />
+        {!init.answering && (
+          <button className={`btn merge-btn ${merging ? 'on' : ''}`} title="Mail merge: one message per person from a table" aria-pressed={merging} onClick={() => setMerging((v) => !v)}>
+            <Users size={14} /> Mail merge
+          </button>
+        )}
       </div>
+      {merging && (
+        <MailMergePanel
+          subject={subject}
+          html={bodyHtml}
+          onClose={() => setMerging(false)}
+          onSend={async (rows, emailColumn) => {
+            if (refuseTooLarge()) throw new Error('The attachments are too large');
+            await api.mergeSend({ ...payload(), to: '', cc: '', bcc: '' }, files, { rows, emailColumn });
+            onScheduled?.();
+          }}
+        />
+      )}
       <div
         className={`editor ${quoteIn ? '' : 'has-fold'}`}
         onClick={(e) => {
@@ -702,6 +729,20 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
         <button className={`icon-btn ${readReceipt ? 'on' : ''}`} title="Ask for a read receipt" aria-pressed={readReceipt} onClick={() => setReadReceipt((v) => !v)}>
           <MailCheck size={17} />
         </button>
+        <select
+          className={`remind-select ${remindDays ? 'on' : ''}`}
+          value={remindDays}
+          onChange={(e) => setRemindDays(Number(e.target.value))}
+          title="Remind me if nobody replies"
+          aria-label="Remind me if no reply"
+        >
+          <option value={0}>No reply reminder</option>
+          {[1, 2, 3, 5, 7, 14].map((d) => (
+            <option key={d} value={d}>
+              Remind if no reply in {d} {d === 1 ? 'day' : 'days'}
+            </option>
+          ))}
+        </select>
         {hasCert && (
           <>
             <button className={`icon-btn ${sign ? 'on' : ''}`} title="Sign with your certificate (S/MIME)" aria-pressed={sign} onClick={() => setSign((v) => !v)}>

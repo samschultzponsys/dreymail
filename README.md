@@ -346,6 +346,15 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   importance (shown in the message list and the reader for mail you get), and the ✓ envelope asks
   for a read receipt. A message that asks for one shows *Send receipt* / *Don't send*; nothing is
   sent unless you say so, and either answer is remembered on the message.
+- **Remind me if no reply:** the composer's *Remind if no reply in…* (1 day to 2 weeks). When the
+  time is up the server looks for a reply in the mailbox (a message that answers it, not one of
+  yours); if there's none, the sent message is flagged for follow-up and the follow-up reminder
+  comes on every device.
+- **Mail merge:** the composer's *Mail merge* button takes a table of recipients (a .csv file from
+  Excel or Google Sheets, or pasted: a header row such as `email,name,location`, then one row per
+  person). Put `{{name}}` in the subject or text where a column's value goes; it shows the first
+  message filled in, then sends **one message per person** (up to 500; nobody sees the others),
+  from the server with progress and Stop, so the page needn't stay open. Attachments go to everyone.
 - **Signed and encrypted mail (S/MIME):** Settings → General → *Import…* your certificate (.p12 /
   .pfx with its key) per mailbox. Mail encrypted to you then opens like any other, and the
   composer's signature and lock buttons sign and encrypt what you send (encrypted to every
@@ -647,6 +656,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   speeds; or off.
 - Keyboard shortcuts: `j`/`k` to move, `r` reply, `a` reply all, `f` forward, `e` archive,
   `b` snooze, `#` delete, `s` flag, `u` mark unread, `c` compose, `Ctrl/Cmd+Enter` to send.
+- **Command palette:** `Ctrl+K` (`⌘K` on a Mac), even while typing, then type a few letters: any
+  folder of any mailbox ("main inbox", "locations oak"), saved searches, Calendar, Contacts, Tasks,
+  Files, Assigned, Settings, Compose, and the assistant's Ask your mail, Rules and Clean up. ↑ ↓ to
+  choose, Enter to go.
 
 ## Which mail providers work
 

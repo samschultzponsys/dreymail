@@ -37,7 +37,7 @@
 // Modified by samschultzponsys, 2026-11-30: Show original (message source and .eml download).
 // Modified by samschultzponsys, 2026-12-02: attachment size errors name the limit, also for one file over it; /api/me tells the composer the limit.
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the AI assistant has sorted it.
-// Modified by samschultzponsys, 2026-12-15: replies from another of the mailbox's addresses; views of folders by name across mailboxes; the attachments page.
+// Modified by samschultzponsys, 2026-12-15: replies from another of the mailbox's addresses; views of folders by name across mailboxes; the attachments page; remind if no reply; mail merge.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -84,6 +84,8 @@ import { isNewer, readChangelog, serverVersion, UpdateChecker } from '../version
 import { SnoozeError, type SnoozeService } from '../mail/snooze.js';
 import { PushSubscriptionError, validateSubscription, type PushService } from '../push/service.js';
 import type { SpeedStats } from '../speed.js';
+import type { MailMerge } from '../mail/merge.js';
+import { MERGE_MAX_ROWS } from '../../../shared/merge.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -218,6 +220,7 @@ const composeSchema = z.object({
   sign: z.boolean().optional(),
   encrypt: z.boolean().optional(),
   fromAddress: z.string().trim().toLowerCase().email().max(320).optional(),
+  remindNoReply: z.number().int().min(1).max(60).optional(),
 });
 
 // ---- helpers ------------------------------------------------------------------
@@ -273,6 +276,8 @@ export interface ApiDeps {
   blocklist?: Blocklist;
   onBlocklistChanged?: (userId: string) => void;
   scheduled?: ScheduledSends;
+  /** Mail merge (26.12.24). */
+  merge?: MailMerge;
   addressBook?: AddressBook;
   /** How fast DreyMail is for the people using it (DreyMail 14.5). */
   speed?: SpeedStats;
@@ -1289,6 +1294,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
   const readCompose = async (req: FastifyRequest) => {
     let payload: unknown = null;
     let sendAt: number | null = null;
+    let merge: unknown = null;
     const files: { filename: string; contentType: string; content: Buffer }[] = [];
     let total = 0;
     const tooLarge = () => new ComposeError(`Attachments are too large (the limit is ${Math.round(config.maxUploadBytes / 1024 / 1024)} MB in all)`);
@@ -1301,6 +1307,8 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
           files.push({ filename: part.filename || 'attachment', contentType: part.mimetype || 'application/octet-stream', content });
         } else if (part.fieldname === 'payload') {
           payload = JSON.parse(String(part.value));
+        } else if (part.fieldname === 'merge') {
+          merge = JSON.parse(String(part.value));
         } else if (part.fieldname === 'sendAt') {
           const t = Date.parse(String(part.value));
           if (!Number.isNaN(t)) sendAt = t;
@@ -1316,8 +1324,26 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
     if (parsed.forwardFrom) requireAccount(uid(req), parsed.forwardFrom.accountId);
     if (parsed.replaceDraft) requireAccount(uid(req), parsed.replaceDraft.accountId);
     if (parsed.answering) requireAccount(uid(req), parsed.answering.accountId);
-    return { payload: parsed, files, sendAt };
+    return { payload: parsed, files, sendAt, merge };
   };
+
+  // Mail merge (26.12.24): one message per row, sent by the server one after another.
+  const mergeSchema = z.object({ rows: z.array(z.record(z.string().max(200), z.string().max(2000))).min(1).max(MERGE_MAX_ROWS), emailColumn: z.string().min(1).max(200) });
+  app.post('/api/send/merge', async (req, reply) => {
+    try {
+      if (!deps.merge) throw new ComposeError('Mail merge is not available on this server');
+      const { payload, files, merge } = await readCompose(req);
+      const m = mergeSchema.parse(merge);
+      return deps.merge.start(uid(req), payload, files, m.rows, m.emailColumn);
+    } catch (err) {
+      return sendError(reply, err);
+    }
+  });
+  app.get('/api/send/merge', async (req) => ({ status: deps.merge?.status(uid(req)) ?? null }));
+  app.post('/api/send/merge/stop', async (req) => {
+    deps.merge?.stopJob(uid(req));
+    return { status: deps.merge?.status(uid(req)) ?? null };
+  });
 
   app.post('/api/send', async (req, reply) => {
     try {

@@ -50,6 +50,7 @@
 // Modified by samschultzponsys, 2026-12-15: command palette, attachments page, views, and going places from other components.
 
 import { GO_EVENT } from './goto';
+import { CommandPalette, type Command } from './components/CommandPalette';
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -302,7 +303,7 @@ export function App() {
   // Where the search at the top sends you (DreyMail 12.1): a contact, a task, an event, a settings tab.
   const [pageFocus, setPageFocus] = useState<{ n: number; contact?: { id: string; search: string }; task?: { listId: string; taskId: string }; event?: CalendarEvent } | null>(null);
   const [settingsTab, setSettingsTab] = useState<string | null>(null);
-  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' | 'cleanup' } | null>(null);
+  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' | 'cleanup' | 'ask' | 'rules' } | null>(null);
   /** Mailbox to open straight into when Accounts opens (right-click on its name). */
   const [editAccountId, setEditAccountId] = useState<string | null>(null);
   /** Group to open straight into when Accounts opens (right-click on its name). */
@@ -759,6 +760,52 @@ export function App() {
     },
     [navigate, route, push, qc],
   );
+
+  // The command palette (26.12.24): Ctrl+K / ⌘K anywhere, even while typing.
+  const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    if (!loggedIn) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [loggedIn]);
+  const commands = useMemo((): Command[] => {
+    if (!palette) return [];
+    const list: Command[] = [
+      { id: 'compose', label: 'Compose a new message', hint: 'C', run: () => compose() },
+      { id: 'unified', label: 'All inboxes', run: () => go({ ...HOME, accountId: null, folder: 'INBOX' }) },
+      { id: 'calendar', label: 'Calendar', run: () => go({ ...HOME, calendar: true }) },
+      { id: 'contacts', label: 'Contacts', run: () => go({ ...HOME, page: 'contacts' }) },
+      { id: 'tasks', label: 'Tasks', run: () => go({ ...HOME, page: 'tasks' }) },
+      { id: 'files', label: 'Files (mail with attachments)', run: () => go({ ...HOME, page: 'attachments' }) },
+      ...(teamAssigned.data?.hasTeam ? [{ id: 'assigned', label: 'Assigned to me', run: () => go({ ...HOME, page: 'assigned' }) }] : []),
+      { id: 'settings', label: 'Settings', run: () => openOverlay('settings') },
+      { id: 'accounts', label: 'Mailboxes and accounts', run: () => openOverlay('accounts') },
+    ];
+    for (const s of savedSearches.data ?? []) list.push({ id: `search:${s.id}`, label: s.name, hint: 'Saved search', run: () => go({ ...HOME, accountId: s.accountId, folder: s.folder, q: s.q, unread: s.unread, filters: s.filters }) });
+    if (assistantStatus.data?.allowed) {
+      for (const a of accounts) {
+        list.push({ id: `ask:${a.id}`, label: 'Ask your mail', hint: a.name, run: () => setAssistantFor({ id: a.id, tab: 'ask' }) });
+        list.push({ id: `rules:${a.id}`, label: 'Assistant rules', hint: a.name, run: () => setAssistantFor({ id: a.id, tab: 'rules' }) });
+        list.push({ id: `clean:${a.id}`, label: 'Clean up and suggest rules', hint: a.name, run: () => setAssistantFor({ id: a.id, tab: 'cleanup' }) });
+      }
+    }
+    for (const af of folders.data ?? []) {
+      const acc = accountMap.get(af.accountId);
+      if (!acc) continue;
+      for (const f of af.folders) {
+        if (!f.selectable) continue;
+        const name = f.specialUse === 'inbox' ? 'Inbox' : f.path.split(f.delimiter || '/').join(' › ');
+        list.push({ id: `folder:${af.accountId}:${f.path}`, label: name, hint: acc.name, run: () => go({ ...HOME, accountId: af.accountId, folder: f.path }) });
+      }
+    }
+    return list;
+  }, [palette, folders.data, accounts, accountMap, savedSearches.data, assistantStatus.data, teamAssigned.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keyboard shortcuts (ignored while typing).
   useEffect(() => {
@@ -1225,6 +1272,7 @@ export function App() {
         onOpenCalendar={() => go({ ...HOME, calendar: true })}
         onOpenMessage={(m) => go({ ...HOME, accountId: m.accountId, folder: m.folder, open: { accountId: m.accountId, uidValidity: m.uidValidity, uid: m.uid } })}
       />
+      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
       <AiActivity enabled={loggedIn && !!assistantStatus.data?.allowed && accounts.length > 0} accounts={accounts} onOpen={(id) => setAssistantFor({ id, tab: 'cleanup' })} />
       <AppLock enabled={loggedIn} />
       <div className="toast-stack" role="status" aria-live="polite">

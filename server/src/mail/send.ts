@@ -38,6 +38,8 @@ export class ComposeService {
       smime?: { protect(userId: string, accountId: string, raw: Buffer, opts: { sign: boolean; encrypt: boolean; recipients: string[] }): Buffer };
       /** A message was sent from this mailbox to these people (address suggestions) (DreyMail). */
       onSent?: (userId: string, accountId: string, recipients: { name: string; address: string }[]) => void;
+      /** A message went out with "Remind me if no reply" (26.12.24). */
+      watchReply?: (userId: string, accountId: string, messageId: string, info: { subject: string; recipients: string[] }, days: number) => void;
     },
   ) {}
 
@@ -136,6 +138,7 @@ export class ComposeService {
     } catch {
       /* suggestions are optional */
     }
+    if (p.remindNoReply) this.opts.watchReply?.(userId, account.id, messageId, { subject: p.subject, recipients: recipients.map((r) => r.address) }, p.remindNoReply);
     return { messageId, savedToSent, warning: warnings.join(' ') || null };
   }
 

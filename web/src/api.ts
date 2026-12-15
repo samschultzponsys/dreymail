@@ -57,7 +57,7 @@ export interface RolesView {
   roles: Role[];
   defaultRole: string;
 }
-import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MailTemplate, TeamState, AssignedItem, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
+import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MailTemplate, MergeStatus, TeamState, AssignedItem, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
 import { GATEWAY_STATUS, OfflineError, confirmOffline, setOffline } from './offline';
 
 export class ApiError extends Error {
@@ -370,6 +370,14 @@ export const api = {
 
   send: (payload: ComposePayload, files: File[], sendAt?: Date, onProgress?: (pct: number) => void) =>
     upload<SendResult & { scheduled?: ScheduledSend }>('/api/send', composeForm(payload, files, sendAt), onProgress),
+  /** Mail merge (26.12.24): one message per row, sent by the server. */
+  mergeSend: (payload: ComposePayload, files: File[], merge: { rows: Record<string, string>[]; emailColumn: string }) => {
+    const form = composeForm(payload, files);
+    form.append('merge', JSON.stringify(merge));
+    return upload<MergeStatus>('/api/send/merge', form);
+  },
+  mergeStatus: () => request<{ status: MergeStatus | null }>('GET', '/api/send/merge'),
+  mergeStop: () => request<{ status: MergeStatus | null }>('POST', '/api/send/merge/stop'),
   scheduled: () => request<ScheduledSend[]>('GET', '/api/scheduled'),
   cancelScheduled: (id: string) => request<ScheduledSend[]>('DELETE', `/api/scheduled/${encodeURIComponent(id)}`),
   undoScheduled: (id: string) =>

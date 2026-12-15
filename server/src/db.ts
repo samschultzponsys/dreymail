@@ -770,6 +770,17 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
      address TEXT NOT NULL,
      PRIMARY KEY (account_id, address)
    );`,
+  // DreyMail 26.12.24: "Remind me if no reply": sent messages watched for a reply until a due time.
+  `CREATE TABLE IF NOT EXISTS noreply_watch (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     message_id TEXT NOT NULL,
+     subject TEXT NOT NULL DEFAULT '',
+     recipients TEXT NOT NULL DEFAULT '',
+     due_at INTEGER NOT NULL,
+     PRIMARY KEY (user_id, account_id, message_id)
+   );
+   CREATE INDEX IF NOT EXISTS noreply_watch_due ON noreply_watch(due_at);`,
 ];
 
 /** Most devices one user can have notifications on; the oldest subscription is dropped beyond that. */

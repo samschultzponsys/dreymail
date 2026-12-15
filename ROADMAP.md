@@ -12,7 +12,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 
 ## Planned
 
-- [ ] A command palette (Ctrl+K) to run any action or open any folder by typing.
+- [ ] Mail merge: a schedule for the sends, and a per-person attachment column.
+- [ ] Remind me if no reply: a list of the messages waiting, to cancel one.
 - [ ] Long-press a message on a phone for the same menu as right-click.
 - [ ] Hold new mail for every app, not only DreyMail: a Gmail filter (or Outlook rule) that skips
       the inbox, with the assistant moving each message into the inbox once sorted.
@@ -288,6 +289,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       mailbox's other addresses (replies from the one mail was sent to); search folders by name
       across mailboxes (unreleased).
 - [x] A Files page: mail with attachments from every mailbox, its files a click away (unreleased).
+- [x] A command palette (Ctrl+K) for folders, pages and the assistant; remind me if no reply; mail
+      merge from a CSV, one message per person (unreleased).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,

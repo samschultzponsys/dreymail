@@ -37,6 +37,7 @@
 // Modified by samschultzponsys, 2026-12-14: slow answers and a busy server are logged.
 // Modified by samschultzponsys, 2026-12-15: the assistant reads mail in worker threads.
 // Modified by samschultzponsys, 2026-12-15: the assistant flags mail for follow-up.
+// Modified by samschultzponsys, 2026-12-15: asking your mail, digests, invoices, templates, teams on a shared mailbox; remind me if no reply; mail merge.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -70,6 +71,8 @@ import { registerCalendarRoutes } from './routes/calendar.js';
 import { CalendarService } from './calendar/service.js';
 import { Reminders } from './calendar/reminders.js';
 import { Followups } from './mail/followups.js';
+import { NoReplyWatch } from './mail/noReply.js';
+import { MailMerge } from './mail/merge.js';
 import { Rooms } from './calendar/rooms.js';
 import { Directory } from './directory.js';
 import { People } from './people.js';
@@ -446,6 +449,7 @@ export async function buildApp(
     smtpToken: (userId, accountId) => google.accessToken(userId, accountId),
     smime,
     onSent: (userId, accountId, recipients) => addressBook.sent(userId, accountId, recipients),
+    watchReply: (userId, accountId, messageId, info, days) => noReply.watch(userId, accountId, messageId, info, days),
   });
   const calendars = new CalendarService({
     store,
@@ -472,6 +476,43 @@ export async function buildApp(
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
   });
   reminders.start();
+  // "Remind me if no reply" (26.12.24): no answer by the due time flags the sent copy for follow-up, due now.
+  const noReply = new NoReplyWatch({
+    store,
+    hasReply: async (userId, accountId, messageId) => {
+      const own = store.listAccounts(userId).find((a) => a.id === accountId)?.email.toLowerCase() ?? '';
+      const sent = await mail.specialFolder(userId, accountId, 'sent').catch(() => null);
+      const folders = (await mail.allMailFolders(userId, accountId)).filter((f) => f !== sent).slice(0, 40);
+      for (const folder of folders) {
+        const found = await pool.withMailbox(userId, accountId, folder, async (client) => {
+          const uids = await client.search({ or: [{ header: { 'in-reply-to': messageId } }, { header: { references: messageId } }] }, { uid: true });
+          if (!Array.isArray(uids) || !uids.length) return false;
+          const msgs = await client.fetchAll(uids.slice(-20).join(','), { uid: true, envelope: true }, { uid: true });
+          // Your own messages in the thread (a nudge you sent) are not a reply.
+          return msgs.some((m) => (m.envelope?.from ?? []).some((a) => a.address && a.address.toLowerCase() !== own));
+        });
+        if (found) return true;
+      }
+      return false;
+    },
+    sentCopy: async (userId, accountId, messageId) => {
+      const sent = await mail.specialFolder(userId, accountId, 'sent');
+      if (!sent) return null;
+      return pool.withMailbox(userId, accountId, sent, async (client, mailbox) => {
+        const uids = await client.search({ header: { 'message-id': messageId } }, { uid: true });
+        const uid = Array.isArray(uids) ? uids.at(-1) : undefined;
+        return uid ? { accountId, folder: sent, uid, uidValidity: mailbox.uidValidity.toString() } : null;
+      });
+    },
+    remind: (userId, row, ref) => {
+      if (ref) {
+        followups.set(userId, ref, row.messageId, { subject: `No reply: ${row.subject}`, sender: row.recipients }, Date.now());
+        reminders.changed(userId);
+      } else {
+        pool.onEvent(userId, { type: 'notify', accountId: row.accountId, title: `No reply yet: ${row.subject || '(no subject)'}`, body: `To ${row.recipients}`, tag: `noreply-${row.messageId}`, url: '/' });
+      }
+    },
+  });
   app.addHook('onClose', async () => reminders.stop());
 
   await app.register(cookie);
@@ -535,6 +576,7 @@ export async function buildApp(
     blocklist,
     onBlocklistChanged: (userId) => assistant.syncWatching(userId),
     scheduled,
+    merge: new MailMerge((userId, p, files) => compose.send(userId, p, files)),
     addressBook,
   });
   await registerAdminRoutes(app, {
@@ -643,6 +685,9 @@ export async function buildApp(
     team: new Team(store),
     notify: (userId, accountId, title, body) => pool.onEvent(userId, { type: 'notify', accountId, title, body, tag: `assign-${Date.now()}`, url: '/' }),
   });
+  const noReplyTimer = setInterval(() => void noReply.tick().catch(() => undefined), 15 * 60_000);
+  noReplyTimer.unref?.();
+  app.addHook('onClose', async () => clearInterval(noReplyTimer));
   const digestTimer = setInterval(() => void features.digestTick().catch(() => undefined), 5 * 60_000);
   digestTimer.unref?.();
   app.addHook('onClose', async () => clearInterval(digestTimer));

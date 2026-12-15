@@ -24,6 +24,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   characters of mail (was 30,000) with room for a longer answer. Files: `server/src/ai/providers.ts`,
   `server/src/ai/engine.ts`, `server/test/aiAnthropic.test.ts` (new), `server/test/mailSuggest.test.ts`.
 
+- **Command palette:** Ctrl+K / ⌘K, even while typing: any folder of any mailbox, saved searches,
+  the pages, Settings, Compose, and the assistant's Ask, Rules and Clean up; ↑ ↓ and Enter. Files:
+  `web/src/components/CommandPalette.tsx` (new), `web/src/App.tsx`, `web/src/styles.css`,
+  `web/test/commandPalette.test.ts` (new).
+- **Remind me if no reply:** the composer's *Remind if no reply in…* (1–14 days). When it's due, the
+  server searches the mailbox for a reply (In-Reply-To or References naming it, from someone else);
+  with none, the sent copy is flagged for follow-up due now, so the follow-up reminder comes. Files:
+  `server/src/mail/noReply.ts` (new), `server/src/db.ts` (table `noreply_watch`),
+  `server/src/mail/send.ts`, `server/src/app.ts` (a 15-minute check), `server/src/routes/api.ts`,
+  `server/src/backup.ts`, `shared/types.ts`, `web/src/components/Composer.tsx`, `web/src/sending.ts`,
+  `server/test/noReply.test.ts` (new).
+- **Mail merge:** a table of recipients (CSV file or pasted; comma, semicolon or tab; quoted fields)
+  and `{{column}}` placeholders in the subject and text make one message per person (up to 500),
+  sent by the server one after another with progress and Stop; a preview of the first message;
+  placeholders with no column are pointed out; values are HTML-escaped in the text. Files:
+  `shared/merge.ts` (new), `server/src/mail/merge.ts` (new), `server/src/routes/api.ts`
+  (`/api/send/merge`), `server/src/app.ts`, `shared/types.ts`, `web/src/components/MailMerge.tsx`
+  (new), `web/src/components/Composer.tsx`, `web/src/api.ts`, `web/src/styles.css`,
+  `server/test/mailMerge.test.ts` (new).
 - **Files page:** mail with attachments from every mailbox (past week, month or year; one mailbox or
   all; words to look for), each row's files listed to download. Files:
   `web/src/components/AttachmentsPage.tsx` (new), `web/src/App.tsx`, `web/src/routing.ts`,

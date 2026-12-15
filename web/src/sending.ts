@@ -48,5 +48,6 @@ export function composerFromPayload(p: ComposePayload, files: File[], forwarded:
     answering: p.answering,
     files,
     ...(p.fromAddress ? { fromAddress: p.fromAddress } : {}),
+    ...(p.remindNoReply ? { remindNoReply: p.remindNoReply } : {}),
   };
 }
