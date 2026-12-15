@@ -31,6 +31,11 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   `server/src/ai/engine.ts`, `server/src/routes/assistant.ts`, `shared/assistant.ts`,
   `web/src/api.ts`, `web/src/components/AssistantDialog.tsx` (the suggestion list shared with
   learning mode), `server/test/mailSuggest.test.ts` (new), `README.md`, `ROADMAP.md`.
+- **Today stands out in the calendar.** In the month view today's cell is tinted and outlined in the
+  accent color with a bigger day number and a **Today** tag; in the week and day views its header
+  and whole column are tinted and outlined, and the red "now" line is thicker with a dot; in the
+  agenda, today's row is highlighted and tagged. Files: `web/src/components/CalendarDialog.tsx`,
+  `web/src/styles.css`, `README.md`, `ROADMAP.md`.
 
 ## 2026-12-15 (v26.12.22): no empty band at the bottom in the Android app; dialog titles clear of Close
 

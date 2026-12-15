@@ -484,7 +484,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   listed under **Scheduled** in the sidebar.
 - **Calendar** (its own button under Compose; a page of its own at `/calendar` that fills the
   window like mail, back to mail with any folder or Back): month, week, day and agenda views, with every calendar in one list
-  and a checkbox to show or hide each one.
+  and a checkbox to show or hide each one. Today stands out in every view (tinted, outlined and
+  tagged **Today**, with a bolder "now" line).
   - **DreyMail's own calendars:** as many as you like, each with its own color, kept under "My
     calendars" or grouped under one of your mailboxes. Events have a title, a time or all day, a
     location, notes, a reminder and guests. **Share** a calendar with other users of your DreyMail,
