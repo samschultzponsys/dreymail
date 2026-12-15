@@ -6,6 +6,7 @@
 // Modified by samschultzponsys, 2026-12-03: attachments download into Downloads through the bridge, with progress, and open with a tap.
 // Modified by samschultzponsys, 2026-12-14: a notification tapped while the app is open goes to its message without reloading the app.
 // Modified by samschultzponsys, 2026-12-14: its own page when the server can't be reached (no proxy error pages), retrying by itself.
+// Modified by samschultzponsys, 2026-12-15: the phone's bars are kept clear once, not again by the page.
 
 package io.github.samschultzponsys.dreymail
 
@@ -28,6 +29,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -70,7 +72,10 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION")
             v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
+            // Used up here: passed on, the page left room for the bars a second time (26.12.22).
+            @Suppress("DEPRECATION")
+            val rest = if (Build.VERSION.SDK_INT >= 30) WindowInsets.CONSUMED else insets.consumeSystemWindowInsets()
+            rest
         }
         setContentView(root)
 

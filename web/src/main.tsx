@@ -7,6 +7,7 @@
 // Modified by samschultzponsys, 2026-11-16: links to other sites never replace the app.
 // Modified by samschultzponsys, 2026-12-04: requests never wait for the device to report being online.
 // Modified by samschultzponsys, 2026-12-14: mail kept on this device is read at the start and kept up to date.
+// Modified by samschultzponsys, 2026-12-15: the Android app is marked on the page (it keeps clear of the phone's bars itself).
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
@@ -22,6 +23,9 @@ import './styles.css';
 document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 // Interface size for this device (Settings → General).
 applyUiScale();
+// In the Android app the app keeps the page clear of the status and navigation bars: the page
+// mustn't leave room for them again (styles.css, --safe-*).
+if ((globalThis as { DreyMailAndroid?: unknown }).DreyMailAndroid) document.documentElement.classList.add('android-app');
 // Links to other sites open in a new window, never in place of the app.
 guardLinks();
 

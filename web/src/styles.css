@@ -63,8 +63,16 @@
    Modified by samschultzponsys, 2026-12-14: the assistant's cleanups in the bottom corner.
    Modified by samschultzponsys, 2026-12-14: offline banner and the screen when the server can't be reached.
    Modified by samschultzponsys, 2026-12-14: offline banner at the top center, clear of the composer.
-   Modified by samschultzponsys, 2026-12-15: phones: the reader's toolbar at the bottom, menus as sheets above it, no bar of big buttons; the action wheel. */
+   Modified by samschultzponsys, 2026-12-15: phones: the reader's toolbar at the bottom, menus as sheets above it, no bar of big buttons; the action wheel.
+   Modified by samschultzponsys, 2026-12-15: no second gap for the phone's bars in the Android app; dialog titles clear of the close button. */
 :root {
+  /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
+     app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
+     band under the toolbar at the bottom). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius: 10px;
   --radius-sm: 7px;
@@ -499,7 +507,9 @@ svg { flex-shrink: 0; }
 .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(10, 10, 8, 0.38); display: grid; place-items: center; padding: 16px; }
 .dialog { width: min(640px, 100%); max-height: calc(100dvh / var(--ui-zoom, 1) - 32px); display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow-lg); overflow: hidden; }
 .dialog-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
-.dialog-head h2 { flex: 1; margin: 0; font-size: 16px; }
+.dialog-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+/* Its buttons (Close and the like) keep their size: a long title wraps or shortens beside them, never under them (26.12.22). */
+.dialog-head > :not(h2) { flex: none; }
 .dialog-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .dialog-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
 .dialog-foot .grow { flex: 1; min-width: 0; font-size: 13px; }
@@ -714,7 +724,7 @@ select option, select optgroup { background-color: var(--surface); color: var(--
    touching the edge. */
 .squirrel-run { position: absolute; left: 0; top: 0; width: 64px; height: 64px; z-index: 3; pointer-events: none; color: var(--squirrel); will-change: transform; }
 .squirrel-run span, .squirrel-run svg { display: block; width: 100%; height: 100%; }
-.squirrel-run.navOpen, .squirrel-run.navClose { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) - 18px); }
+.squirrel-run.navOpen, .squirrel-run.navClose { top: auto; bottom: calc(var(--safe-bottom) - 18px); }
 .squirrel-run.navOpen span { transform: rotate(-90deg); }
 .squirrel-run.navClose span { transform: scaleX(-1) rotate(-90deg); }
 .squirrel-run.open, .squirrel-run.close { left: -18px; }
@@ -822,7 +832,7 @@ fieldset.group legend { padding: 0 6px; font-weight: 600; font-size: 13px; }
 .dialog-body > div > .select, .dialog-body > .stack > div > .select, fieldset.group > div > .select { max-width: 340px; }
 /* Floating Compose button on phones (list view). */
 .list { position: relative; }
-.fab { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 18px; border: 0; background: var(--accent-fill); color: var(--accent-text); box-shadow: var(--shadow-lg); place-items: center; cursor: pointer; z-index: 5; }
+.fab { position: absolute; right: 16px; bottom: calc(16px + var(--safe-bottom)); width: 56px; height: 56px; border-radius: 18px; border: 0; background: var(--accent-fill); color: var(--accent-text); box-shadow: var(--shadow-lg); place-items: center; cursor: pointer; z-index: 5; }
 .fab:hover { background: var(--accent-hover); }
 .fab:active { transform: scale(0.96); }
 .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
@@ -951,7 +961,7 @@ img.account-mark { object-fit: cover; }
 .model-tips .chip { cursor: pointer; font-family: var(--mono, ui-monospace, monospace); }
 .chip.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
 /* The assistant's background work (26.12.15): bottom left, over the mail list on PCs (clear of the folder bar). */
-.ai-activity { position: fixed; z-index: 37; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
+.ai-activity { position: fixed; z-index: 37; left: calc(12px + var(--safe-left)); bottom: calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 6px; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
 @media (min-width: 1025px) { .ai-activity { left: calc(min(var(--side-w, 240px), 440px) + 12px); } }
 /* Phones and tablets: clear of the Compose button in the bottom right. */
 @media (max-width: 1024px) { .ai-activity { width: min(340px, calc(100vw - 24px - 72px)); } }
@@ -975,8 +985,12 @@ img.account-mark { object-fit: cover; }
 .ai-conn { align-items: flex-start !important; }
 .ai-conn-boxes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; }
 .ai-conn-boxes .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.assistant-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.assistant-title svg:first-child { color: var(--accent); }
+.assistant-title { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; }
+.assistant-what { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.assistant-mailbox { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.assistant-mailbox > :first-child { flex: none; }
+.assistant-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-what svg { color: var(--accent); }
 .tab svg { vertical-align: -2px; margin-right: 2px; }
 .assistant-notice { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
 .assistant-notice > svg { color: #eab308; }
@@ -1635,15 +1649,15 @@ body.resizing iframe { pointer-events: none; }
 @media (max-width: 640px) {
   .reader-toolbar {
     order: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 28px;
-    border-bottom: 0; border-top: 1px solid var(--border); padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    border-bottom: 0; border-top: 1px solid var(--border); padding-bottom: calc(8px + var(--safe-bottom));
   }
   /* The fade over its right end (not a mask on the bar: that would hide its menus too). */
   .reader:has(.reader-toolbar)::after {
-    content: ''; position: absolute; right: 0; bottom: env(safe-area-inset-bottom); z-index: 3; width: 28px; height: 49px;
+    content: ''; position: absolute; right: 0; bottom: var(--safe-bottom); z-index: 3; width: 28px; height: 49px;
     background: linear-gradient(to right, transparent, var(--surface)); pointer-events: none;
   }
   .reader-toolbar .menu {
-    position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 36;
+    position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(60px + var(--safe-bottom)); z-index: 36;
     min-width: 0; max-height: 60vh;
   }
   .msg-actionbar { display: none; }
@@ -1690,12 +1704,12 @@ body.resizing iframe { pointer-events: none; }
 .wheel-backdrop { position: fixed; inset: 0; z-index: 31; background: rgba(0, 0, 0, 0.18); }
 @media (max-width: 640px) {
   /* Above the toolbar along the bottom. */
-  .wheel { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .wheel { right: 14px; bottom: calc(76px + var(--safe-bottom)); }
   .wheel.left { right: auto; left: 14px; }
 }
 
 /* Versions out of step (DreyMail 13.8): a banner at the top. */
-.version-banner { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; max-width: min(720px, calc(100vw - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-lg); font-size: 13px; color: var(--text); }
+.version-banner { position: fixed; top: max(10px, var(--safe-top)); left: 50%; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; max-width: min(720px, calc(100vw - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-lg); font-size: 13px; color: var(--text); }
 .version-banner > svg { flex: none; color: var(--accent); }
 .version-banner span { flex: 1; min-width: 0; }
 .version-banner .btn { flex: none; }
@@ -1715,7 +1729,7 @@ body.resizing iframe { pointer-events: none; }
 [data-theme='dark'] .auth-result.fail { color: #f87171; }
 
 /* Offline (26.12.18): the server can't be reached; the app shows the mail kept on this device. */
-.offline-banner { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--danger); box-shadow: var(--shadow-lg); font-size: 13px; color: var(--text); }
+.offline-banner { position: fixed; top: max(10px, var(--safe-top)); left: 50%; transform: translateX(-50%); z-index: 34; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 24px)); padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--danger); box-shadow: var(--shadow-lg); font-size: 13px; color: var(--text); }
 .offline-banner > svg { flex: none; color: var(--danger); }
 .offline-banner span { flex: 1; min-width: 0; }
 .offline-banner .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
@@ -1727,5 +1741,8 @@ body.resizing iframe { pointer-events: none; }
 .unreachable-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 .unreachable-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 /* Under dialogs (z 40), the composer (z 35) and toasts; on a phone at the bottom, clear of the header's buttons. */
-@media (max-width: 1024px) { .offline-banner { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); } }
+@media (max-width: 1024px) { .offline-banner { top: auto; bottom: calc(max(14px, var(--safe-bottom)) + 64px); } }
 @media (max-width: 600px) { .offline-banner { left: 10px; right: 10px; transform: none; max-width: none; padding-left: 12px; font-size: 12.5px; } }
+
+/* In the Android app (26.12.22): the app keeps the page clear of the phone's bars itself. */
+html.android-app { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --safe-right: 0px; }

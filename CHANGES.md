@@ -13,6 +13,18 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-15 (v26.12.22): no empty band at the bottom in the Android app; dialog titles clear of Close
+
+- **No empty band under the toolbar in the Android app.** The app keeps the page clear of the
+  phone's status and navigation bars, but also passed their size on to the page, which left room
+  for the navigation bar a second time (the band under the new bottom toolbar, and the Compose
+  button and banners sitting too high). The page now ignores that in the Android app (works with the
+  installed app), and the app no longer passes it on. Files: `web/src/styles.css` (the screen edges
+  as `--safe-*`), `web/src/main.tsx`, `android/app/src/main/java/io/github/samschultzponsys/dreymail/MainActivity.kt`.
+- **Dialog titles never run under the Close button.** A long title wraps beside it; the AI
+  assistant's title puts the mailbox on a second line where it doesn't fit, and shortens only a name
+  longer than the whole line. Files: `web/src/styles.css`, `web/src/components/AssistantDialog.tsx`.
+
 ## 2026-12-15 (v26.12.21): the toolbar at the bottom on phones, and the action wheel
 
 - **Phones: the reading toolbar sits along the bottom of the screen,** in reach of a thumb, with

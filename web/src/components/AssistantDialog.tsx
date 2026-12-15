@@ -946,7 +946,15 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
       <div className="dialog" role="dialog" aria-modal="true" aria-label={`AI assistant for ${account.name}`} style={{ width: 'min(720px, 100%)', height: 'min(780px, calc(100dvh - 32px))' }}>
         <div className="dialog-head">
           <h2 className="assistant-title">
-            <Sparkles size={17} /> AI assistant · <MailboxIcon icon={account.icon} image={account.iconImage} color={account.color} size={16} /> {account.name}
+            {/* The mailbox goes to a second line where it doesn't fit beside the title, and only a name
+                longer than the whole line shortens (…), never running under the close button (26.12.22). */}
+            <span className="assistant-what">
+              <Sparkles size={17} /> AI assistant
+            </span>
+            <span className="assistant-mailbox">
+              <MailboxIcon icon={account.icon} image={account.iconImage} color={account.color} size={16} />
+              <span className="assistant-name">{account.name}</span>
+            </span>
           </h2>
           <button className="icon-btn" onClick={onClose} title="Close">
             <X size={17} />
