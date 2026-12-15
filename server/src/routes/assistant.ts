@@ -503,6 +503,13 @@ export function registerAssistantRoutes(
     return user ? ai.listHistory(user.id, req.params.accountId) : reply;
   });
 
+  /** The History tab's report (26.12.24): each rule's matches, undos and corrections, errors, AI requests. */
+  app.get<P & { Querystring: { days?: string } }>('/api/assistant/mailbox/:accountId/report', async (req, reply) => {
+    const user = mailbox(req, reply);
+    const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 90);
+    return user ? ai.report(user.id, req.params.accountId, days) : reply;
+  });
+
   app.post<{ Params: { accountId: string; id: string } }>('/api/assistant/mailbox/:accountId/history/:id/undo', async (req, reply) => {
     const user = mailbox(req, reply);
     if (!user) return reply;

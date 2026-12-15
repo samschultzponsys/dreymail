@@ -102,3 +102,25 @@ describe('suggestions learn from folders', () => {
     expect(countMatches({ from: 'sysco.com' }, items)).toBe(1);
   });
 });
+
+describe('the weekly report (26.12.24)', () => {
+  it('counts per rule what it sorted, undos, corrections and errors, from the past days only', () => {
+    const { ai, u, a } = setup();
+    const main = ai.saveRule(u, a, null, { name: 'Main Street', instructions: '', conditions: { to: 'main@' }, actions: [{ type: 'archive' }], enabled: true })!;
+    ai.saveRule(u, a, null, { name: 'Never', instructions: '', conditions: { from: 'nobody@' }, actions: [{ type: 'archive' }], enabled: true });
+    const d = (over: object) => ({ uid: 1, uidValidity: '1', folder: 'INBOX', subject: 's', from: 'f', date: '', ruleId: main, ruleName: 'Main Street', reason: '', actions: [], ...over });
+    ai.addHistory(u, a, 'auto', d({}), []);
+    const undone = ai.addHistory(u, a, 'scan', d({}), []);
+    ai.markUndone(undone);
+    ai.addHistory(u, a, 'auto', d({ ruleId: null, ruleName: '' }), []);
+    ai.addHistory(u, a, 'auto', d({ ruleId: null, error: 'Daily limit reached' }), []);
+    ai.addHistory(u, a, 'manual', d({}), []); // asked by hand: not the assistant's own sorting
+    ai.addCorrection(u, a, { ruleId: main, ruleName: 'Main Street', sender: 'f', subject: 's', sortedTo: 'Main', movedTo: 'Oak' });
+    const r = ai.report(u, a, 7);
+    expect(r).toMatchObject({ days: 7, checked: 4, acted: 2, undone: 1, errors: 1, recentErrors: ['Daily limit reached'] });
+    expect(r.rules.map((x) => [x.name, x.matched, x.undone, x.corrections])).toEqual([
+      ['Main Street', 2, 1, 1],
+      ['Never', 0, 0, 0],
+    ]);
+  });
+});

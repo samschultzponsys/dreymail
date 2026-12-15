@@ -853,7 +853,11 @@ or copy them all into another of your mailboxes (handy when a new location gets 
 | Others, including Outlook | a copy in a folder of that name; the message stays where it is |
 
 **Test** runs all your rules over your newest 10–100 messages without changing anything; **Do it**
-applies one. **History** lists everything the assistant did, with **Undo**.
+applies one. **History** lists everything the assistant did, with **Undo**. Its **report** at
+the top sums up the past week or 30 days: messages checked, sorted, undone, errors (with the latest
+messages), AI requests, and per rule how much it sorted, how often you undid it or moved its mail
+elsewhere. Rules that sorted nothing and rules often undone are pointed out, with a link to the
+rules.
 
 **Safety:**
 - The AI only ever chooses **one of your own rules**. The email's text is treated as data, so a

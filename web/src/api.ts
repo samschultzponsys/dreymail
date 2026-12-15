@@ -37,7 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
-import type { AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
+import type { AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
 export interface AiConnectionInput {
@@ -316,6 +316,7 @@ export const api = {
   teamAssigned: () => request<{ items: AssignedItem[]; hasTeam: boolean }>('GET', '/api/team/assigned'),
   aliases: () => request<Record<string, string[]>>('GET', '/api/aliases'),
   setAliases: (accountId: string, addresses: string[]) => request<Record<string, string[]>>('PUT', `/api/aliases/${encodeURIComponent(accountId)}`, { addresses }),
+  assistantReport: (accountId: string, days: number) => request<AssistantReport>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/report?days=${days}`),
   assistantHistory: (accountId: string) => request<HistoryEntry[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history`),
   assistantUndo: (accountId: string, id: number) => request<HistoryEntry[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history/${id}/undo`),
 

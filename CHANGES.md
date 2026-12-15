@@ -24,6 +24,12 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   characters of mail (was 30,000) with room for a longer answer. Files: `server/src/ai/providers.ts`,
   `server/src/ai/engine.ts`, `server/test/aiAnthropic.test.ts` (new), `server/test/mailSuggest.test.ts`.
 
+- **Assistant report:** the top of the History tab sums up the past week or 30 days (checked, sorted,
+  undone, errors with the latest messages, AI requests) and lists each rule's sorted, undone and
+  moved-elsewhere counts, pointing out rules that sorted nothing and rules often undone. Files:
+  `server/src/ai/store.ts` (`report`), `server/src/routes/assistant.ts`
+  (`/api/assistant/mailbox/:id/report`), `shared/assistant.ts`, `web/src/api.ts`,
+  `web/src/components/AssistantDialog.tsx`, `web/src/styles.css`, `server/test/assistantExtras.test.ts`.
 - **Command palette:** Ctrl+K / ⌘K, even while typing: any folder of any mailbox, saved searches,
   the pages, Settings, Compose, and the assistant's Ask, Rules and Clean up; ↑ ↓ and Enter. Files:
   `web/src/components/CommandPalette.tsx` (new), `web/src/App.tsx`, `web/src/styles.css`,

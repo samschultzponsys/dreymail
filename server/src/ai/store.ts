@@ -7,7 +7,7 @@
 
 import crypto from 'node:crypto';
 import { presetFor, type AiApi, type AiConnectionView } from '../../../shared/aiProviders.js';
-import type { AiFeature, AiUsageRow, DigestSettings, InvoiceRow, AssistantDecision, AssistantRule, HistoryEntry, LearningStatus, MailboxAssistantSettings, RuleAction, RuleConditions, RuleCorrections, RuleInput } from '../../../shared/assistant.js';
+import type { AiFeature, AiUsageRow, DigestSettings, InvoiceRow, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, LearningStatus, MailboxAssistantSettings, RuleAction, RuleConditions, RuleCorrections, RuleInput } from '../../../shared/assistant.js';
 import type { Store } from '../db.js';
 
 export interface ConnectionInput {
@@ -514,6 +514,45 @@ export class AssistantStore {
         undone: r.undone === 1,
       };
     });
+  }
+
+  /** The History tab's report (26.12.24): what each rule did over the past `days`, from the history log. */
+  report(userId: string, accountId: string, days: number): AssistantReport {
+    const since = Date.now() - days * 86_400_000;
+    const rows = this.db
+      .prepare("SELECT decision, undone FROM ai_history WHERE user_id = ? AND account_id = ? AND at > ? AND source IN ('auto', 'scan') ORDER BY id DESC")
+      .all(userId, accountId, since) as { decision: string; undone: number }[];
+    const per = new Map<string, { matched: number; undone: number }>();
+    const out: AssistantReport = { days, checked: rows.length, acted: 0, undone: 0, errors: 0, recentErrors: [], rules: [], requests: 0 };
+    for (const r of rows) {
+      const d = json<AssistantDecision>(r.decision, {} as AssistantDecision);
+      if (d.error) {
+        out.errors++;
+        if (out.recentErrors.length < 5 && !out.recentErrors.includes(d.error)) out.recentErrors.push(d.error);
+        continue;
+      }
+      if (!d.ruleId) continue;
+      out.acted++;
+      if (r.undone === 1) out.undone++;
+      const g = per.get(d.ruleId) ?? { matched: 0, undone: 0 };
+      g.matched++;
+      if (r.undone === 1) g.undone++;
+      per.set(d.ruleId, g);
+    }
+    const corrections = this.db
+      .prepare('SELECT rule_id, COUNT(*) AS n FROM ai_corrections WHERE user_id = ? AND account_id = ? AND at > ? GROUP BY rule_id')
+      .all(userId, accountId, since) as { rule_id: string; n: number }[];
+    const fixed = new Map(corrections.map((c) => [c.rule_id, Number(c.n)]));
+    out.rules = this.listRules(userId, accountId)
+      .map((rule) => ({ ruleId: rule.id, name: rule.name, enabled: rule.enabled, matched: per.get(rule.id)?.matched ?? 0, undone: per.get(rule.id)?.undone ?? 0, corrections: fixed.get(rule.id) ?? 0 }))
+      .sort((a, b) => b.matched - a.matched);
+    const box = this.mailbox(userId, accountId);
+    if (box.connectionId) {
+      const day = new Date(since).toISOString().slice(0, 10);
+      const u = this.db.prepare('SELECT COALESCE(SUM(requests), 0) AS n FROM ai_usage WHERE connection_id = ? AND day > ?').get(box.connectionId, day) as { n: number };
+      out.requests = Number(u.n);
+    }
+    return out;
   }
 
   historyUndo(userId: string, accountId: string, id: number): UndoStep[] | null {

@@ -322,3 +322,21 @@ export interface InvoiceScanStatus {
   error: string | null;
   finishedAt: string | null;
 }
+
+/** What the assistant did in a mailbox over the past days (26.12.24): the History tab's report. */
+export interface AssistantReport {
+  days: number;
+  /** Messages it looked at (new mail and cleanups). */
+  checked: number;
+  /** Of those, ones a rule acted on. */
+  acted: number;
+  /** Actions the owner undid. */
+  undone: number;
+  errors: number;
+  /** The newest few error messages, newest first. */
+  recentErrors: string[];
+  /** Every current rule, with what it did; most matches first. */
+  rules: { ruleId: string; name: string; enabled: boolean; matched: number; undone: number; corrections: number }[];
+  /** AI requests in that time on the mailbox's AI connection (every feature, every mailbox on it). */
+  requests: number;
+}

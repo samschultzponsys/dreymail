@@ -12,6 +12,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 
 ## Planned
 
+- [ ] The assistant report by email once a week (with the daily digest's mail).
 - [ ] Mail merge: a schedule for the sends, and a per-person attachment column.
 - [ ] Remind me if no reply: a list of the messages waiting, to cancel one.
 - [ ] Long-press a message on a phone for the same menu as right-click.
@@ -289,6 +290,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       mailbox's other addresses (replies from the one mail was sent to); search folders by name
       across mailboxes (unreleased).
 - [x] A Files page: mail with attachments from every mailbox, its files a click away (unreleased).
+- [x] An assistant report in History: per rule sorted, undone and moved elsewhere, errors, AI
+      requests, idle and often-undone rules pointed out (unreleased).
 - [x] A command palette (Ctrl+K) for folders, pages and the assistant; remind me if no reply; mail
       merge from a CSV, one message per person (unreleased).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving

@@ -1295,6 +1295,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
 
           {tab === 'cleanup' && <CleanupTab accountId={account.id} folders={folderPaths} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
 
+          {tab === 'history' && <AssistantReportPanel accountId={account.id} onRule={() => setTab('rules')} />}
           {tab === 'history' && (
             <div className="stack">
               {!history.data ? (
@@ -1358,6 +1359,85 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
         </div>
         {body()}
       </div>
+    </div>
+  );
+}
+
+/** What the assistant did in the past week or month, per rule (26.12.24), above the History list. */
+function AssistantReportPanel({ accountId, onRule }: { accountId: string; onRule: () => void }) {
+  const [days, setDays] = useState(7);
+  const q = useQuery({ queryKey: ['ai', 'report', accountId, days], queryFn: () => api.assistantReport(accountId, days), staleTime: 60_000 });
+  const r = q.data;
+  if (!r) return null;
+  const idle = r.rules.filter((x) => x.enabled && x.matched === 0);
+  const shaky = r.rules.filter((x) => x.matched > 0 && (x.undone + x.corrections) / x.matched >= 0.2);
+  return (
+    <div className="report">
+      <div className="row-buttons">
+        <label className="label">Report</label>
+        <div className="segmented">
+          {[7, 30].map((d) => (
+            <button key={d} type="button" className={days === d ? 'on' : ''} onClick={() => setDays(d)} style={{ padding: '4px 10px' }}>
+              {d === 7 ? 'Past week' : 'Past 30 days'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="report-stats">
+        <span>
+          <strong>{r.checked.toLocaleString()}</strong> checked
+        </span>
+        <span>
+          <strong>{r.acted.toLocaleString()}</strong> sorted by a rule
+        </span>
+        <span>
+          <strong>{r.undone.toLocaleString()}</strong> undone
+        </span>
+        <span className={r.errors ? 'report-bad' : ''}>
+          <strong>{r.errors.toLocaleString()}</strong> {r.errors === 1 ? 'error' : 'errors'}
+        </span>
+        <span>
+          <strong>{r.requests.toLocaleString()}</strong> AI requests
+        </span>
+      </div>
+      {r.recentErrors.length > 0 && (
+        <ul className="report-errors">
+          {r.recentErrors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      {r.rules.length > 0 && (
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>Rule</th>
+              <th>Sorted</th>
+              <th>Undone</th>
+              <th>Moved elsewhere</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.rules.map((x) => (
+              <tr key={x.ruleId} className={x.enabled ? '' : 'rule-off'}>
+                <td>{x.name}</td>
+                <td>{x.matched}</td>
+                <td>{x.undone || ''}</td>
+                <td>{x.corrections || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {(idle.length > 0 || shaky.length > 0) && (
+        <div className="hint">
+          {idle.length > 0 && <>Rules that sorted nothing: {idle.map((x) => x.name).join(', ')} (too narrow, or an earlier rule takes their mail). </>}
+          {shaky.length > 0 && <>Often undone or moved elsewhere: {shaky.map((x) => x.name).join(', ')}, worth a look. </>}
+          <button className="link-btn" onClick={onRule}>
+            Open the rules
+          </button>
+        </div>
+      )}
     </div>
   );
 }
