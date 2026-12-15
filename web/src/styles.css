@@ -1038,7 +1038,7 @@ img.account-mark { object-fit: cover; }
 .learning-on { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
 .learning-on > svg { color: var(--accent); }
 
-/* The assistant's additions (26.12.23): matches of a suggestion, answers, invoices, usage, summaries, templates */
+/* The assistant's additions (26.12.24): matches of a suggestion, answers, invoices, usage, summaries, templates */
 .suggest-matches { margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .ask-answer { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .ask-text { white-space: pre-wrap; line-height: 1.5; }
@@ -1063,6 +1063,21 @@ img.account-mark { object-fit: cover; }
 .template-menu { position: absolute; top: 100%; left: 0; z-index: 30; min-width: 260px; max-width: 360px; max-height: 320px; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
 .template-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .template-item .btn { height: 26px; font-size: 12px; }
+.team-panel { margin: 0 16px 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.team-panel.done { opacity: 0.8; }
+.team-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.team-row .input, .team-row select { height: 28px; font-size: 13px; }
+.team-row .btn { height: 28px; font-size: 12.5px; }
+.team-row .grow, .team-note .grow { flex: 1; min-width: 140px; }
+.team-by { font-size: 12px; }
+.team-note { display: flex; align-items: flex-start; gap: 6px; }
+.team-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.alias-account { min-width: 110px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.from-alias { margin-left: 6px; max-width: 45%; }
+.assigned-page .decisions, .files-page .decisions { margin-top: 8px; }
+.files-head { display: flex; align-items: center; gap: 6px; }
+.files-of { list-style: none; margin: 6px 0 0 34px; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.files-of .link-btn { display: inline-flex; align-items: center; gap: 4px; }
 
 /* Codes, unsubscribe, block (DreyMail) */
 .code-chip { margin-top: 4px; cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; letter-spacing: 0.06em; }

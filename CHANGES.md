@@ -24,6 +24,29 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   characters of mail (was 30,000) with room for a longer answer. Files: `server/src/ai/providers.ts`,
   `server/src/ai/engine.ts`, `server/test/aiAnthropic.test.ts` (new), `server/test/mailSuggest.test.ts`.
 
+- **Files page:** mail with attachments from every mailbox (past week, month or year; one mailbox or
+  all; words to look for), each row's files listed to download. Files:
+  `web/src/components/AttachmentsPage.tsx` (new), `web/src/App.tsx`, `web/src/routing.ts`,
+  `web/src/components/Sidebar.tsx`, `web/src/styles.css`.
+- **Shared mailboxes: assign and notes.** Everyone on the server with a mailbox of the same address
+  is its team: under an open message they can assign it to one of them, mark it done, and leave
+  notes only the team sees, kept by the mailbox's address and the message's Message-ID. The
+  **Assigned** page lists what is assigned to you or by you (shown in the sidebar once you share a
+  mailbox). Files: `server/src/team.ts` (new), `server/src/db.ts` (tables `assignments`,
+  `team_notes`, `account_aliases`), `server/src/routes/extras.ts`, `server/src/app.ts`,
+  `shared/types.ts`, `web/src/components/TeamPanel.tsx` (new), `web/src/components/Reader.tsx`,
+  `web/src/App.tsx`, `web/src/routing.ts`, `web/src/components/Sidebar.tsx`, `web/src/api.ts`,
+  `server/test/team.test.ts` (new), `server/test/migrations.test.ts`.
+- **Send from another address of a mailbox.** Settings → Signatures → *Other addresses to send
+  from* lists a mailbox's aliases; the composer offers them next to From and a reply goes from the
+  address the mail was sent to. The server refuses any From address not listed. Files:
+  `server/src/mail/send.ts`, `server/src/routes/api.ts`, `server/src/backup.ts`,
+  `web/src/components/Composer.tsx`, `web/src/replies.ts`, `web/src/sending.ts`,
+  `web/src/components/SettingsDialog.tsx`.
+- **Search folders by name across mailboxes.** *Look in → Folders named* searches every mailbox's
+  folder of that name, a view of one location across all of them (save it as a smart folder).
+  Files: `shared/search.ts`, `server/src/routes/api.ts`, `web/src/components/SearchPanel.tsx`.
+
 - **Suggestions, checked before you accept them.** The flask button on a suggestion lists the inbox
   messages it would take (exact rules: found by the mail server, no AI; rules with instructions: the
   AI is asked about the newest 15 that could fit). **Learn from my folders too** also reads the

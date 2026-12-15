@@ -63,6 +63,7 @@ const TABLES: TableSpec[] = [
   { table: 'ai_corrections', owner: 'user_id' },
   { table: 'ai_invoices', owner: 'user_id' },
   { table: 'templates', owner: 'user_id' },
+  { table: 'account_aliases', where: 'account_id IN (SELECT id FROM accounts WHERE user_id = ?)' },
   { table: 'device_backups', owner: 'user_id' },
 ];
 // Left out on purpose: sign-in (passkeys, identities), this device's push registrations, scheduled

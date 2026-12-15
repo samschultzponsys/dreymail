@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// The API of 26.12.23's additions: asking your mail, summaries, daily digests, invoices, AI usage
+// The API of 26.12.24's additions: asking your mail, summaries, daily digests, invoices, AI usage
 // per feature, and reply templates (filled in by the AI on request).
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -12,12 +12,25 @@ import type { AssistantEngine } from '../ai/engine.js';
 import { AiError } from '../ai/providers.js';
 import type { AssistantStore } from '../ai/store.js';
 import type { Store } from '../db.js';
+import type { Team } from '../team.js';
 import type { Templates } from '../templates.js';
 
 const refSchema = z.object({ accountId: z.string().min(1).max(100), folder: z.string().min(1).max(1000), uid: z.number().int().positive(), uidValidity: z.string().min(1).max(40) });
 
-export function registerExtraRoutes(app: FastifyInstance, deps: { store: Store; ai: AssistantStore; engine: AssistantEngine; features: AiFeatures; templates: Templates }) {
-  const { store, ai, engine, features, templates } = deps;
+export function registerExtraRoutes(
+  app: FastifyInstance,
+  deps: {
+    store: Store;
+    ai: AssistantStore;
+    engine: AssistantEngine;
+    features: AiFeatures;
+    templates: Templates;
+    team: Team;
+    /** Tells a user's open apps something happened (an assignment). */
+    notify?: (userId: string, accountId: string, title: string, body: string) => void;
+  },
+) {
+  const { store, ai, engine, features, templates, team } = deps;
   const bad = (reply: FastifyReply, error: string, code = 400) => reply.code(code).send({ error });
   const owns = (userId: string, accountId: string) => store.listAccounts(userId).some((a) => a.id === accountId);
   /** The signed-in user, if they may use the AI and accepted its notice (else answers). */
@@ -199,5 +212,69 @@ export function registerExtraRoutes(app: FastifyInstance, deps: { store: Store; 
     } catch (err) {
       return failed(reply, err);
     }
+  });
+
+  // ---- teams on a shared mailbox (26.12.24) ------------------------------------------------------
+
+  const msgQuery = z.object({ messageId: z.string().min(1).max(1000) });
+  app.get<P>('/api/team/:accountId', async (req, reply) => {
+    const mailbox = team.mailboxOf(req.user!.id, req.params.accountId);
+    if (!mailbox) return bad(reply, 'Mailbox not found', 404);
+    const q = msgQuery.safeParse(req.query);
+    if (!q.success) return bad(reply, 'Invalid request');
+    return team.state(req.user!.id, mailbox, q.data.messageId);
+  });
+  app.put<P>('/api/team/:accountId/assign', async (req, reply) => {
+    const userId = req.user!.id;
+    const mailbox = team.mailboxOf(userId, req.params.accountId);
+    if (!mailbox) return bad(reply, 'Mailbox not found', 404);
+    const body = z
+      .object({
+        messageId: z.string().min(1).max(1000),
+        assignee: z.string().max(100).nullable(),
+        status: z.enum(['open', 'done']).default('open'),
+        subject: z.string().max(1000).default(''),
+        sender: z.string().max(1000).default(''),
+        folder: z.string().max(1000).default(''),
+        uidValidity: z.string().max(40).default(''),
+        uid: z.number().int().min(0).default(0),
+      })
+      .safeParse(req.body);
+    if (!body.success) return bad(reply, 'Invalid request');
+    const before = team.state(userId, mailbox, body.data.messageId).assignee;
+    if (!team.assign(userId, mailbox, body.data.messageId, body.data)) return bad(reply, "That person doesn't have this mailbox");
+    // The new assignee's open apps hear of it (in their own mailbox of the same address).
+    const to = body.data.assignee;
+    if (to && to !== userId && to !== before) {
+      const theirs = store.listAccounts(to).find((a) => a.email.toLowerCase() === mailbox);
+      const by = req.user!.displayName || req.user!.name || 'Someone';
+      if (theirs) deps.notify?.(to, theirs.id, `${by} assigned you a message`, body.data.subject || '(no subject)');
+    }
+    return team.state(userId, mailbox, body.data.messageId);
+  });
+  app.post<P>('/api/team/:accountId/notes', async (req, reply) => {
+    const mailbox = team.mailboxOf(req.user!.id, req.params.accountId);
+    if (!mailbox) return bad(reply, 'Mailbox not found', 404);
+    const body = z.object({ messageId: z.string().min(1).max(1000), text: z.string().trim().min(1).max(4000) }).safeParse(req.body);
+    if (!body.success) return bad(reply, 'Write a note');
+    team.addNote(req.user!.id, mailbox, body.data.messageId, body.data.text);
+    return team.state(req.user!.id, mailbox, body.data.messageId);
+  });
+  app.delete<{ Params: { accountId: string; id: string }; Querystring: { messageId?: string } }>('/api/team/:accountId/notes/:id', async (req, reply) => {
+    const mailbox = team.mailboxOf(req.user!.id, req.params.accountId);
+    if (!mailbox) return bad(reply, 'Mailbox not found', 404);
+    team.deleteNote(req.user!.id, Number(req.params.id));
+    return team.state(req.user!.id, mailbox, String(req.query.messageId ?? ''));
+  });
+  app.get('/api/team/assigned', async (req) => ({ items: team.assigned(req.user!.id), hasTeam: team.hasTeam(req.user!.id) }));
+
+  // ---- a mailbox's other addresses (26.12.24) -----------------------------------------------------
+
+  app.get('/api/aliases', async (req) => team.aliases(req.user!.id));
+  app.put<P>('/api/aliases/:accountId', async (req, reply) => {
+    const body = z.object({ addresses: z.array(z.string().trim().toLowerCase().email().max(320)).max(50) }).safeParse(req.body);
+    if (!body.success) return bad(reply, 'Enter email addresses');
+    if (!team.setAliases(req.user!.id, req.params.accountId, body.data.addresses)) return bad(reply, 'Mailbox not found', 404);
+    return team.aliases(req.user!.id);
   });
 }

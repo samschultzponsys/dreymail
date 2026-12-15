@@ -92,6 +92,7 @@ import { registerAssistantRoutes } from './routes/assistant.js';
 import { registerExtraRoutes } from './routes/extras.js';
 import { AiFeatures } from './ai/features.js';
 import { Templates } from './templates.js';
+import { Team } from './team.js';
 import { decodeFilters } from '../../shared/search.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerAndroidPushRoutes } from './routes/android.js';
@@ -386,7 +387,7 @@ export async function buildApp(
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
     read: (raw) => textPool.read(raw),
     alsoWatch: () => [...blocklist.users(), ...autoReplies.users()],
-    // The "Flag for follow-up" rule action (26.12.23); followups and reminders are made below.
+    // The "Flag for follow-up" rule action (26.12.24); followups and reminders are made below.
     followUp: (userId, ref, info, due) => {
       followups.set(userId, ref, info.messageId, { subject: info.subject, sender: info.sender }, due);
       reminders.changed(userId);
@@ -620,7 +621,7 @@ export async function buildApp(
   app.addHook('onClose', async () => clearInterval(backupTimer));
   registerAutoReplyRoutes(app, { autoReplies, onChanged: (userId) => assistant.syncWatching(userId) });
   registerAssistantRoutes(app, { store, ai: assistantStore, engine: assistant, client: aiClient, access });
-  // Asking your mail, summaries, digests, invoices, usage and templates (26.12.23).
+  // Asking your mail, summaries, digests, invoices, usage and templates (26.12.24).
   const features = new AiFeatures({
     store,
     ai: assistantStore,
@@ -633,7 +634,15 @@ export async function buildApp(
       return (await mail.listMessages(userId, lists.flat(), null, limit, { text, unread: false, filters: decodeFilters(undefined) })).messages;
     },
   });
-  registerExtraRoutes(app, { store, ai: assistantStore, engine: assistant, features, templates: new Templates(store) });
+  registerExtraRoutes(app, {
+    store,
+    ai: assistantStore,
+    engine: assistant,
+    features,
+    templates: new Templates(store),
+    team: new Team(store),
+    notify: (userId, accountId, title, body) => pool.onEvent(userId, { type: 'notify', accountId, title, body, tag: `assign-${Date.now()}`, url: '/' }),
+  });
   const digestTimer = setInterval(() => void features.digestTick().catch(() => undefined), 5 * 60_000);
   digestTimer.unref?.();
   app.addHook('onClose', async () => clearInterval(digestTimer));

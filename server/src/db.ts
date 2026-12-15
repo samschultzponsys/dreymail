@@ -675,7 +675,7 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     if (!cols.includes('scan_paused_day')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN scan_paused_day TEXT NOT NULL DEFAULT ''");
     if (!cols.includes('pending_new')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN pending_new TEXT NOT NULL DEFAULT ''");
   },
-  // DreyMail 26.12.23: corrections. Mail the assistant sorted that its owner then moved somewhere
+  // DreyMail 26.12.24: corrections. Mail the assistant sorted that its owner then moved somewhere
   // else, so the rule can be fixed.
   `CREATE TABLE IF NOT EXISTS ai_corrections (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -690,7 +690,7 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
      moved_to TEXT NOT NULL
    );
    CREATE INDEX IF NOT EXISTS ai_corrections_account ON ai_corrections(account_id, rule_id);`,
-  // DreyMail 26.12.23: AI requests per feature (the usage page), invoices read from mail, reply
+  // DreyMail 26.12.24: AI requests per feature (the usage page), invoices read from mail, reply
   // templates (your own, or shared with everyone on the server), and each mailbox's daily digest.
   (db) => {
     db.exec(`CREATE TABLE IF NOT EXISTS ai_usage_features (
@@ -738,6 +738,38 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     if (!cols.includes('digest_tz')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN digest_tz TEXT NOT NULL DEFAULT ''");
     if (!cols.includes('digest_last')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN digest_last TEXT NOT NULL DEFAULT ''");
   },
+  // DreyMail 26.12.24: teams on a shared mailbox (everyone on the server with a mailbox of the same
+  // address): who a message is assigned to and notes only the team sees, kept by the mailbox's
+  // address and the message's Message-ID. And a mailbox's other addresses, to reply from.
+  `CREATE TABLE IF NOT EXISTS assignments (
+     mailbox TEXT NOT NULL,
+     message_id TEXT NOT NULL,
+     assignee TEXT REFERENCES users(id) ON DELETE SET NULL,
+     status TEXT NOT NULL DEFAULT 'open',
+     by_user TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     subject TEXT NOT NULL DEFAULT '',
+     sender TEXT NOT NULL DEFAULT '',
+     folder TEXT NOT NULL DEFAULT '',
+     uid_validity TEXT NOT NULL DEFAULT '',
+     uid INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (mailbox, message_id)
+   );
+   CREATE INDEX IF NOT EXISTS assignments_assignee ON assignments(assignee, status);
+   CREATE TABLE IF NOT EXISTS team_notes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     mailbox TEXT NOT NULL,
+     message_id TEXT NOT NULL,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     at INTEGER NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS team_notes_message ON team_notes(mailbox, message_id);
+   CREATE TABLE IF NOT EXISTS account_aliases (
+     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     address TEXT NOT NULL,
+     PRIMARY KEY (account_id, address)
+   );`,
 ];
 
 /** Most devices one user can have notifications on; the oldest subscription is dropped beyond that. */

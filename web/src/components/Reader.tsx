@@ -72,6 +72,7 @@ import type { ConversationRow } from '../../../shared/threads';
 import { DEFAULT_MESSAGE_BUTTONS, type AccountFolders, type AccountView, type AttachmentView, type DomainName, type MessageAction, type MessageButton, type MessageDetail, type MessageRef, type MessageSummary, DEFAULT_MESSAGE_BUTTON_STYLE, type MessageButtonStyle } from '../../../shared/types';
 import { api, ApiError } from '../api';
 import { SummaryButton } from './AssistantExtras';
+import { TeamPanel } from './TeamPanel';
 import type { ResolvedTheme } from '../hooks';
 import { displayName, formatFullDate, formatListDate, formatSize, refKey, toRef } from '../util';
 import { Avatar } from './Avatar';
@@ -224,7 +225,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
     setToggled(new Map());
   }, [key]);
 
-  // Summaries for those who may use the AI assistant and accepted its notice (26.12.23).
+  // Summaries for those who may use the AI assistant and accepted its notice (26.12.24).
   const aiStatus = useQuery({ queryKey: ['ai', 'status'], queryFn: api.assistantStatus, staleTime: 300_000 });
   const aiOn = !!aiStatus.data?.allowed && !!aiStatus.data?.acceptedTerms;
   // The conversation, oldest first. The open message is in it; without a list row it's alone.
@@ -426,6 +427,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
           </h2>
         )}
         {aiOn && items.length > 0 && <SummaryButton key={key} refs={items.map((it) => it.ref)} />}
+        {d?.messageId && <TeamPanel key={`team:${d.accountId}:${d.messageId}`} detail={d} />}
         {(threadOrder === 'newest' ? [...items].reverse() : items).map((it) => {
           const k = refKey(it.ref);
           return (

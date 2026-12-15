@@ -406,6 +406,8 @@ export interface ComposePayload {
   /** S/MIME: sign and/or encrypt (DreyMail 10.6). */
   sign?: boolean;
   encrypt?: boolean;
+  /** Send as another of the mailbox's addresses (26.12.24); its own address when absent. */
+  fromAddress?: string;
 }
 
 export interface SendResult {
@@ -787,7 +789,7 @@ export interface AutoReply {
 
 export type AutoReplyInput = Omit<AutoReply, 'id' | 'createdAt' | 'updatedAt'>;
 
-/** A reply template: your own, or one shared with everyone on the server (26.12.23). */
+/** A reply template: your own, or one shared with everyone on the server (26.12.24). */
 export interface MailTemplate {
   id: string;
   name: string;
@@ -798,4 +800,38 @@ export interface MailTemplate {
   /** Yours to change. */
   mine: boolean;
   owner: string;
+}
+
+/** Someone on a team: everyone on the server with a mailbox of the same address (26.12.24). */
+export interface TeamMember {
+  id: string;
+  name: string;
+}
+
+/** A message's assignment and the team's notes on it (26.12.24). */
+export interface TeamState {
+  team: TeamMember[];
+  assignee: string | null;
+  status: 'open' | 'done';
+  by: string | null;
+  at: string | null;
+  notes: { id: number; userId: string; name: string; text: string; at: string; mine: boolean }[];
+}
+
+/** A message assigned to you (or that you assigned), with where it is. */
+export interface AssignedItem {
+  accountId: string;
+  mailbox: string;
+  messageId: string;
+  subject: string;
+  sender: string;
+  folder: string;
+  uidValidity: string;
+  uid: number;
+  status: 'open' | 'done';
+  assignee: string | null;
+  assigneeName: string;
+  by: string;
+  byName: string;
+  at: string;
 }

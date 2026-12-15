@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// The assistant's additions of 26.12.23: hidden rules, notification actions, corrections, which
+// The assistant's additions of 26.12.24: hidden rules, notification actions, corrections, which
 // messages a rule would take, and suggestions that learn from the owner's folders.
 
 import crypto from 'node:crypto';

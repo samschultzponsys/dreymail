@@ -47,5 +47,6 @@ export function composerFromPayload(p: ComposePayload, files: File[], forwarded:
     replaceDraft: p.replaceDraft,
     answering: p.answering,
     files,
+    ...(p.fromAddress ? { fromAddress: p.fromAddress } : {}),
   };
 }

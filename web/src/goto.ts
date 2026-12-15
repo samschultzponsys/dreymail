@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// Going somewhere in the app from a component that has no access to the router (26.12.23): the
+// Going somewhere in the app from a component that has no access to the router (26.12.24): the
 // answer to a question opening its source message, the command palette opening a folder.
 
 import { buildUrl, HOME } from './routing';

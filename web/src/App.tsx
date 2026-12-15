@@ -106,6 +106,8 @@ const AssistantDialog = lazyPart(() => import('./components/AssistantDialog'), '
 const CalendarDialog = lazyPart(() => import('./components/CalendarDialog'), 'CalendarDialog');
 const ContactsPage = lazyPart(() => import('./components/ContactsPage'), 'ContactsPage');
 const TasksPage = lazyPart(() => import('./components/TasksPage'), 'TasksPage');
+const AssignedPage = lazyPart(() => import('./components/TeamPanel'), 'AssignedPage');
+const AttachmentsPage = lazyPart(() => import('./components/AttachmentsPage'), 'AttachmentsPage');
 
 /** Bottom-left name: the user's chosen name, else their login name with a capital first letter. */
 export function userLabel(me: { name: string; displayName: string; email: string }, full = false): string {
@@ -293,6 +295,8 @@ export function App() {
   const showQuick = !!query && !messagesQ.data && !!quickQ.data && quickQ.data.messages.length > 0;
   const savedSearches = useSavedSearches(loggedIn);
   const assistantStatus = useQuery({ queryKey: ['ai', 'status'], queryFn: api.assistantStatus, enabled: loggedIn, staleTime: 60_000 });
+  // The Assigned page is offered once someone else on this server shares one of your mailboxes (26.12.24).
+  const teamAssigned = useQuery({ queryKey: ['team', 'assigned'], queryFn: api.teamAssigned, enabled: loggedIn, staleTime: 5 * 60_000 });
   const scheduledQ = useScheduled(loggedIn);
   const [showScheduled, setShowScheduled] = useState(false);
   // Where the search at the top sends you (DreyMail 12.1): a contact, a task, an event, a settings tab.
@@ -406,7 +410,7 @@ export function App() {
     });
   }, [go]);
 
-  // Other parts of the app asking to go somewhere (a source of an answer, the command palette; 26.12.23).
+  // Other parts of the app asking to go somewhere (a source of an answer, the command palette; 26.12.24).
   useEffect(() => {
     const onGo = (e: Event) => {
       const url = (e as CustomEvent<string>).detail;
@@ -1027,6 +1031,7 @@ export function App() {
         }}
         calendarActive={!!route.calendar}
         pageActive={route.page ?? null}
+        showAssigned={!!teamAssigned.data?.hasTeam}
         onPage={(page) => {
           const r: Route = { ...HOME, page };
           if (overlay === 'nav') navigate(r, { replace: true });
@@ -1140,6 +1145,8 @@ export function App() {
       {route.calendar && <CalendarDialog key={pageFocus?.event ? pageFocus.n : 'cal'} focus={pageFocus?.event} accounts={accounts} onNav={() => openOverlay('nav')} />}
       {route.page === 'contacts' && <ContactsPage key={pageFocus?.contact ? pageFocus.n : 'contacts'} focus={pageFocus?.contact} accounts={accounts} onNav={() => openOverlay('nav')} onWrite={(to) => composeMailto(`mailto:${encodeURIComponent(to)}`)} />}
       {route.page === 'tasks' && <TasksPage key={pageFocus?.task ? pageFocus.n : 'tasks'} focus={pageFocus?.task} accounts={accounts} onNav={() => openOverlay('nav')} />}
+      {route.page === 'assigned' && <AssignedPage onNav={() => openOverlay('nav')} />}
+      {route.page === 'attachments' && <AttachmentsPage accounts={accounts} onNav={() => openOverlay('nav')} />}
       </Suspense>
       <Reader
         openRef={readerRef}

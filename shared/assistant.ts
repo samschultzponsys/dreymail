@@ -26,11 +26,11 @@ export type RuleAction =
   | { type: 'unsubscribe' }
   /** An Outlook category (Outlook / Microsoft 365 mailboxes; a label elsewhere) (9.8). */
   | { type: 'category'; name: string }
-  /** A follow-up flag due in `days` days (0 = no due date), with its reminder (26.12.23). */
+  /** A follow-up flag due in `days` days (0 = no due date), with its reminder (26.12.24). */
   | { type: 'followUp'; days: number }
-  /** Notify about it even when another action moves it out of the inbox (26.12.23). */
+  /** Notify about it even when another action moves it out of the inbox (26.12.24). */
   | { type: 'notify' }
-  /** No notification for it, though it stays in the inbox (26.12.23). */
+  /** No notification for it, though it stays in the inbox (26.12.24). */
   | { type: 'silence' };
 
 export const RULE_ACTION_LABELS: Record<RuleAction['type'], string> = {
@@ -200,7 +200,7 @@ export interface SenderGroup {
   unsubscribe: UnsubscribeOptions | null;
 }
 
-/** Mail the assistant sorted that its owner then moved elsewhere, per rule (26.12.23). */
+/** Mail the assistant sorted that its owner then moved elsewhere, per rule (26.12.24). */
 export interface RuleCorrections {
   ruleId: string;
   ruleName: string;
@@ -208,7 +208,7 @@ export interface RuleCorrections {
   items: { at: string; from: string; subject: string; sortedTo: string; movedTo: string }[];
 }
 
-/** Which inbox messages a rule (or a suggested one) would take (26.12.23). */
+/** Which inbox messages a rule (or a suggested one) would take (26.12.24). */
 export interface RuleMatches {
   /** Messages whose exact conditions fit (all of them, not only those shown). */
   candidates: number;
@@ -220,7 +220,7 @@ export interface RuleMatches {
 const within = (later: string | undefined, earlier: string | undefined) => !earlier || (!!later && later.toLowerCase().includes(earlier.trim().toLowerCase()));
 
 /**
- * Rules that can never apply because an earlier rule takes all their mail first (26.12.23): an
+ * Rules that can never apply because an earlier rule takes all their mail first (26.12.24): an
  * enabled earlier rule on exact conditions only, whose conditions every message of the later rule
  * also meets. Returns the later rule's id → the earlier rule.
  */
@@ -239,7 +239,7 @@ export function hiddenRules(rules: AssistantRule[]): Map<string, AssistantRule> 
   return out;
 }
 
-// ---- AI features beyond sorting (26.12.23) ---------------------------------------------------
+// ---- AI features beyond sorting (26.12.24) ---------------------------------------------------
 
 /** What an AI request was for, on the usage page. */
 export type AiFeature = 'sort' | 'learning' | 'suggest' | 'reply' | 'ask' | 'digest' | 'invoices' | 'summary' | 'template';

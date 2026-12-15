@@ -120,7 +120,7 @@ export function passing(err: unknown): boolean {
 }
 
 /**
- * A message a rule handled still gets a notification (26.12.23): it stays in the inbox and the rule
+ * A message a rule handled still gets a notification (26.12.24): it stays in the inbox and the rule
  * doesn't say "Don't notify me", or the rule says "Notify me anyway".
  */
 export function notifies(actions: RuleAction[]): boolean {
@@ -149,7 +149,7 @@ export class AssistantEngine {
         /** Outlook / Microsoft 365: put a category on the message (by its Message-ID); false where there are none. */
         category(userId: string, accountId: string, messageId: string, name: string): Promise<boolean>;
       };
-      /** A follow-up flag with its reminder (the "Flag for follow-up" action, 26.12.23). */
+      /** A follow-up flag with its reminder (the "Flag for follow-up" action, 26.12.24). */
       followUp?: (userId: string, ref: MessageRef, info: { messageId: string; subject: string; sender: string }, due: number | null) => void;
       /** Users whose inboxes are watched for other reasons (blocked senders). */
       alsoWatch?: () => string[];
@@ -292,7 +292,7 @@ export class AssistantEngine {
   }
 
   /**
-   * One AI request for a feature beyond sorting (26.12.23): within the connection's daily limit and
+   * One AI request for a feature beyond sorting (26.12.24): within the connection's daily limit and
    * pace, counted for that feature.
    */
   async askAi<T>(connection: StoredConnection, feature: AiFeature, req: { system: string; user: string; schema: z.ZodType<T>; maxTokens?: number }): Promise<T> {
@@ -305,7 +305,7 @@ export class AssistantEngine {
   }
 
   /**
-   * The AI connection to use for a user's request about a mailbox (26.12.23): the mailbox's own,
+   * The AI connection to use for a user's request about a mailbox (26.12.24): the mailbox's own,
    * else that of another of their mailboxes, else the first they may use. Null: none.
    */
   connectionFor(userId: string, accountId?: string): StoredConnection | null {
@@ -678,7 +678,7 @@ export class AssistantEngine {
     const settings = this.deps.ai.mailbox(userId, accountId);
     const connection = settings.connectionId ? this.deps.ai.connection(userId, settings.connectionId, true) : null;
     if (!connection) throw new AiError('Choose an AI connection for this mailbox first');
-    // Only some rules (26.12.23): the ones just added, over mail an earlier cleanup already checked.
+    // Only some rules (26.12.24): the ones just added, over mail an earlier cleanup already checked.
     const rules = this.deps.ai.listRules(userId, accountId).filter((r) => !ruleIds || ruleIds.includes(r.id));
     if (!rules.some((r) => r.enabled)) throw new AiError(ruleIds ? 'Those rules are gone or switched off' : 'Add a rule first');
     const job: ScanStatus & { stop: boolean } = { running: true, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: new Date().toISOString(), finishedAt: null, stop: false };
@@ -848,7 +848,7 @@ export class AssistantEngine {
   /** Something the user did in DreyMail during learning (archive, delete, move, read, star). */
   async observeAction(userId: string, accountId: string, folder: string, uids: number[], action: MessageAction) {
     if (uids.length === 0) return;
-    // Mail the assistant sorted, moved somewhere else by its owner: noted against the rule (26.12.23).
+    // Mail the assistant sorted, moved somewhere else by its owner: noted against the rule (26.12.24).
     if (action.type === 'move' || action.type === 'archive' || action.type === 'notJunk') {
       const movedTo = action.type === 'move' ? action.destination : action.type === 'notJunk' ? 'INBOX' : 'Archive';
       for (const uid of uids) {
@@ -1009,7 +1009,7 @@ export class AssistantEngine {
           job.read = Math.min(uids.length, i + batch.length);
         }
         if (job.stop) return;
-        // The owner's own folders (26.12.23): how they already file mail, headers only, the newest of each.
+        // The owner's own folders (26.12.24): how they already file mail, headers only, the newest of each.
         if (fromFolders) {
           const own = (await this.deps.pool.folders(userId, accountId).catch(() => []))
             .filter((f) => !f.specialUse && !f.flags?.has('\\Noselect') && f.path.toUpperCase() !== 'INBOX' && !/^\[gmail\]/i.test(f.path))
@@ -1185,7 +1185,7 @@ export class AssistantEngine {
   }
 
   /**
-   * Which inbox messages a rule would take (26.12.23), newest first, without doing anything: the
+   * Which inbox messages a rule would take (26.12.24), newest first, without doing anything: the
    * mail server finds those meeting its exact conditions; for a rule with instructions the AI is
    * asked about the newest of them (at most `aiLimit` requests).
    */

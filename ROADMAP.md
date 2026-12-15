@@ -284,6 +284,10 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Ask your mail (answers with their sources), Summarize a message or conversation, a daily
       digest per mailbox, invoices read into a table with CSV, AI usage per feature (unreleased).
 - [x] Reply templates, own or shared, filled in by the AI from the message answered (unreleased).
+- [x] Shared mailboxes: assign a message, mark it done, team notes, the Assigned page; send from a
+      mailbox's other addresses (replies from the one mail was sent to); search folders by name
+      across mailboxes (unreleased).
+- [x] A Files page: mail with attachments from every mailbox, its files a click away (unreleased).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,

@@ -37,6 +37,7 @@
 // Modified by samschultzponsys, 2026-11-30: Show original (message source and .eml download).
 // Modified by samschultzponsys, 2026-12-02: attachment size errors name the limit, also for one file over it; /api/me tells the composer the limit.
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the AI assistant has sorted it.
+// Modified by samschultzponsys, 2026-12-15: replies from another of the mailbox's addresses; views of folders by name across mailboxes; the attachments page.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -56,7 +57,7 @@ import { MAIL_PROVIDERS, MICROSOFT_DOMAINS } from '../../../shared/mailProviders
 const PUBLIC_MAIL_DOMAINS = new Set([...MAIL_PROVIDERS.flatMap((p) => p.domains), ...MICROSOFT_DOMAINS]);
 /** gmail.com, outlook.com, yahoo.com…: shared by everyone. */
 const isPublicMailDomain = (d: string) => PUBLIC_MAIL_DOMAINS.has(d) || isFreemail(d);
-import { decodeFilters, normalizeFilters } from '../../../shared/search.js';
+import { decodeFilters, folderNamed, normalizeFilters } from '../../../shared/search.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AccountInput, ActionResult, ComposePayload, Me, MessageAction, MessageRef, MessageSummary, OriginalMessage, VersionInfo } from '../../../shared/types.js';
@@ -216,6 +217,7 @@ const composeSchema = z.object({
   readReceipt: z.boolean().optional(),
   sign: z.boolean().optional(),
   encrypt: z.boolean().optional(),
+  fromAddress: z.string().trim().toLowerCase().email().max(320).optional(),
 });
 
 // ---- helpers ------------------------------------------------------------------
@@ -874,6 +876,15 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
       if (q.accountId && where === 'folder') {
         requireAccount(userId, q.accountId);
         sources = [{ accountId: q.accountId, folder: q.folder || 'INBOX' }];
+      } else if (where === 'named' && filters.folderName) {
+        // Every (picked) mailbox's folder of that name (26.12.24): e.g. "Oak Ave" across all mailboxes.
+        const lists = await Promise.all(
+          picked.map(async (accountId) => {
+            const f = await mail.listFolders(userId, accountId).catch(() => null);
+            return (f?.folders ?? []).filter((x) => x.selectable && folderNamed(x.path, x.delimiter ?? '/', filters.folderName!)).map((x) => ({ accountId, folder: x.path }));
+          }),
+        );
+        sources = lists.flat();
       } else if (where === 'all') {
         // All mail: each account's folders (Gmail's All Mail alone, where there is one).
         const lists = await Promise.all(picked.map(async (accountId) => (await mail.allMailFolders(userId, accountId).catch(() => ['INBOX'])).map((folder) => ({ accountId, folder }))));

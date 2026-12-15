@@ -340,7 +340,7 @@ function SuggestionList({
   onChange: (items: RuleSuggestion[]) => void;
   folders: string[];
   onRules: (r: AssistantRule[]) => void;
-  /** Ids of rules added from here (26.12.23). */
+  /** Ids of rules added from here (26.12.24). */
   onAdded?: (ids: string[]) => void;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
@@ -710,7 +710,7 @@ function CleanupTab({
     refetchInterval: (q) => (q.state.data?.running ? 1500 : false),
   });
   const [senders, setSenders] = useState<SenderGroup[] | null>(null);
-  /** Senders ticked for unsubscribing in one go (26.12.23). */
+  /** Senders ticked for unsubscribing in one go (26.12.24). */
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -925,7 +925,7 @@ function CleanupTab({
   );
 }
 
-/** Mail the assistant sorted that you then moved elsewhere, per rule, so the rule can be fixed (26.12.23). */
+/** Mail the assistant sorted that you then moved elsewhere, per rule, so the rule can be fixed (26.12.24). */
 function Corrections({ accountId, rules, onEdit }: { accountId: string; rules: AssistantRule[]; onEdit: (r: AssistantRule) => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['ai', 'corrections', accountId], queryFn: () => api.assistantCorrections(accountId) });
@@ -968,7 +968,7 @@ function Corrections({ accountId, rules, onEdit }: { accountId: string; rules: A
   );
 }
 
-/** Rules out and in (26.12.23): a file to keep or share, a file to add from, or a copy into another mailbox. */
+/** Rules out and in (26.12.24): a file to keep or share, a file to add from, or a copy into another mailbox. */
 function RulesTransfer({ account, rules, onRules }: { account: AccountView; rules: AssistantRule[]; onRules: (r: AssistantRule[]) => void }) {
   const accounts = useAccounts();
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);

@@ -83,6 +83,7 @@ export function SearchPanel({ filters, inFolder, accounts, onApply, onClose }: P
     { value: 'folder', label: inFolder ? 'This folder' : 'Inboxes' },
     ...(inFolder ? [{ value: 'inboxes' as const, label: 'All inboxes' }] : []),
     { value: 'all', label: 'All mail' },
+    { value: 'named', label: 'Folders named' },
   ];
 
   const toggle = (k: 'attachment' | 'flagged' | 'answered', label: string, icon: React.ReactNode) => (
@@ -109,6 +110,18 @@ export function SearchPanel({ filters, inFolder, accounts, onApply, onClose }: P
           ))}
         </div>
       </div>
+      {where === 'named' && (
+        <div className="sp-row">
+          <span className="sp-label">Folder</span>
+          <input
+            className="input"
+            value={f.folderName ?? ''}
+            maxLength={200}
+            placeholder="e.g. Oak Ave, or Locations/Oak Ave: that folder in every mailbox"
+            onChange={(e) => set('folderName', e.target.value)}
+          />
+        </div>
+      )}
       {showAccounts && (
         <div className="sp-row">
           <span className="sp-label">Accounts</span>

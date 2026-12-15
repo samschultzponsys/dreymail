@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// The AI beyond sorting (26.12.23): ask your mail, invoices, the daily digest setting, AI usage
+// The AI beyond sorting (26.12.24): ask your mail, invoices, the daily digest setting, AI usage
 // per feature, a summary of a message or conversation, and reply templates.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -359,7 +359,7 @@ export function UsagePanel() {
           </div>
         );
       })}
-      <div className="hint">Counted per feature since 26.12.23. Tokens are what the AI service reported; your provider's bill is the final word.</div>
+      <div className="hint">Counted per feature since 26.12.24. Tokens are what the AI service reported; your provider's bill is the final word.</div>
     </div>
   );
 }

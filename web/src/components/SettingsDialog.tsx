@@ -44,7 +44,7 @@
 // Modified by samschultzponsys, 2026-11-25: This device → show your mail list at once when DreyMail starts.
 // Modified by samschultzponsys, 2026-12-14: This device: Keep recent mail on this device (lists and messages; on by default in the app).
 // Modified by samschultzponsys, 2026-12-15: This device: the action wheel.
-// Modified by samschultzponsys, 2026-12-15: reply templates; AI usage per feature.
+// Modified by samschultzponsys, 2026-12-15: reply templates; AI usage per feature; other addresses to send from.
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -64,6 +64,7 @@ import { WritingSettings } from './WritingSettings';
 import { ProfilePicture } from './UserPicture';
 import { AiConnections } from './AiConnections';
 import { TemplatesSettings, UsagePanel } from './AssistantExtras';
+import { FromAddresses } from './TeamPanel';
 import { SourceLink } from './SourceLink';
 import { Passkeys } from './Passkeys';
 import { SingleSignOn } from './SingleSignOn';
@@ -320,6 +321,7 @@ export function SettingsDialog({ me, onClose, initialTab = null }: { me: Me; onC
           {tab === 'ai' && <AiConnections accounts={myAccounts.data ?? []} canShare={!!aiStatus.data?.canShare} />}
           {tab === 'ai' && <UsagePanel />}
           {tab === 'signatures' && <SignaturesSettings />}
+          {tab === 'signatures' && <FromAddresses accounts={myAccounts.data ?? []} />}
           {tab === 'templates' && <TemplatesSettings />}
           {tab === 'autoreplies' && <AutoRepliesSettings />}
           {tab === 'device' && <ThisDevice prefs={v} save={save} />}

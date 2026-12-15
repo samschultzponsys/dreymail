@@ -412,6 +412,19 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   message; **Fill in with AI** fills its blanks from the message you're answering and leaves any it
   can't (it never makes up prices, dates or names). A template's subject is used when the message
   has none yet.
+- **Send from another address of a mailbox.** List a mailbox's aliases (orders@ and info@ arriving
+  in one inbox) in Settings → Signatures → *Other addresses to send from*; the composer offers them
+  next to From, and a reply goes from the address the mail was sent to. The server only sends as
+  an address listed there (your mail service must allow it too).
+- **Files page** (the paperclip in the sidebar): mail with attachments from every mailbox, newest
+  first, for the past week, month or year, one mailbox or all, with words to look for. The paperclip
+  on a row lists its files to download; the subject opens the message.
+- **Shared mailboxes: assign and notes.** When several people on the server add the same mailbox
+  (each manager adds orders@restaurant.example), they are its team. Under an open message they can
+  **assign** it to one of them, mark it **done**, and leave **notes** only the team sees (the
+  sender never does). It is kept by the message's Message-ID, so it follows the message wherever
+  it's moved. The **Assigned** page (in the sidebar once you share a mailbox) lists what's assigned
+  to you, or by you.
 - **Attached pictures** (PNG, JPEG, GIF, WebP, AVIF, BMP) open with a click in an image viewer:
   arrows or ← → between the pictures of a message, Download, Esc to close. The arrow at the end of
   their chip downloads straight away. Other files, and SVG pictures (which can carry scripts),
@@ -438,8 +451,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   a plain-text body are taken from a link, and nothing is sent until you press Send.
 - Search without query syntax. Type words in the search box, or open the filter panel (the
   sliders button) and pick what you want:
-  - **Look in:** this folder, all inboxes, or all mail (Gmail's All Mail; on other servers, every
-    folder except Trash, Junk, Drafts and Snoozed).
+  - **Look in:** this folder, all inboxes, all mail (Gmail's All Mail; on other servers, every
+    folder except Trash, Junk, Drafts and Snoozed), or **folders named** something: every
+    mailbox's folder of that name ("Main Street" finds `Locations/Main Street` in each mailbox), a
+    view of one location across all your mailboxes that you can save as a smart folder.
   - **Accounts:** one or several, by their colors.
   - **From and To,** with suggestions from people you've written to.
   - **Subject has** and **Message has.**

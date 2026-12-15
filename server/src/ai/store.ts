@@ -174,7 +174,7 @@ export class AssistantStore {
          ON CONFLICT (connection_id, day) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`,
       )
       .run(connectionId, today(), inputTokens, outputTokens);
-    // Per feature too, for the usage page (26.12.23).
+    // Per feature too, for the usage page (26.12.24).
     this.db
       .prepare(
         `INSERT INTO ai_usage_features (connection_id, day, feature, requests, input_tokens, output_tokens) VALUES (?, ?, ?, 1, ?, ?)
@@ -193,7 +193,7 @@ export class AssistantStore {
     return rows.map((r) => ({ connectionId: r.connection_id, day: r.day, feature: r.feature as AiFeature, requests: r.requests, inputTokens: r.input_tokens, outputTokens: r.output_tokens }));
   }
 
-  // ---- daily digests (26.12.23) --------------------------------------------------------------
+  // ---- daily digests (26.12.24) --------------------------------------------------------------
 
   digest(userId: string, accountId: string): DigestSettings {
     const r = this.db.prepare('SELECT digest_hour, digest_tz, digest_last FROM ai_mailboxes WHERE account_id = ? AND user_id = ?').get(accountId, userId) as
@@ -218,7 +218,7 @@ export class AssistantStore {
     );
   }
 
-  // ---- invoices (26.12.23) ---------------------------------------------------------------------
+  // ---- invoices (26.12.24) ---------------------------------------------------------------------
 
   hasInvoice(accountId: string, messageId: string): boolean {
     return !!this.db.prepare('SELECT 1 FROM ai_invoices WHERE account_id = ? AND message_id = ?').get(accountId, messageId);
@@ -528,7 +528,7 @@ export class AssistantStore {
     this.db.prepare('UPDATE ai_history SET undone = 1 WHERE id = ?').run(id);
   }
 
-  // ---- corrections (26.12.23) --------------------------------------------------------------
+  // ---- corrections (26.12.24) --------------------------------------------------------------
 
   /**
    * The newest sorting (in the last 30 days) that left a message in `folder` with UID `uid`: what

@@ -85,6 +85,10 @@ export interface ComposerInit {
    * and typing slow (the spell checker read all of it). "•••" puts it into the editor to change.
    */
   quote?: string;
+  /** The addresses the message answered was sent to (26.12.24): the From address defaults to the one of them that is this mailbox's. */
+  sentTo?: string[];
+  /** Send from another address of the mailbox (26.12.24), e.g. orders@ on the info@ mailbox. */
+  fromAddress?: string;
 }
 
 /** defaultParagraphSeparator is set once per page (26.12). */
@@ -126,6 +130,15 @@ interface Props {
 
 export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, undoSeconds = 0, onReopen, onScheduled }: Props) {
   const [accountId, setAccountId] = useState(init.accountId);
+  // The mailbox's other addresses (Settings → Writing): the reply goes from the one the mail was sent to.
+  const aliasesQ = useQuery({ queryKey: ['aliases'], queryFn: api.aliases, staleTime: 5 * 60_000 });
+  const aliases = aliasesQ.data?.[accountId] ?? [];
+  const [fromAddress, setFromAddress] = useState(init.fromAddress ?? '');
+  const [fromTouched, setFromTouched] = useState(!!init.fromAddress);
+  useEffect(() => {
+    if (fromTouched) return;
+    setFromAddress(aliases.find((x) => init.sentTo?.includes(x)) ?? '');
+  }, [aliasesQ.data, accountId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [to, setTo] = useState(init.to);
   const [cc, setCc] = useState(init.cc);
   const [bcc, setBcc] = useState(init.bcc);
@@ -158,7 +171,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [busy, setBusy] = useState<'send' | 'draft' | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const attachList = useRef<HTMLDivElement>(null);
-  /** A template's text at the top of the message (above the signature), its subject if there is none yet (26.12.23). */
+  /** A template's text at the top of the message (above the signature), its subject if there is none yet (26.12.24). */
   const insertTemplate = (text: string, templateSubject: string) => {
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const html = text
@@ -276,6 +289,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     answering: init.answering,
     importance,
     readReceipt,
+    ...(fromAddress && aliases.includes(fromAddress) ? { fromAddress } : {}),
     ...(hasCert && sign ? { sign: true } : {}),
     ...(hasCert && encrypt ? { encrypt: true } : {}),
   });
@@ -296,6 +310,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     files,
     importance,
     readReceipt,
+    fromAddress: fromAddress || undefined,
   });
 
   const uploadBytes = files.reduce((n, f) => n + f.size, 0);
@@ -497,6 +512,25 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
             </option>
           ))}
         </select>
+        {aliases.length > 0 && (
+          <select
+            className="from-alias"
+            value={fromAddress}
+            aria-label="From address"
+            title="Which of this mailbox's addresses the message is from"
+            onChange={(e) => {
+              setFromTouched(true);
+              setFromAddress(e.target.value);
+            }}
+          >
+            <option value="">{accounts.find((a) => a.id === accountId)?.email ?? 'Mailbox address'}</option>
+            {aliases.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <AddressField
         label="To"

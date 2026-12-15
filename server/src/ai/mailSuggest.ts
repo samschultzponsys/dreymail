@@ -21,7 +21,7 @@ export interface MailItem {
   subject: string;
   /** The start of the text ('' when the mailbox's accuracy is headers only). */
   snippet: string;
-  /** Read from a folder of the owner's, where they filed it themselves (not the inbox) (26.12.23). */
+  /** Read from a folder of the owner's, where they filed it themselves (not the inbox) (26.12.24). */
   folder?: string;
 }
 

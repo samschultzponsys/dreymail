@@ -396,7 +396,7 @@ export function registerAssistantRoutes(
     return engine.mailSuggestStatus(user.id, req.params.accountId);
   });
 
-  /** Which inbox messages a rule (or a suggested one) would take, without doing anything (26.12.23). */
+  /** Which inbox messages a rule (or a suggested one) would take, without doing anything (26.12.24). */
   app.post<P>('/api/assistant/mailbox/:accountId/matches', async (req, reply) => {
     const user = mailbox(req, reply);
     if (!user) return reply;
@@ -410,7 +410,7 @@ export function registerAssistantRoutes(
     }
   });
 
-  /** Mail the assistant sorted that you moved elsewhere afterwards, per rule (26.12.23). */
+  /** Mail the assistant sorted that you moved elsewhere afterwards, per rule (26.12.24). */
   app.get<P>('/api/assistant/mailbox/:accountId/corrections', async (req, reply) => {
     const user = mailbox(req, reply);
     return user ? ai.corrections(user.id, req.params.accountId) : reply;
@@ -441,7 +441,7 @@ export function registerAssistantRoutes(
     if (!user) return reply;
     if (needsTerms(user.id, reply)) return reply;
     // restart: from the newest message again, instead of going on where the last run stopped (26.12.12).
-    // ruleIds: only these rules, from the newest message (the rules just added, 26.12.23).
+    // ruleIds: only these rules, from the newest message (the rules just added, 26.12.24).
     const body = z.object({ limit: z.number().int().min(1).max(5000), restart: z.boolean().optional(), ruleIds: z.array(z.string().max(100)).max(200).optional() }).safeParse(req.body);
     if (!body.success) return bad(reply, 'Invalid request');
     try {

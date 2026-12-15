@@ -6,12 +6,14 @@
  * in saved searches, so every value is checked here, on both sides, before use.
  */
 
-export type SearchWhere = 'folder' | 'inboxes' | 'all';
+export type SearchWhere = 'folder' | 'inboxes' | 'all' | 'named';
 export type DatePreset = 'today' | 'week' | 'month' | 'year' | 'custom';
 
 export interface SearchFilters {
-  /** Where to look: the open folder (default), every inbox, or all mail. */
+  /** Where to look: the open folder (default), every inbox, all mail, or folders of one name (26.12.24). */
   where?: SearchWhere;
+  /** With where 'named': every mailbox's folder of this name, e.g. "Oak Ave" or "Locations/Oak Ave". */
+  folderName?: string;
   /** Only these accounts (with `where` inboxes/all, or in the unified view). Empty = all. */
   accounts?: string[];
   from?: string;
@@ -44,7 +46,7 @@ export interface SavedSearch {
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const WHERE: SearchWhere[] = ['folder', 'inboxes', 'all'];
+const WHERE: SearchWhere[] = ['folder', 'inboxes', 'all', 'named'];
 const DATES: DatePreset[] = ['today', 'week', 'month', 'year', 'custom'];
 export const SIZE_CHOICES = [1, 5, 10, 25];
 
@@ -67,6 +69,11 @@ export function normalizeFilters(raw: unknown): SearchFilters {
   if (Array.isArray(r.accounts)) {
     const ids = [...new Set(r.accounts.filter((a): a is string => typeof a === 'string' && ID_RE.test(a)))].slice(0, 50);
     if (ids.length) f.accounts = ids;
+  }
+  if (f.where === 'named') {
+    const name = str(r.folderName);
+    if (name) f.folderName = name;
+    else delete f.where;
   }
   for (const k of ['from', 'to', 'subject', 'body'] as const) {
     const s = str(r[k]);
@@ -93,7 +100,7 @@ export function hasFilters(f: SearchFilters): boolean {
 
 /** Filters that narrow the results (where/accounts only say where to look). */
 export function filterCount(f: SearchFilters): number {
-  return Object.keys(f).filter((k) => k !== 'where' && k !== 'accounts' && k !== 'since' && k !== 'until').length;
+  return Object.keys(f).filter((k) => k !== 'where' && k !== 'accounts' && k !== 'since' && k !== 'until' && k !== 'folderName').length;
 }
 
 /** For the URL: compact, stable JSON, or '' when there are no filters. */
@@ -202,4 +209,12 @@ export function withScope(f: SearchFilters, scope: SearchScope, accountId: strin
 export function withoutScope(f: SearchFilters): SearchFilters {
   const { where: _w, accounts: _a, ...rest } = f;
   return rest;
+}
+
+/** A folder path matches a folder name (case-insensitive): the whole path, or its last parts (26.12.24). */
+export function folderNamed(path: string, delimiter: string, name: string): boolean {
+  const want = name.trim().toLowerCase().split(/[/.]/).filter(Boolean);
+  const parts = path.toLowerCase().split(delimiter || '/').filter(Boolean);
+  if (!want.length || want.length > parts.length) return false;
+  return want.every((w, i) => parts[parts.length - want.length + i] === w);
 }

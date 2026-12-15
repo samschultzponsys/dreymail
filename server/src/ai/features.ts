@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// The AI beyond sorting (26.12.23): ask a question of your mail, a summary of a message or
+// The AI beyond sorting (26.12.24): ask a question of your mail, a summary of a message or
 // conversation, a daily digest per mailbox (an email in its inbox, so every mail app shows it),
 // invoices and receipts read into a table, and reply templates filled in from the message being
 // answered. Each request goes through the assistant engine, within the connection's daily limit

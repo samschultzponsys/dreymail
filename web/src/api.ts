@@ -57,7 +57,7 @@ export interface RolesView {
   roles: Role[];
   defaultRole: string;
 }
-import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MailTemplate, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
+import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MailTemplate, TeamState, AssignedItem, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
 import { GATEWAY_STATUS, OfflineError, confirmOffline, setOffline } from './offline';
 
 export class ApiError extends Error {
@@ -276,7 +276,7 @@ export const api = {
   assistantSuggest: (accountId: string) => request<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`),
   assistantMailSuggest: (accountId: string) => request<MailSuggestStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`),
   assistantStartMailSuggest: (accountId: string, limit: number, focus: string, folders = false) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`, { limit, focus, folders }),
-  /** Which inbox messages a rule would take (26.12.23). */
+  /** Which inbox messages a rule would take (26.12.24). */
   assistantMatches: (accountId: string, rule: RuleInput) => request<RuleMatches>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/matches`, rule),
   assistantCorrections: (accountId: string) => request<RuleCorrections[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/corrections`),
   assistantDismissCorrections: (accountId: string, ruleId: string) => request<RuleCorrections[]>('DELETE', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/corrections/${encodeURIComponent(ruleId)}`),
@@ -292,7 +292,7 @@ export const api = {
   assistantSenders: (accountId: string, limit: number) => request<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`),
   assistantArchiveSender: (accountId: string, address: string) => request<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }),
   assistantUnsubscribe: (accountId: string, oneClick: string) => request<{ ok: true }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/unsubscribe`, { oneClick }),
-  // ---- AI features beyond sorting, and templates (26.12.23) ----
+  // ---- AI features beyond sorting, and templates (26.12.24) ----
   assistantAsk: (question: string, accountId?: string) => request<AskAnswer>('POST', '/api/assistant/ask', { question, ...(accountId ? { accountId } : {}) }),
   assistantSummarize: (refs: MessageRef[]) => request<MailSummary>('POST', '/api/assistant/summarize', { refs }),
   assistantDigest: (accountId: string) => request<DigestSettings>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest`),
@@ -308,6 +308,14 @@ export const api = {
   saveTemplate: (id: string | null, t: { name: string; subject: string; body: string; shared: boolean }) => request<MailTemplate[]>(id ? 'PUT' : 'POST', `/api/templates${id ? `/${encodeURIComponent(id)}` : ''}`, t),
   deleteTemplate: (id: string) => request<MailTemplate[]>('DELETE', `/api/templates/${encodeURIComponent(id)}`),
   fillTemplate: (accountId: string, body: string, ref: MessageRef | null, note = '') => request<{ text: string }>('POST', '/api/templates/fill', { accountId, body, ref, note }),
+  teamState: (accountId: string, messageId: string) => request<TeamState>('GET', `/api/team/${encodeURIComponent(accountId)}?messageId=${encodeURIComponent(messageId)}`),
+  teamAssign: (accountId: string, body: { messageId: string; assignee: string | null; status: 'open' | 'done'; subject: string; sender: string; folder: string; uidValidity: string; uid: number }) =>
+    request<TeamState>('PUT', `/api/team/${encodeURIComponent(accountId)}/assign`, body),
+  teamNote: (accountId: string, messageId: string, text: string) => request<TeamState>('POST', `/api/team/${encodeURIComponent(accountId)}/notes`, { messageId, text }),
+  teamDeleteNote: (accountId: string, messageId: string, id: number) => request<TeamState>('DELETE', `/api/team/${encodeURIComponent(accountId)}/notes/${id}?messageId=${encodeURIComponent(messageId)}`),
+  teamAssigned: () => request<{ items: AssignedItem[]; hasTeam: boolean }>('GET', '/api/team/assigned'),
+  aliases: () => request<Record<string, string[]>>('GET', '/api/aliases'),
+  setAliases: (accountId: string, addresses: string[]) => request<Record<string, string[]>>('PUT', `/api/aliases/${encodeURIComponent(accountId)}`, { addresses }),
   assistantHistory: (accountId: string) => request<HistoryEntry[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history`),
   assistantUndo: (accountId: string, id: number) => request<HistoryEntry[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history/${id}/undo`),
 

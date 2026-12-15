@@ -3,6 +3,7 @@
 // Modified by samschultzponsys, 2026-11-15: search filters (f) and messages opened from another folder (of).
 // Modified by samschultzponsys, 2026-11-17: the calendar page (/calendar).
 // Modified by samschultzponsys, 2026-11-18: the contacts and tasks pages (/contacts, /tasks).
+// Modified by samschultzponsys, 2026-12-15: the assigned and attachments pages (/assigned, /attachments).
 // Modified by samschultzponsys, 2026-11-19: the Android Back button stays within the mailbox you are in.
 
 import { decodeFilters, encodeFilters, type SearchFilters } from '../../shared/search';
@@ -43,9 +44,12 @@ export interface Route {
   open: OpenMessage | null;
   /** The calendar page instead of mail (DreyMail). */
   calendar?: boolean;
-  /** The contacts or tasks page instead of mail (DreyMail 10.4). */
-  page?: 'contacts' | 'tasks';
+  /** The contacts, tasks, assigned or attachments page instead of mail (DreyMail 10.4, 26.12.24). */
+  page?: PageName;
 }
+
+export type PageName = 'contacts' | 'tasks' | 'assigned' | 'attachments';
+export const PAGES: readonly PageName[] = ['contacts', 'tasks', 'assigned', 'attachments'];
 
 export type Overlay = 'compose' | 'settings' | 'accounts' | 'nav';
 
@@ -78,7 +82,7 @@ export function parseLocation(pathname: string, search: string): Route {
   const open = parseOpen(params.get('open'), params.get('of'));
   const parts = pathname.split('/').filter(Boolean);
   if (parts[0] === 'calendar') return { ...HOME, calendar: true };
-  if (parts[0] === 'contacts' || parts[0] === 'tasks') return { ...HOME, page: parts[0] };
+  if (PAGES.includes(parts[0] as PageName)) return { ...HOME, page: parts[0] as PageName };
   if (parts[0] === 'mail' && parts.length >= 3) {
     const accountId = parts[1]!;
     let folder: string;

@@ -1,7 +1,7 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// Reply templates (26.12.23): your own, or shared with everyone on this server (a team's catering
+// Reply templates (26.12.24): your own, or shared with everyone on this server (a team's catering
 // quote, a supplier order). Plain text; [brackets] are blanks, filled in by you or by the AI from
 // the message being answered.
 

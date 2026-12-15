@@ -2,6 +2,7 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-17: single line spacing (new messages, replies and forwards start with <div> lines, not <p>s).
 // Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded is kept out of the editor (init.quote).
+// Modified by samschultzponsys, 2026-12-15: replies remember the addresses the mail was sent to (init.sentTo), for the From address.
 
 import type { AccountView, Address, MessageDetail } from '../../shared/types';
 import type { ComposerInit } from './components/Composer';
@@ -57,7 +58,7 @@ export function composerForMailto(fields: MailtoFields, account: AccountView): C
 }
 
 export function composerFor(kind: ReplyKind, d: MessageDetail, account: AccountView): ComposerInit {
-  const base = blankComposer(account);
+  const base = { ...blankComposer(account), sentTo: [...d.to, ...d.cc].map((a) => a.address.toLowerCase()) };
   const ref = toRef(d);
   if (kind === 'editDraft') {
     return {

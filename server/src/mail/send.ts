@@ -9,7 +9,9 @@
 // Modified by samschultzponsys, 2026-11-17: sends calendar invitations, updates and cancellations (iTIP REQUEST/CANCEL).
 // Modified by samschultzponsys, 2026-11-17: no second copy in Sent when the server filed one itself.
 // Modified by samschultzponsys, 2026-11-18: importance, read receipts asked for and sent (RFC 8098); S/MIME.
+// Modified by samschultzponsys, 2026-12-15: send from another of the mailbox's addresses; one message per recipient (mail merge).
 
+import { Team } from '../team.js';
 import type { ComposePayload, DraftResult, SendResult } from '../../../shared/types.js';
 import type { Store } from '../db.js';
 import { createSmtpTransport, describeError, MailServerError } from '../imap/connect.js';
@@ -63,11 +65,17 @@ export class ComposeService {
         });
       }
     }
+    // Another address of this mailbox (26.12.24): only one listed for it in Settings → Signatures.
+    let fromAddress = account.email;
+    if (p.fromAddress && p.fromAddress.trim().toLowerCase() !== account.email.toLowerCase()) {
+      if (!new Team(this.store).allowedFrom(account.id, account.email, p.fromAddress)) throw new ComposeError(`${p.fromAddress} isn't one of this mailbox's addresses`);
+      fromAddress = p.fromAddress.trim().toLowerCase();
+    }
     return {
       account,
       recipients: all,
       message: {
-        from: { name: account.displayName, address: account.email },
+        from: { name: account.displayName, address: fromAddress },
         to,
         cc,
         bcc,

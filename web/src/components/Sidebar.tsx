@@ -33,6 +33,7 @@
 // Modified by samschultzponsys, 2026-11-18: the version as one short label (a red ! when the app is out of step).
 // Modified by samschultzponsys, 2026-11-18: Contacts and Tasks buttons under Calendar.
 // Modified by samschultzponsys, 2026-11-24: the server's version is checked every 5 minutes and on focus (13.8).
+// Modified by samschultzponsys, 2026-12-15: Files (attachments) and Assigned page buttons.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -46,6 +47,8 @@ import {
   CalendarDays,
   Contact,
   ListTodo,
+  Paperclip,
+  UserCheck,
   Archive,
   ChevronDown,
   ChevronLeft,
@@ -91,6 +94,7 @@ import { WEB_VERSION } from '../buildInfo';
 import { desktopBridge } from '../desktop';
 import { androidBridge, androidInfo } from '../android';
 import { MailboxIcon } from './MailboxIcon';
+import type { PageName } from '../routing';
 import { MAILBOX_ICONS } from '../../../shared/mailboxIcons';
 
 const SPECIAL_ICON: Record<SpecialUse, ReactNode> = {
@@ -139,8 +143,10 @@ interface Props {
   /** The calendar page is showing (DreyMail). */
   calendarActive?: boolean;
   /** The contacts or tasks page is open (DreyMail 10.4). */
-  pageActive?: 'contacts' | 'tasks' | null;
-  onPage?: (page: 'contacts' | 'tasks') => void;
+  pageActive?: PageName | null;
+  onPage?: (page: PageName) => void;
+  /** Show the Assigned page button: the user shares a mailbox with someone (26.12.24). */
+  showAssigned?: boolean;
   onAccounts: () => void;
   onSettings: () => void;
   onLogout: () => void;
@@ -168,7 +174,7 @@ interface Props {
   onNewGroup?: () => void;
 }
 
-export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, onMailboxSearch, onPin, groups = [], accounts, showUnified, userFullName, userAvatar, footerIdentity = 'both', folders, sel, onSelect, onCompose, onAccounts, onSettings, onLogout, userLabel, onCloseNav, searches, activeSearch, onSearch, onDeleteSearch, onAssistant, onEditAccount, onReorder, onEditGroup, onNewGroup, scheduledCount = 0, onScheduled, onCalendar, belowCompose, collapsedFolders = {}, onToggleFolder, calendarActive = false, pageActive = null, onPage }: Props) {
+export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, onMailboxSearch, onPin, groups = [], accounts, showUnified, userFullName, userAvatar, footerIdentity = 'both', folders, sel, onSelect, onCompose, onAccounts, onSettings, onLogout, userLabel, onCloseNav, searches, activeSearch, onSearch, onDeleteSearch, onAssistant, onEditAccount, onReorder, onEditGroup, onNewGroup, scheduledCount = 0, onScheduled, onCalendar, belowCompose, collapsedFolders = {}, onToggleFolder, calendarActive = false, pageActive = null, onPage, showAssigned = false }: Props) {
   // Server version (bottom left) and, for administrators, whether a newer image is out.
   // Checked often (DreyMail 13.8): every 5 minutes, on coming back to the window, and on reconnecting.
   const version = useQuery({ queryKey: ['version'], queryFn: api.version, staleTime: 60_000, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
@@ -611,6 +617,16 @@ export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, 
             <ListTodo size={16} />
             <span className="name">Tasks</span>
           </button>
+          <button className={`btn page-btn ${pageActive === 'attachments' ? 'active' : ''}`} onClick={() => onPage('attachments')} title="Attachments" aria-current={pageActive === 'attachments' ? 'page' : undefined}>
+            <Paperclip size={16} />
+            <span className="name">Files</span>
+          </button>
+          {showAssigned && (
+            <button className={`btn page-btn ${pageActive === 'assigned' ? 'active' : ''}`} onClick={() => onPage('assigned')} title="Assigned" aria-current={pageActive === 'assigned' ? 'page' : undefined}>
+              <UserCheck size={16} />
+              <span className="name">Assigned</span>
+            </button>
+          )}
         </div>
       )}
       {!rail && globalSearch}
