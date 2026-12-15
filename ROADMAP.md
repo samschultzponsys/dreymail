@@ -278,22 +278,22 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       a few AI requests for the lot, groups by what the mail is about (each location, client,
       project) with an optional hint, exact conditions where they suffice (26.12.23).
 - [x] Suggestions checked before accepting (which messages they'd take), learned from your own
-      folders too, and run over the whole inbox once accepted (unreleased).
+      folders too, and run over the whole inbox once accepted (26.12.24).
 - [x] Rules that can never apply marked, with Move it above; corrections noted when you move mail a
-      rule sorted; export, import and copy rules between mailboxes (unreleased).
+      rule sorted; export, import and copy rules between mailboxes (26.12.24).
 - [x] Rule actions Flag for follow-up, Notify me anyway, Don't notify me; unsubscribe from several
-      senders at once (unreleased).
+      senders at once (26.12.24).
 - [x] Ask your mail (answers with their sources), Summarize a message or conversation, a daily
-      digest per mailbox, invoices read into a table with CSV, AI usage per feature (unreleased).
-- [x] Reply templates, own or shared, filled in by the AI from the message answered (unreleased).
+      digest per mailbox, invoices read into a table with CSV, AI usage per feature (26.12.24).
+- [x] Reply templates, own or shared, filled in by the AI from the message answered (26.12.24).
 - [x] Shared mailboxes: assign a message, mark it done, team notes, the Assigned page; send from a
       mailbox's other addresses (replies from the one mail was sent to); search folders by name
-      across mailboxes (unreleased).
-- [x] A Files page: mail with attachments from every mailbox, its files a click away (unreleased).
+      across mailboxes (26.12.24).
+- [x] A Files page: mail with attachments from every mailbox, its files a click away (26.12.24).
 - [x] An assistant report in History: per rule sorted, undone and moved elsewhere, errors, AI
-      requests, idle and often-undone rules pointed out (unreleased).
+      requests, idle and often-undone rules pointed out (26.12.24).
 - [x] A command palette (Ctrl+K) for folders, pages and the assistant; remind me if no reply; mail
-      merge from a CSV, one message per person (unreleased).
+      merge from a CSV, one message per person (26.12.24).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,

@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-15 (v26.12.24): assistant fix; shared mailboxes, mail merge, command palette, asking your mail and more
 
 - **Fixed: "Suggest rules from your mail" failing with "Could not reach Anthropic: Failed to parse
   structured output … Unterminated string".** The AI's answer had been cut off at its length limit,
