@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-15 (v26.12.23): the assistant suggests rules from your mail itself; today stands out in the calendar
 
 - **The assistant suggests rules from your mail itself.** No learning period and no rules to
   write first: **Clean up → Suggest rules from your mail** reads the newest 250–5,000 inbox

@@ -191,7 +191,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Send later and undo send, sent by the server (3.5); Schedule button with more quick times,
       send delay presets up to 5 minutes and a custom delay up to 10 (7.7).
 - [x] Today stands out in every calendar view: tinted, outlined, a **Today** tag and a bolder
-      "now" line (unreleased).
+      "now" line (26.12.23).
 - [x] Calendar: DreyMail's own calendars with colors and show/hide checkboxes, grouped by mailbox,
       shared with other users (view or edit), repeating events, month/week/day/agenda views (3.8).
 - [x] Google, Outlook and CalDAV calendars next to DreyMail's own, read and written live; answering
@@ -276,7 +276,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       ends (3.3).
 - [x] Rules suggested from the mail itself, no learning period: the inbox folded into kinds of mail,
       a few AI requests for the lot, groups by what the mail is about (each location, client,
-      project) with an optional hint, exact conditions where they suffice (unreleased).
+      project) with an optional hint, exact conditions where they suffice (26.12.23).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,
