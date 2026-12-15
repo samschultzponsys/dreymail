@@ -29,6 +29,9 @@ const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('forward'), to: z.string().trim().toLowerCase().email().max(320) }),
   z.object({ type: z.literal('draftReply'), instructions: z.string().trim().max(2000) }),
   z.object({ type: z.literal('unsubscribe') }),
+  z.object({ type: z.literal('followUp'), days: z.number().int().min(0).max(365) }),
+  z.object({ type: z.literal('notify') }),
+  z.object({ type: z.literal('silence') }),
   z.object({ type: z.literal('category'), name: z.string().trim().min(1).max(100) }),
 ]);
 const ruleSchema = z.object({
@@ -378,10 +381,10 @@ export function registerAssistantRoutes(
     const user = mailbox(req, reply);
     if (!user) return reply;
     if (needsTerms(user.id, reply)) return reply;
-    const body = z.object({ limit: z.number().int().min(50).max(5000), focus: z.string().trim().max(500).default('') }).safeParse(req.body);
+    const body = z.object({ limit: z.number().int().min(50).max(5000), focus: z.string().trim().max(500).default(''), folders: z.boolean().default(false) }).safeParse(req.body);
     if (!body.success) return bad(reply, 'Invalid request');
     try {
-      return engine.startMailSuggest(user.id, req.params.accountId, body.data.limit, body.data.focus);
+      return engine.startMailSuggest(user.id, req.params.accountId, body.data.limit, body.data.focus, body.data.folders);
     } catch (err) {
       return bad(reply, (err as Error).message);
     }
@@ -391,6 +394,32 @@ export function registerAssistantRoutes(
     if (!user) return reply;
     engine.stopMailSuggest(user.id, req.params.accountId);
     return engine.mailSuggestStatus(user.id, req.params.accountId);
+  });
+
+  /** Which inbox messages a rule (or a suggested one) would take, without doing anything (26.12.23). */
+  app.post<P>('/api/assistant/mailbox/:accountId/matches', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (needsTerms(user.id, reply)) return reply;
+    const body = ruleSchema.safeParse(req.body);
+    if (!body.success) return bad(reply, 'Invalid rule');
+    try {
+      return await engine.ruleMatches(user.id, req.params.accountId, body.data as RuleInput);
+    } catch (err) {
+      return bad(reply, (err as Error).message, err instanceof AiError ? 400 : 502);
+    }
+  });
+
+  /** Mail the assistant sorted that you moved elsewhere afterwards, per rule (26.12.23). */
+  app.get<P>('/api/assistant/mailbox/:accountId/corrections', async (req, reply) => {
+    const user = mailbox(req, reply);
+    return user ? ai.corrections(user.id, req.params.accountId) : reply;
+  });
+  app.delete<{ Params: { accountId: string; ruleId: string } }>('/api/assistant/mailbox/:accountId/corrections/:ruleId', async (req, reply) => {
+    const user = mailbox(req as never, reply);
+    if (!user) return reply;
+    ai.dismissCorrections(user.id, req.params.accountId, req.params.ruleId);
+    return ai.corrections(user.id, req.params.accountId);
   });
 
   // ---- one-time cleanup and senders ----------------------------------------------------------
@@ -412,11 +441,12 @@ export function registerAssistantRoutes(
     if (!user) return reply;
     if (needsTerms(user.id, reply)) return reply;
     // restart: from the newest message again, instead of going on where the last run stopped (26.12.12).
-    const body = z.object({ limit: z.number().int().min(1).max(5000), restart: z.boolean().optional() }).safeParse(req.body);
+    // ruleIds: only these rules, from the newest message (the rules just added, 26.12.23).
+    const body = z.object({ limit: z.number().int().min(1).max(5000), restart: z.boolean().optional(), ruleIds: z.array(z.string().max(100)).max(200).optional() }).safeParse(req.body);
     if (!body.success) return bad(reply, 'Invalid request');
     try {
-      if (body.data.restart) engine.resetScan(user.id, req.params.accountId);
-      return engine.startScan(user.id, req.params.accountId, body.data.limit);
+      if (body.data.restart || body.data.ruleIds) engine.resetScan(user.id, req.params.accountId);
+      return engine.startScan(user.id, req.params.accountId, body.data.limit, body.data.ruleIds);
     } catch (err) {
       return bad(reply, (err as Error).message);
     }

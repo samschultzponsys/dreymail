@@ -31,6 +31,31 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
   `server/src/ai/engine.ts`, `server/src/routes/assistant.ts`, `shared/assistant.ts`,
   `web/src/api.ts`, `web/src/components/AssistantDialog.tsx` (the suggestion list shared with
   learning mode), `server/test/mailSuggest.test.ts` (new), `README.md`, `ROADMAP.md`.
+- **Suggestions, checked before you accept them.** The flask button on a suggestion lists the inbox
+  messages it would take (exact rules: found by the mail server, no AI; rules with instructions: the
+  AI is asked about the newest 15 that could fit). **Learn from my folders too** also reads the
+  newest 150 messages of each of your own folders, so mail you filed by hand shows the AI how you
+  sort. **Sort my inbox with the new rules** runs only the rules just accepted over the whole inbox,
+  mail an earlier cleanup already checked included. Files: `server/src/ai/engine.ts`
+  (`ruleMatches`, `startScan` with `ruleIds`), `server/src/ai/mailSuggest.ts`,
+  `server/src/routes/assistant.ts`, `web/src/api.ts`, `web/src/components/AssistantDialog.tsx`.
+- **Rules that can never apply are marked** (an earlier rule on exact conditions always takes their
+  mail first), with **Move it above**. Files: `shared/assistant.ts` (`hiddenRules`),
+  `web/src/components/AssistantDialog.tsx`.
+- **Corrections:** when you move mail a rule sorted somewhere else, it is noted against the rule; the
+  Rules tab lists rules you keep correcting, with **Fix the rule**. Files: `server/src/db.ts`
+  (table `ai_corrections`, appended migration), `server/src/ai/store.ts`, `server/src/ai/engine.ts`
+  (`observeAction` notes corrections whether or not learning is on), `server/src/backup.ts`,
+  `server/src/routes/assistant.ts`, `web/src/components/AssistantDialog.tsx`.
+- **New rule actions:** *Flag for follow-up* (a due date and its reminder), *Notify me anyway* (for
+  mail a rule moves out of the inbox) and *Don't notify me* (for mail that stays). Files:
+  `shared/assistant.ts`, `server/src/ai/engine.ts` (`notifies`), `server/src/app.ts`,
+  `server/src/routes/assistant.ts`, `web/src/components/AssistantDialog.tsx`.
+- **Export, import and copy rules** between mailboxes, from the Rules tab. File:
+  `web/src/components/AssistantDialog.tsx`.
+- **Unsubscribe from several senders at once** in Clean up → Senders. File:
+  `web/src/components/AssistantDialog.tsx`.
+- Tests: `server/test/assistantExtras.test.ts` (new), `server/test/migrations.test.ts`.
 
 ## 2026-12-15 (v26.12.22): no empty band at the bottom in the Android app; dialog titles clear of Close
 

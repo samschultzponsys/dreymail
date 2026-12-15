@@ -786,6 +786,11 @@ Built point-and-click in the **Rules** tab:
   - **Outlook category:** for Outlook / Microsoft 365 mailboxes signed in with Microsoft, a real
     Outlook category (click *Allow Outlook categories* once in the rule to give DreyMail permission
     to change mail); in other mailboxes it becomes a label.
+  - **Flag for follow-up:** flags the message with a due date (tomorrow, in a few days, or none)
+    and reminds you when it's due, like the follow-up flags you set yourself.
+  - **Notify me anyway / Don't notify me:** mail a rule moves out of the inbox brings no
+    notification unless the rule says *Notify me anyway*; *Don't notify me* keeps mail that stays
+    in the inbox quiet (receipts, routine order confirmations).
 
 **Show new mail once it's sorted** (Setup, on by default): new mail stays out of DreyMail's inbox,
 and doesn't notify, until your rules have run, so it lands already labeled, or not at all if a rule
@@ -793,7 +798,16 @@ moved it. If the AI takes longer than 90 seconds it shows anyway. Other mail app
 account still show mail as it arrives.
 
 Rules are checked from the top; the first that applies wins. **Test this rule** shows what it would
-do with your newest messages before you save it.
+do with your newest messages before you save it. A rule that can never apply, because an earlier
+rule on exact conditions always takes its mail first (a vendor rule above a rule for that vendor's
+mail to one location), is marked, with **Move it above** to fix the order.
+
+**Corrections:** when you move mail a rule sorted somewhere else, DreyMail notes it against the
+rule. The Rules tab lists rules you keep correcting, with where you moved their mail, so you can
+**Fix the rule** (or dismiss a one-off).
+
+**Export, import and copy rules:** download a mailbox's rules as a file, add rules from such a file,
+or copy them all into another of your mailboxes (handy when a new location gets its own mailbox).
 
 **Labels by provider:**
 
@@ -821,7 +835,12 @@ applies one. **History** lists everything the assistant did, with **Undo**.
   restaurant location; keep vendor invoices separate"*). It uses a few AI requests for the whole
   lot rather than one per message, and prefers rules on exact conditions (sender, recipient,
   subject words), which then sort without any AI requests. Each suggestion shows how many messages
-  it is for; accept, edit or reject each, or accept them all, then sort existing mail with them.
+  it is for, and the flask button lists the messages it would take before you decide (nothing is
+  changed). **Learn from my folders too** (on by default) also reads the newest 150 messages of each
+  of your own folders, so mail you already filed by hand shows the assistant how you sort, and it
+  suggests rules that file the same kind of inbox mail there. Accept, edit or reject each, or accept
+  them all; then **Sort my inbox with the new rules** runs just those over the whole inbox, mail an
+  earlier cleanup already checked included.
 - **Sort existing mail:** runs your rules once over the newest 50–5,000 inbox messages, with
   progress and Stop. Each message the AI decides counts toward the connection's daily limit; a run
   that stops at the limit (or when you press Stop) goes on from where it stopped with **Continue
@@ -836,6 +855,8 @@ applies one. **History** lists everything the assistant did, with **Undo**.
   - **Always archive** (adds a rule that needs no AI).
   - **Unsubscribe:** DreyMail does it for you where the sender supports one-click unsubscribe;
     otherwise it opens their unsubscribe page.
+  - **Unsubscribe from several at once:** tick the senders (or *Tick every one-click
+    unsubscribe*) and unsubscribe from all of them in one go.
 
 ### Learning mode
 

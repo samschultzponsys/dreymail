@@ -7,7 +7,7 @@
 
 import crypto from 'node:crypto';
 import { presetFor, type AiApi, type AiConnectionView } from '../../../shared/aiProviders.js';
-import type { AssistantDecision, AssistantRule, HistoryEntry, LearningStatus, MailboxAssistantSettings, RuleAction, RuleConditions, RuleInput } from '../../../shared/assistant.js';
+import type { AssistantDecision, AssistantRule, HistoryEntry, LearningStatus, MailboxAssistantSettings, RuleAction, RuleConditions, RuleCorrections, RuleInput } from '../../../shared/assistant.js';
 import type { Store } from '../db.js';
 
 export interface ConnectionInput {
@@ -435,5 +435,51 @@ export class AssistantStore {
 
   markUndone(id: number) {
     this.db.prepare('UPDATE ai_history SET undone = 1 WHERE id = ?').run(id);
+  }
+
+  // ---- corrections (26.12.23) --------------------------------------------------------------
+
+  /**
+   * The newest sorting (in the last 30 days) that left a message in `folder` with UID `uid`: what
+   * the assistant did, so a move by its owner afterwards can be noted against the rule.
+   */
+  sortedInto(userId: string, accountId: string, folder: string, uid: number): { ruleId: string; ruleName: string; from: string; subject: string } | null {
+    const rows = this.db
+      .prepare("SELECT decision, undo FROM ai_history WHERE user_id = ? AND account_id = ? AND at > ? AND undone = 0 AND source IN ('auto', 'scan') ORDER BY id DESC LIMIT 2000")
+      .all(userId, accountId, Date.now() - 30 * 86_400_000) as { decision: string; undo: string }[];
+    for (const r of rows) {
+      const step = json<UndoStep[]>(r.undo, []).find((s) => s.type === 'move');
+      if (step && step.type === 'move' && step.from === folder && step.uids.includes(uid)) {
+        const d = json<AssistantDecision>(r.decision, {} as AssistantDecision);
+        if (d.ruleId) return { ruleId: d.ruleId, ruleName: d.ruleName, from: d.from, subject: d.subject };
+      }
+    }
+    return null;
+  }
+
+  addCorrection(userId: string, accountId: string, c: { ruleId: string; ruleName: string; sender: string; subject: string; sortedTo: string; movedTo: string }) {
+    this.db
+      .prepare('INSERT INTO ai_corrections (user_id, account_id, at, rule_id, rule_name, sender, subject, sorted_to, moved_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, accountId, Date.now(), c.ruleId, c.ruleName, c.sender.slice(0, 300), c.subject.slice(0, 300), c.sortedTo, c.movedTo);
+    this.db.prepare('DELETE FROM ai_corrections WHERE account_id = ? AND id NOT IN (SELECT id FROM ai_corrections WHERE account_id = ? ORDER BY id DESC LIMIT 500)').run(accountId, accountId);
+  }
+
+  /** Corrections per rule, newest first. */
+  corrections(userId: string, accountId: string): RuleCorrections[] {
+    const rows = this.db
+      .prepare('SELECT * FROM ai_corrections WHERE user_id = ? AND account_id = ? ORDER BY id DESC')
+      .all(userId, accountId) as { rule_id: string; rule_name: string; sender: string; subject: string; sorted_to: string; moved_to: string; at: number }[];
+    const by = new Map<string, RuleCorrections>();
+    for (const r of rows) {
+      const g = by.get(r.rule_id) ?? { ruleId: r.rule_id, ruleName: r.rule_name, count: 0, items: [] };
+      g.count++;
+      if (g.items.length < 10) g.items.push({ at: new Date(r.at).toISOString(), from: r.sender, subject: r.subject, sortedTo: r.sorted_to, movedTo: r.moved_to });
+      by.set(r.rule_id, g);
+    }
+    return [...by.values()].sort((a, b) => b.count - a.count);
+  }
+
+  dismissCorrections(userId: string, accountId: string, ruleId: string) {
+    this.db.prepare('DELETE FROM ai_corrections WHERE user_id = ? AND account_id = ? AND rule_id = ?').run(userId, accountId, ruleId);
   }
 }

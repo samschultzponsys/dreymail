@@ -12,8 +12,6 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 
 ## Planned
 
-- [ ] Suggested rules from other folders too (mail already sorted by hand shows the groups you want),
-      and a preview of which messages each suggestion would take before accepting it.
 - [ ] A command palette (Ctrl+K) to run any action or open any folder by typing.
 - [ ] Long-press a message on a phone for the same menu as right-click.
 - [ ] Hold new mail for every app, not only DreyMail: a Gmail filter (or Outlook rule) that skips
@@ -275,6 +273,12 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Rules suggested from the mail itself, no learning period: the inbox folded into kinds of mail,
       a few AI requests for the lot, groups by what the mail is about (each location, client,
       project) with an optional hint, exact conditions where they suffice (unreleased).
+- [x] Suggestions checked before accepting (which messages they'd take), learned from your own
+      folders too, and run over the whole inbox once accepted (unreleased).
+- [x] Rules that can never apply marked, with Move it above; corrections noted when you move mail a
+      rule sorted; export, import and copy rules between mailboxes (unreleased).
+- [x] Rule actions Flag for follow-up, Notify me anyway, Don't notify me; unsubscribe from several
+      senders at once (unreleased).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,

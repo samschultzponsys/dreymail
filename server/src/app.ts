@@ -36,6 +36,7 @@
 // Modified by samschultzponsys, 2026-12-14: after a restart, cleanups, unsorted new mail, cached copies and the search index go on.
 // Modified by samschultzponsys, 2026-12-14: slow answers and a busy server are logged.
 // Modified by samschultzponsys, 2026-12-15: the assistant reads mail in worker threads.
+// Modified by samschultzponsys, 2026-12-15: the assistant flags mail for follow-up.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -381,6 +382,11 @@ export async function buildApp(
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
     read: (raw) => textPool.read(raw),
     alsoWatch: () => [...blocklist.users(), ...autoReplies.users()],
+    // The "Flag for follow-up" rule action (26.12.23); followups and reminders are made below.
+    followUp: (userId, ref, info, due) => {
+      followups.set(userId, ref, info.messageId, { subject: info.subject, sender: info.sender }, due);
+      reminders.changed(userId);
+    },
     // Forwarding, reply drafts and Outlook categories (compose and Microsoft sign-in are made below).
     // Mail held back until sorted (26.12.12) shows: the cache looks again and open apps ask for the list.
     changed: (userId, accountId) => {

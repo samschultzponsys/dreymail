@@ -37,7 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
-import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
+import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
 export interface AiConnectionInput {
@@ -275,15 +275,19 @@ export const api = {
   assistantStopLearning: (accountId: string) => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/stop`),
   assistantSuggest: (accountId: string) => request<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`),
   assistantMailSuggest: (accountId: string) => request<MailSuggestStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`),
-  assistantStartMailSuggest: (accountId: string, limit: number, focus: string) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`, { limit, focus }),
+  assistantStartMailSuggest: (accountId: string, limit: number, focus: string, folders = false) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`, { limit, focus, folders }),
+  /** Which inbox messages a rule would take (26.12.23). */
+  assistantMatches: (accountId: string, rule: RuleInput) => request<RuleMatches>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/matches`, rule),
+  assistantCorrections: (accountId: string) => request<RuleCorrections[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/corrections`),
+  assistantDismissCorrections: (accountId: string, ruleId: string) => request<RuleCorrections[]>('DELETE', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/corrections/${encodeURIComponent(ruleId)}`),
   assistantStopMailSuggest: (accountId: string) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail/stop`),
   assistantReview: (accountId: string, what: 'done' | 'later') => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/${what}`),
   /** Cleanups of every mailbox, for the corner indicator (26.12.15). */
   assistantScans: () => request<(ScanStatus & { accountId: string })[]>('GET', '/api/assistant/scans'),
   assistantScan: (accountId: string) => request<ScanStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`),
   /** restart: from the newest message again instead of where the last run stopped (26.12.12). */
-  assistantStartScan: (accountId: string, limit: number, restart = false) =>
-    request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`, restart ? { limit, restart } : { limit }),
+  assistantStartScan: (accountId: string, limit: number, restart = false, ruleIds?: string[]) =>
+    request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`, { limit, ...(restart ? { restart } : {}), ...(ruleIds ? { ruleIds } : {}) }),
   assistantStopScan: (accountId: string) => request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan/stop`),
   assistantSenders: (accountId: string, limit: number) => request<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`),
   assistantArchiveSender: (accountId: string, address: string) => request<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }),

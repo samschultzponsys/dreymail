@@ -11,7 +11,7 @@
 import { convert } from 'html-to-text';
 import type { ImapFlow, MessageStructureObject } from 'imapflow';
 import { z } from 'zod';
-import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
+import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type RuleMatches, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
 import type { MessageAction, MessageRef } from '../../../shared/types.js';
 import type { Access } from '../access.js';
 import type { Store, User } from '../db.js';
@@ -119,6 +119,16 @@ export function passing(err: unknown): boolean {
   return /rate limit|overload|too many|throttl|timed? ?out|timeout|temporar|try again|ECONNRESET|ETIMEDOUT|EPIPE|socket|connection (?:not available|closed|lost)|unexpected close|BYE|\((?:429|500|502|503|504|529)\)|error 5\d\d/i.test(message);
 }
 
+/**
+ * A message a rule handled still gets a notification (26.12.23): it stays in the inbox and the rule
+ * doesn't say "Don't notify me", or the rule says "Notify me anyway".
+ */
+export function notifies(actions: RuleAction[]): boolean {
+  if (actions.some((a) => a.type === 'notify')) return true;
+  if (actions.some((a) => a.type === 'silence')) return false;
+  return !actions.some((a) => a.type === 'move' || a.type === 'archive' || a.type === 'trash' || a.type === 'spam');
+}
+
 export class AssistantEngine {
   /** One-time cleanups, per user and mailbox. */
   private readonly scans = new Map<string, ScanStatus & { stop: boolean }>();
@@ -139,6 +149,8 @@ export class AssistantEngine {
         /** Outlook / Microsoft 365: put a category on the message (by its Message-ID); false where there are none. */
         category(userId: string, accountId: string, messageId: string, name: string): Promise<boolean>;
       };
+      /** A follow-up flag with its reminder (the "Flag for follow-up" action, 26.12.23). */
+      followUp?: (userId: string, ref: MessageRef, info: { messageId: string; subject: string; sender: string }, due: number | null) => void;
       /** Users whose inboxes are watched for other reasons (blocked senders). */
       alsoWatch?: () => string[];
       /** The inbox changed: mail held back is sorted (26.12.12), so open apps ask for the list again. */
@@ -332,7 +344,14 @@ export class AssistantEngine {
     const { mail, pool } = this.deps;
     const ref = { folder: m.folder, uidValidity: m.uidValidity, uids: [m.uid] };
     for (const a of actions) {
-      if (a.type === 'read' || a.type === 'star') {
+      if (a.type === 'followUp') {
+        // The flag other mail apps see, and DreyMail's due date and reminder (kept by Message-ID).
+        await mail.applyAction(userId, accountId, m.folder, m.uidValidity, [m.uid], { type: 'flagged', value: true }, 'ai');
+        undo.push({ type: 'flag', ...ref, flag: 'flagged', value: false });
+        const head = await pool.withMailbox(userId, accountId, m.folder, (client) => client.fetchOne(String(m.uid), { uid: true, envelope: true }, { uid: true }), 'ai');
+        const messageId = head ? head.envelope?.messageId : undefined;
+        if (messageId) this.deps.followUp?.(userId, { accountId, folder: m.folder, uid: m.uid, uidValidity: m.uidValidity }, { messageId, subject: head ? (head.envelope?.subject ?? '') : '', sender: head ? addr(head.envelope?.from) : '' }, a.days > 0 ? Date.now() + a.days * 86_400_000 : null);
+      } else if (a.type === 'read' || a.type === 'star') {
         const flag = a.type === 'read' ? 'seen' : 'flagged';
         await mail.applyAction(userId, accountId, m.folder, m.uidValidity, [m.uid], { type: flag, value: true }, 'ai');
         undo.push({ type: 'flag', ...ref, flag, value: false });
@@ -479,7 +498,7 @@ export class AssistantEngine {
   }
 
   /**
-   * New mail arrived in a mailbox's INBOX. Returns the UIDs still in INBOX afterwards (for
+   * New mail arrived in a mailbox's INBOX. Returns the UIDs to notify about (still in INBOX, or a rule says so; for
    * notifications), or null if the assistant isn't active there.
    */
   async handleNew(userId: string, accountId: string, uids: number[]): Promise<number[] | null> {
@@ -527,7 +546,7 @@ export class AssistantEngine {
           }
           const undo = await this.apply(userId, accountId, m, rule.actions);
           this.deps.ai.addHistory(userId, accountId, 'auto', this.toDecision(m, rule, reason), undo);
-          if (!rule.actions.some((a) => a.type === 'move' || a.type === 'archive' || a.type === 'trash' || a.type === 'spam')) stays.push(m.uid);
+          if (notifies(rule.actions)) stays.push(m.uid);
         } catch (err) {
           stays.push(m.uid);
           this.deps.ai.addHistory(userId, accountId, 'auto', this.toDecision(m, null, '', (err as Error).message), []);
@@ -623,14 +642,15 @@ export class AssistantEngine {
    * connection, the AI service busy or rate-limited) is waited out and tried again instead of
    * ending the run, and the daily limit stops it in a way the next run picks up.
    */
-  startScan(userId: string, accountId: string, limit: number): ScanStatus {
+  startScan(userId: string, accountId: string, limit: number, ruleIds?: string[]): ScanStatus {
     const key = `${userId}:${accountId}`;
     if (this.scans.get(key)?.running) return this.scanStatus(userId, accountId);
     const settings = this.deps.ai.mailbox(userId, accountId);
     const connection = settings.connectionId ? this.deps.ai.connection(userId, settings.connectionId, true) : null;
     if (!connection) throw new AiError('Choose an AI connection for this mailbox first');
-    const rules = this.deps.ai.listRules(userId, accountId);
-    if (!rules.some((r) => r.enabled)) throw new AiError('Add a rule first');
+    // Only some rules (26.12.23): the ones just added, over mail an earlier cleanup already checked.
+    const rules = this.deps.ai.listRules(userId, accountId).filter((r) => !ruleIds || ruleIds.includes(r.id));
+    if (!rules.some((r) => r.enabled)) throw new AiError(ruleIds ? 'Those rules are gone or switched off' : 'Add a rule first');
     const job: ScanStatus & { stop: boolean } = { running: true, total: 0, done: 0, acted: 0, errors: 0, lastError: null, startedAt: new Date().toISOString(), finishedAt: null, stop: false };
     this.scans.set(key, job);
     // Kept in the database while it runs, so a restart doesn't end it (26.12.16).
@@ -797,7 +817,16 @@ export class AssistantEngine {
 
   /** Something the user did in DreyMail during learning (archive, delete, move, read, star). */
   async observeAction(userId: string, accountId: string, folder: string, uids: number[], action: MessageAction) {
-    if (!this.learning(userId, accountId) || uids.length === 0) return;
+    if (uids.length === 0) return;
+    // Mail the assistant sorted, moved somewhere else by its owner: noted against the rule (26.12.23).
+    if (action.type === 'move' || action.type === 'archive' || action.type === 'notJunk') {
+      const movedTo = action.type === 'move' ? action.destination : action.type === 'notJunk' ? 'INBOX' : 'Archive';
+      for (const uid of uids) {
+        const sorted = this.deps.ai.sortedInto(userId, accountId, folder, uid);
+        if (sorted && movedTo !== folder) this.deps.ai.addCorrection(userId, accountId, { ruleId: sorted.ruleId, ruleName: sorted.ruleName, sender: sorted.from, subject: sorted.subject, sortedTo: folder, movedTo });
+      }
+    }
+    if (!this.learning(userId, accountId)) return;
     const kind =
       action.type === 'archive' ? 'archived' : action.type === 'delete' ? 'deleted' : action.type === 'move' || action.type === 'notJunk' || action.type === 'junk' ? 'moved' : action.type === 'seen' && action.value ? 'read' : action.type === 'flagged' && action.value ? 'starred' : action.type === 'snooze' ? 'snoozed' : null;
     if (!kind) return;
@@ -903,7 +932,7 @@ export class AssistantEngine {
    * background (progress and result: mailSuggestStatus). `focus` is the owner's own hint, like
    * "group by restaurant location". A few large AI requests, not one per message.
    */
-  startMailSuggest(userId: string, accountId: string, limit: number, focus: string): MailSuggestStatus {
+  startMailSuggest(userId: string, accountId: string, limit: number, focus: string, fromFolders = false): MailSuggestStatus {
     const key = `${userId}:${accountId}`;
     if (this.mailSuggests.get(key)?.running) return this.mailSuggestStatus(userId, accountId);
     const settings = this.deps.ai.mailbox(userId, accountId);
@@ -950,6 +979,28 @@ export class AssistantEngine {
           job.read = Math.min(uids.length, i + batch.length);
         }
         if (job.stop) return;
+        // The owner's own folders (26.12.23): how they already file mail, headers only, the newest of each.
+        if (fromFolders) {
+          const own = (await this.deps.pool.folders(userId, accountId).catch(() => []))
+            .filter((f) => !f.specialUse && !f.flags?.has('\\Noselect') && f.path.toUpperCase() !== 'INBOX' && !/^\[gmail\]/i.test(f.path))
+            .slice(0, 40);
+          job.total += own.length * 150;
+          for (const f of own) {
+            if (job.stop) return;
+            const read = await patiently(() =>
+              this.deps.pool.withMailbox(userId, accountId, f.path, async (client, mailbox) => {
+                if (!mailbox.exists) return [] as MailItem[];
+                const uids = ((await client.search({ all: true }, { uid: true })) || []).sort((a, b) => b - a).slice(0, 150);
+                if (!uids.length) return [] as MailItem[];
+                const msgs = await client.fetchAll(uids.join(','), { uid: true, envelope: true }, { uid: true });
+                return msgs.map((m) => ({ folder: f.path, from: addr(m.envelope?.from?.slice(0, 1)), to: (m.envelope?.to?.[0]?.address ?? '').toLowerCase(), subject: m.envelope?.subject ?? '', snippet: '' }));
+              }, 'ai'),
+            ).catch(() => [] as MailItem[]);
+            items.push(...read);
+            job.read += 150;
+          }
+          job.read = job.total;
+        }
         const patterns = mailPatterns(items);
         job.patterns = patterns.length;
         // Most common kinds of mail first, so a limit on requests drops the rare ones.
@@ -1090,6 +1141,48 @@ export class AssistantEngine {
       actions: [{ type: 'archive' }],
     }, undo);
     return uids.length;
+  }
+
+  /**
+   * Which inbox messages a rule would take (26.12.23), newest first, without doing anything: the
+   * mail server finds those meeting its exact conditions; for a rule with instructions the AI is
+   * asked about the newest of them (at most `aiLimit` requests).
+   */
+  async ruleMatches(userId: string, accountId: string, rule: Omit<AssistantRule, 'id'>, show = 20, aiLimit = 15): Promise<RuleMatches> {
+    const settings = this.deps.ai.mailbox(userId, accountId);
+    const instructions = rule.instructions.trim();
+    const connection = settings.connectionId ? this.deps.ai.connection(userId, settings.connectionId, true) : null;
+    if (instructions && !connection) throw new AiError('Choose an AI connection for this mailbox first');
+    const c = rule.conditions;
+    const uids = await this.deps.pool.withMailbox(userId, accountId, 'INBOX', async (client, mailbox) => {
+      if (!mailbox.exists) return [] as number[];
+      const query: Record<string, unknown> = { all: true };
+      if (c.from?.trim()) query.from = c.from.trim();
+      if (c.to?.trim()) query.to = c.to.trim();
+      if (c.subject?.trim()) query.subject = c.subject.trim();
+      return ((await client.search(query, { uid: true })) || []).sort((a, b) => b - a);
+    }, 'ai');
+    const full: AssistantRule = { ...rule, id: 'draft', enabled: true };
+    const items: AssistantDecision[] = [];
+    let checked = 0;
+    if (!instructions) {
+      // The mail server's search is looser than the rule's (a name, encoded words): checked here too.
+      for (const m of await this.view(userId, accountId, 'INBOX', uids.slice(0, show * 2), 1)) {
+        if (items.length >= show) break;
+        if (conditionsHold(full, m)) items.push(this.toDecision(m, full, 'Matches its conditions'));
+      }
+      return { candidates: uids.length, checked: uids.length, items };
+    }
+    for (let i = 0; i < uids.length && checked < aiLimit && items.length < show; i += 5) {
+      for (const m of await this.view(userId, accountId, 'INBOX', uids.slice(i, i + 5), settings.accuracy)) {
+        if (checked >= aiLimit || items.length >= show) break;
+        if (!conditionsHold(full, m)) continue;
+        checked++;
+        const { rule: picked, reason } = await this.decide(connection!, [full], m);
+        if (picked) items.push(this.toDecision(m, full, reason));
+      }
+    }
+    return { candidates: uids.length, checked, items };
   }
 
   /** What the rules would do with the newest messages of INBOX, without doing it. */

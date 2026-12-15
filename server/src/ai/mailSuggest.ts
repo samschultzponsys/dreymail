@@ -21,10 +21,13 @@ export interface MailItem {
   subject: string;
   /** The start of the text ('' when the mailbox's accuracy is headers only). */
   snippet: string;
+  /** Read from a folder of the owner's, where they filed it themselves (not the inbox) (26.12.23). */
+  folder?: string;
 }
 
 /** Similar messages folded into one line for the AI. */
 export interface MailPattern {
+  folder?: string;
   from: string;
   to: string;
   subjects: string[];
@@ -49,8 +52,8 @@ const address = (s: string) => (/<([^>]+)>/.exec(s)?.[1] ?? s).trim().toLowerCas
 export function mailPatterns(items: MailItem[]): MailPattern[] {
   const map = new Map<string, MailPattern>();
   for (const m of items) {
-    const key = `${address(m.from)}|${m.to.toLowerCase()}|${subjectShape(m.subject)}`;
-    const p = map.get(key) ?? { from: m.from, to: m.to, subjects: [], snippets: [], count: 0 };
+    const key = `${m.folder ?? ''}|${address(m.from)}|${m.to.toLowerCase()}|${subjectShape(m.subject)}`;
+    const p = map.get(key) ?? { ...(m.folder ? { folder: m.folder } : {}), from: m.from, to: m.to, subjects: [], snippets: [], count: 0 };
     p.count++;
     const subject = m.subject.trim().slice(0, 120);
     if (p.subjects.length < 3 && subject && !p.subjects.includes(subject)) p.subjects.push(subject);
@@ -63,7 +66,7 @@ export function mailPatterns(items: MailItem[]): MailPattern[] {
 
 /** One pattern as a line of the request. */
 export function patternLine(p: MailPattern): string {
-  const parts = [`${p.count}×`, `from: ${p.from}`];
+  const parts = [`${p.count}×`, ...(p.folder ? [`already filed in: ${p.folder}`] : []), `from: ${p.from}`];
   if (p.to) parts.push(`to: ${p.to}`);
   parts.push(`subject: ${p.subjects.join(' / ') || '(none)'}`);
   if (p.snippets.length) parts.push(`text: ${p.snippets.join(' / ')}`);
@@ -92,7 +95,7 @@ const has = (hay: string, needle?: string) => !needle || hay.toLowerCase().inclu
 
 /** How many of the messages read fit a rule's exact conditions. */
 export function countMatches(c: RuleConditions, items: MailItem[]): number {
-  return items.filter((m) => has(m.from, c.from) && has(m.to, c.to) && has(m.subject, c.subject)).length;
+  return items.filter((m) => !m.folder && has(m.from, c.from) && has(m.to, c.to) && has(m.subject, c.subject)).length;
 }
 
 export const mailSuggestionSchema = z.object({
@@ -124,6 +127,7 @@ const RULES_OF_THE_GAME = [
 export function patternsPrompt(focus: string): string {
   return [
     'You help the owner of a mailbox organize it into folders. You are given lines from their inbox: each line is a group of similar messages, with how many there are (N×), the sender, the recipient, example subjects and the start of the text.',
+    'Lines marked "already filed in" are mail the owner moved into that folder by hand: they show how the owner wants mail sorted. Suggest rules that would file such inbox mail the same way, into that same folder, and count only inbox messages.',
     'Find the groups of mail that belong together and suggest one sorting rule per group. Look at what the mail is about, not only who sends it: mail about different locations, branches, stores, restaurants, properties, clients, projects or vendors should each get their own rule and folder.',
     ...RULES_OF_THE_GAME,
     ...(focus ? [`The owner asks: "${focus}". Follow that first.`] : []),

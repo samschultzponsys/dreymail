@@ -40,6 +40,7 @@
 // Modified by samschultzponsys, 2026-12-14: ai_mailboxes.hold_new (new mail shown once the assistant has sorted it) and where a cleanup stopped.
 // Modified by samschultzponsys, 2026-12-14: ai_connections.per_minute (an AI connection's pace).
 // Modified by samschultzponsys, 2026-12-14: the assistant's cleanups and unsorted new mail kept across restarts.
+// Modified by samschultzponsys, 2026-12-15: new tables for the assistant (corrections, invoices, usage per feature), templates, assignments and more.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -674,6 +675,21 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
     if (!cols.includes('scan_paused_day')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN scan_paused_day TEXT NOT NULL DEFAULT ''");
     if (!cols.includes('pending_new')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN pending_new TEXT NOT NULL DEFAULT ''");
   },
+  // DreyMail 26.12.23: corrections. Mail the assistant sorted that its owner then moved somewhere
+  // else, so the rule can be fixed.
+  `CREATE TABLE IF NOT EXISTS ai_corrections (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     account_id TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     rule_id TEXT NOT NULL,
+     rule_name TEXT NOT NULL,
+     sender TEXT NOT NULL,
+     subject TEXT NOT NULL,
+     sorted_to TEXT NOT NULL,
+     moved_to TEXT NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS ai_corrections_account ON ai_corrections(account_id, rule_id);`,
 ];
 
 /** Most devices one user can have notifications on; the oldest subscription is dropped beyond that. */

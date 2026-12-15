@@ -25,7 +25,13 @@ export type RuleAction =
   /** Unsubscribe with the sender's one-click link (RFC 8058) when the message has one (9.8). */
   | { type: 'unsubscribe' }
   /** An Outlook category (Outlook / Microsoft 365 mailboxes; a label elsewhere) (9.8). */
-  | { type: 'category'; name: string };
+  | { type: 'category'; name: string }
+  /** A follow-up flag due in `days` days (0 = no due date), with its reminder (26.12.23). */
+  | { type: 'followUp'; days: number }
+  /** Notify about it even when another action moves it out of the inbox (26.12.23). */
+  | { type: 'notify' }
+  /** No notification for it, though it stays in the inbox (26.12.23). */
+  | { type: 'silence' };
 
 export const RULE_ACTION_LABELS: Record<RuleAction['type'], string> = {
   move: 'Move to folder',
@@ -39,6 +45,9 @@ export const RULE_ACTION_LABELS: Record<RuleAction['type'], string> = {
   draftReply: 'Draft a reply (AI)',
   unsubscribe: 'Unsubscribe (one click)',
   category: 'Outlook category',
+  followUp: 'Flag for follow-up',
+  notify: 'Notify me anyway',
+  silence: "Don't notify me",
 };
 
 export interface RuleConditions {
@@ -189,4 +198,43 @@ export interface SenderGroup {
   latest: string;
   /** How to unsubscribe, from the List-Unsubscribe header: one-click (RFC 8058), a web page, or an email. */
   unsubscribe: UnsubscribeOptions | null;
+}
+
+/** Mail the assistant sorted that its owner then moved elsewhere, per rule (26.12.23). */
+export interface RuleCorrections {
+  ruleId: string;
+  ruleName: string;
+  count: number;
+  items: { at: string; from: string; subject: string; sortedTo: string; movedTo: string }[];
+}
+
+/** Which inbox messages a rule (or a suggested one) would take (26.12.23). */
+export interface RuleMatches {
+  /** Messages whose exact conditions fit (all of them, not only those shown). */
+  candidates: number;
+  /** Candidates the AI was asked about (rules with instructions); equal to candidates otherwise. */
+  checked: number;
+  items: AssistantDecision[];
+}
+
+const within = (later: string | undefined, earlier: string | undefined) => !earlier || (!!later && later.toLowerCase().includes(earlier.trim().toLowerCase()));
+
+/**
+ * Rules that can never apply because an earlier rule takes all their mail first (26.12.23): an
+ * enabled earlier rule on exact conditions only, whose conditions every message of the later rule
+ * also meets. Returns the later rule's id → the earlier rule.
+ */
+export function hiddenRules(rules: AssistantRule[]): Map<string, AssistantRule> {
+  const out = new Map<string, AssistantRule>();
+  rules.forEach((b, i) => {
+    if (!b.enabled) return;
+    const a = rules.slice(0, i).find((r) => {
+      if (!r.enabled || r.instructions.trim()) return false;
+      const c = r.conditions;
+      if (!c.from && !c.to && !c.subject && c.hasAttachment === undefined) return false;
+      return within(b.conditions.from, c.from) && within(b.conditions.to, c.to) && within(b.conditions.subject, c.subject) && (c.hasAttachment === undefined || c.hasAttachment === b.conditions.hasAttachment);
+    });
+    if (a) out.set(b.id, a);
+  });
+  return out;
 }

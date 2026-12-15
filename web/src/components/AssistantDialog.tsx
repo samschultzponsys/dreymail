@@ -9,11 +9,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Archive, ArrowDown, ArrowUp, Ban, Check, Eraser, FlaskConical, GraduationCap, History, ListChecks, MailX, Minimize2, Pencil, Plus, Settings2, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 import { ACCURACY_LEVELS } from '../../../shared/aiProviders';
-import { RULE_ACTION_LABELS, type AssistantDecision, type AssistantRule, type RuleAction, type RuleInput, type RuleSuggestion, type SenderGroup, LEARNING_PERIODS } from '../../../shared/assistant';
+import { RULE_ACTION_LABELS, hiddenRules, type AssistantDecision, type RuleCorrections, type RuleMatches, type AssistantRule, type RuleAction, type RuleInput, type RuleSuggestion, type SenderGroup, LEARNING_PERIODS } from '../../../shared/assistant';
 import type { AccountFolders, AccountView } from '../../../shared/types';
 import { api, fetchJson } from '../api';
 import { AiGuideLink, ConnectionForm, useAiConnections } from './AiConnections';
 import { MailboxIcon } from './MailboxIcon';
+import { useAccounts } from '../hooks';
 
 type Tab = 'setup' | 'rules' | 'test' | 'cleanup' | 'learning' | 'history';
 
@@ -99,6 +100,7 @@ function actionText(a: RuleAction): string {
   if (a.type === 'forward') return `Forward to ${a.to}`;
   if (a.type === 'category') return `Outlook category "${a.name}"`;
   if (a.type === 'draftReply') return a.instructions ? `Draft a reply: ${a.instructions}` : 'Draft a reply';
+  if (a.type === 'followUp') return a.days ? `Follow up in ${a.days} day${a.days === 1 ? '' : 's'}` : 'Flag for follow-up';
   return RULE_ACTION_LABELS[a.type];
 }
 
@@ -205,7 +207,9 @@ function RuleEditor({
                         ? { type: 'forward', to: '' }
                         : t === 'draftReply'
                           ? { type: 'draftReply', instructions: '' }
-                          : ({ type: t } as RuleAction),
+                          : t === 'followUp'
+                            ? { type: 'followUp', days: 1 }
+                            : ({ type: t } as RuleAction),
                 );
               }}
             >
@@ -229,6 +233,15 @@ function RuleEditor({
             {a.type === 'category' && <input className="input grow" value={a.name} placeholder="Category name, e.g. Red category or Clients" onChange={(e) => setAction(i, { type: 'category', name: e.target.value })} />}
             {a.type === 'forward' && <input className="input grow" type="email" value={a.to} placeholder="Address to forward to" onChange={(e) => setAction(i, { type: 'forward', to: e.target.value })} />}
             {a.type === 'draftReply' && <input className="input grow" value={a.instructions} placeholder="How to reply (optional), e.g. thank them and say I'll answer by Friday" onChange={(e) => setAction(i, { type: 'draftReply', instructions: e.target.value })} />}
+            {a.type === 'followUp' && (
+              <select className="input" style={{ width: 'auto' }} value={a.days} onChange={(e) => setAction(i, { type: 'followUp', days: Number(e.target.value) })}>
+                {[0, 1, 2, 3, 7, 14].map((d) => (
+                  <option key={d} value={d}>
+                    {d === 0 ? 'No due date' : d === 1 ? 'Due tomorrow' : `Due in ${d} days`}
+                  </option>
+                ))}
+              </select>
+            )}
             {r.actions.length > 1 && (
               <button type="button" className="icon-btn" title="Remove this action" onClick={() => setR({ ...r, actions: r.actions.filter((_, j) => j !== i) })}>
                 <X size={15} />
@@ -244,7 +257,8 @@ function RuleEditor({
         <div className="hint">
           Labels are real labels in Gmail; elsewhere they are tags where the server supports them, or a copy in a folder of that name. Outlook
           categories need Outlook / Microsoft 365 mailboxes signed in with Microsoft (elsewhere they become labels). Draft replies are saved in
-          Drafts, never sent by themselves. Unsubscribe only uses the sender&apos;s one-click link.
+          Drafts, never sent by themselves. Unsubscribe only uses the sender&apos;s one-click link. A follow-up flag reminds you when it is due. Mail moved out of
+          the inbox brings no notification unless the rule also says Notify me anyway; Don&apos;t notify me keeps it quiet in the inbox.
         </div>
         {account?.auth === 'microsoft' && r.actions.some((a) => a.type === 'category') && (
           <div>
@@ -318,14 +332,25 @@ function SuggestionList({
   onChange,
   folders,
   onRules,
+  onAdded,
 }: {
   accountId: string;
   items: RuleSuggestion[];
   onChange: (items: RuleSuggestion[]) => void;
   folders: string[];
   onRules: (r: AssistantRule[]) => void;
+  /** Ids of rules added from here (26.12.23). */
+  onAdded?: (ids: string[]) => void;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
+  const [matches, setMatches] = useState<{ sg: RuleSuggestion; m: RuleMatches } | null>(null);
+  /** Saves a rule and tells which ids are new. */
+  const add = async (rule: RuleInput) => {
+    const before = new Set((await api.assistantMailbox(accountId)).rules.map((r) => r.id));
+    const after = await api.saveAssistantRule(accountId, null, rule);
+    onRules(after);
+    onAdded?.(after.filter((r) => !before.has(r.id)).map((r) => r.id));
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => {
@@ -345,7 +370,7 @@ function SuggestionList({
     run(async () => {
       let left = items;
       for (const sg of items) {
-        onRules(await api.saveAssistantRule(accountId, null, ruleOf(sg)));
+        await add(ruleOf(sg));
         left = left.filter((x) => x !== sg);
         onChange(left);
       }
@@ -373,7 +398,7 @@ function SuggestionList({
                   onTest={() => undefined}
                   onSave={(rule) =>
                     void run(async () => {
-                      onRules(await api.saveAssistantRule(accountId, null, rule));
+                      await add(rule);
                       setEditing(null);
                       onChange(without(sg));
                     })
@@ -402,10 +427,28 @@ function SuggestionList({
                   {!sg.instructions && ' · no AI needed'}
                 </div>
                 <div className="hint">{sg.evidence}</div>
+                {matches?.sg === sg && (
+                  <div className="suggest-matches">
+                    <div className="hint">
+                      {sg.instructions
+                        ? `${matches.m.items.length} of the ${matches.m.checked} newest messages that could fit were taken by the AI (${matches.m.candidates.toLocaleString()} could fit in all).`
+                        : `${matches.m.candidates.toLocaleString()} inbox message${matches.m.candidates === 1 ? '' : 's'} fit; the newest:`}
+                    </div>
+                    <Decisions items={matches.m.items} rules={[]} busy={busy} />
+                  </div>
+                )}
               </div>
               <div className="user-actions">
-                <button className="btn primary" disabled={busy} onClick={() => void run(async () => (onRules(await api.saveAssistantRule(accountId, null, ruleOf(sg))), onChange(without(sg))))}>
+                <button className="btn primary" disabled={busy} onClick={() => void run(async () => (await add(ruleOf(sg)), onChange(without(sg))))}>
                   Accept
+                </button>
+                <button
+                  className="icon-btn"
+                  title={matches?.sg === sg ? 'Hide the messages' : 'Show which messages it would take (nothing is changed)'}
+                  disabled={busy}
+                  onClick={() => (matches?.sg === sg ? setMatches(null) : void run(async () => setMatches({ sg, m: await api.assistantMatches(accountId, ruleOf(sg)) })))}
+                >
+                  <FlaskConical size={15} />
                 </button>
                 <button className="icon-btn" title="Edit, then add" onClick={() => setEditing(i)}>
                   <Pencil size={15} />
@@ -542,12 +585,24 @@ function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId
   const status = useQuery({ queryKey: key, queryFn: () => api.assistantMailSuggest(accountId), refetchInterval: (q) => (q.state.data?.running ? 1500 : false) });
   const [limit, setLimit] = useState(1000);
   const [focus, setFocus] = useState('');
+  const [fromFolders, setFromFolders] = useState(true);
+  const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const s = status.data;
+  const sortWithAdded = async () => {
+    setError(null);
+    try {
+      qc.setQueryData(['ai', 'scan', accountId], await api.assistantStartScan(accountId, 5000, true, added));
+      void qc.invalidateQueries({ queryKey: ['ai', 'scans'] });
+      setAdded([]);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const start = async () => {
     setError(null);
     try {
-      qc.setQueryData(key, await api.assistantStartMailSuggest(accountId, limit, focus));
+      qc.setQueryData(key, await api.assistantStartMailSuggest(accountId, limit, focus, fromFolders));
     } catch (err) {
       setError((err as Error).message);
     }
@@ -578,6 +633,9 @@ function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId
             </option>
           ))}
         </select>
+        <label className="check">
+          <input type="checkbox" checked={fromFolders} disabled={s?.running} onChange={(e) => setFromFolders(e.target.checked)} /> Learn from my folders too
+        </label>
         {s?.running ? (
           <button className="btn" onClick={() => void api.assistantStopMailSuggest(accountId).then((r) => qc.setQueryData(key, r))}>
             <Square size={14} /> Stop
@@ -589,6 +647,13 @@ function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId
         )}
       </div>
       {!hasConnection && <div className="hint">Choose an AI connection in Setup first.</div>}
+      {added.length > 0 && (
+        <div className="row-buttons" style={{ marginTop: 8 }}>
+          <button className="btn primary" onClick={() => void sortWithAdded()} title="Runs only these rules over your whole inbox (up to 5,000), including mail an earlier cleanup already checked">
+            <Eraser size={14} /> Sort my inbox with the {added.length} new rule{added.length === 1 ? '' : 's'}
+          </button>
+        </div>
+      )}
       {s?.running && (
         <div className="scan-progress">
           <div className="bar">
@@ -606,10 +671,10 @@ function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId
       {s && !s.running && s.suggestions && s.suggestions.length === 0 && <div className="hint">No groups stood out. Try a hint above, or more messages.</div>}
       {s && !s.running && s.suggestions && s.suggestions.length > 0 && (
         <>
-          <SuggestionList accountId={accountId} items={s.suggestions} onChange={setItems} folders={folders} onRules={onRules} />
+          <SuggestionList accountId={accountId} items={s.suggestions} onChange={setItems} folders={folders} onRules={onRules} onAdded={(ids) => setAdded((cur) => [...cur, ...ids])} />
           <div className="hint">
             Accepted rules are added to the Rules tab, in the order you accept them (the first rule that fits a message wins). Rules marked “no AI needed” sort without
-            AI requests. Then sort your mail with them below: “Start over from the newest” also takes in mail an earlier cleanup already checked.
+            AI requests. The flask shows which messages a suggestion would take before you accept it. Once accepted, “Sort my inbox with the new rules” runs just those over the whole inbox, including mail an earlier cleanup already checked.
           </div>
         </>
       )}
@@ -644,6 +709,8 @@ function CleanupTab({
     refetchInterval: (q) => (q.state.data?.running ? 1500 : false),
   });
   const [senders, setSenders] = useState<SenderGroup[] | null>(null);
+  /** Senders ticked for unsubscribing in one go (26.12.23). */
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -733,17 +800,65 @@ function CleanupTab({
 
       <div>
         <label className="label">Senders</label>
-        <div className="hint">Who fills your inbox, biggest first. Archive everything from a sender, keep archiving them automatically, or unsubscribe. No AI is used here.</div>
+        <div className="hint">Who fills your inbox, biggest first. Archive everything from a sender, keep archiving them automatically, or unsubscribe (tick several to unsubscribe in one go). No AI is used here.</div>
         <div className="row-buttons" style={{ marginTop: 8 }}>
           <button className="btn" disabled={!!busy} onClick={() => void run('senders', async () => setSenders(await api.assistantSenders(accountId, 1000)))}>
             {busy === 'senders' ? 'Looking…' : senders ? 'Refresh' : 'Show senders'}
           </button>
         </div>
         {note && <div className={note.ok ? 'hint ok-text' : 'error-text'}>{note.text}</div>}
+        {senders && senders.some((g) => g.unsubscribe?.oneClick) && (
+          <div className="row-buttons" style={{ marginTop: 8 }}>
+            <button
+              className="btn"
+              onClick={() => setPicked(picked.size ? new Set() : new Set(senders.slice(0, 100).filter((g) => g.unsubscribe?.oneClick).map((g) => g.address)))}
+            >
+              {picked.size ? 'Untick all' : 'Tick every one-click unsubscribe'}
+            </button>
+            <button
+              className="btn primary"
+              disabled={!picked.size || !!busy}
+              onClick={() =>
+                void run('bulk', async () => {
+                  let done = 0;
+                  const failed: string[] = [];
+                  for (const g of senders.filter((x) => picked.has(x.address) && x.unsubscribe?.oneClick)) {
+                    try {
+                      await api.assistantUnsubscribe(accountId, g.unsubscribe!.oneClick!);
+                      done++;
+                    } catch {
+                      failed.push(g.address);
+                    }
+                  }
+                  setPicked(new Set());
+                  setNote({ ok: !failed.length, text: `Unsubscribed from ${done} sender${done === 1 ? '' : 's'}.${failed.length ? ` Couldn't for ${failed.join(', ')}.` : ''}` });
+                })
+              }
+            >
+              <MailX size={14} /> {busy === 'bulk' ? 'Unsubscribing…' : `Unsubscribe from ${picked.size} ticked`}
+            </button>
+          </div>
+        )}
         {senders && (
           <ul className="decisions senders">
             {senders.slice(0, 100).map((g) => (
               <li key={g.address}>
+                {g.unsubscribe?.oneClick && (
+                  <label className="check" title="Tick to unsubscribe together with others">
+                    <input
+                      type="checkbox"
+                      checked={picked.has(g.address)}
+                      onChange={(e) =>
+                        setPicked((cur) => {
+                          const next = new Set(cur);
+                          if (e.target.checked) next.add(g.address);
+                          else next.delete(g.address);
+                          return next;
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <div className="user-main">
                   <div className="decision-subject">{g.name || g.address}</div>
                   <div className="muted user-meta">
@@ -809,6 +924,111 @@ function CleanupTab({
   );
 }
 
+/** Mail the assistant sorted that you then moved elsewhere, per rule, so the rule can be fixed (26.12.23). */
+function Corrections({ accountId, rules, onEdit }: { accountId: string; rules: AssistantRule[]; onEdit: (r: AssistantRule) => void }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['ai', 'corrections', accountId], queryFn: () => api.assistantCorrections(accountId) });
+  const list = (q.data ?? []).filter((c) => c.count >= 1);
+  if (!list.length) return null;
+  const dismiss = (c: RuleCorrections) => void api.assistantDismissCorrections(accountId, c.ruleId).then((r) => qc.setQueryData(['ai', 'corrections', accountId], r));
+  return (
+    <div>
+      <label className="label">Corrections</label>
+      <div className="hint">Mail a rule sorted that you moved somewhere else afterwards. Fix the rule, or dismiss if it was a one-off.</div>
+      <ul className="role-list" style={{ marginTop: 8 }}>
+        {list.map((c) => {
+          const rule = rules.find((r) => r.id === c.ruleId);
+          const where = [...new Set(c.items.map((i) => i.movedTo))].slice(0, 3).join(', ');
+          return (
+            <li key={c.ruleId}>
+              <div className="user-main">
+                <div className="user-name">
+                  {c.ruleName} · moved {c.count} time{c.count === 1 ? '' : 's'}
+                </div>
+                <div className="muted user-meta">
+                  You moved its mail to {where}: {c.items.slice(0, 3).map((i) => `“${i.subject || i.from}”`).join(', ')}
+                </div>
+              </div>
+              <div className="user-actions">
+                {rule && (
+                  <button className="btn" onClick={() => onEdit(rule)}>
+                    <Pencil size={14} /> Fix the rule
+                  </button>
+                )}
+                <button className="icon-btn" title="Dismiss" onClick={() => dismiss(c)}>
+                  <X size={15} />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Rules out and in (26.12.23): a file to keep or share, a file to add from, or a copy into another mailbox. */
+function RulesTransfer({ account, rules, onRules }: { account: AccountView; rules: AssistantRule[]; onRules: (r: AssistantRule[]) => void }) {
+  const accounts = useAccounts();
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const others = (accounts.data ?? []).filter((a) => a.id !== account.id);
+  const plain = (r: AssistantRule): RuleInput => ({ name: r.name, instructions: r.instructions, conditions: r.conditions, actions: r.actions, enabled: r.enabled });
+  const exportFile = () => {
+    const blob = new Blob([JSON.stringify({ dreymailRules: 1, rules: rules.map(plain) }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rules-${account.email || account.name}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const addAll = async (to: string, list: RuleInput[]) => {
+    let last: AssistantRule[] = [];
+    for (const r of list) last = await api.saveAssistantRule(to, null, r);
+    return last;
+  };
+  const importFile = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text()) as { rules?: RuleInput[] } | RuleInput[];
+      const list = (Array.isArray(parsed) ? parsed : (parsed.rules ?? [])).filter((r) => r && typeof r.name === 'string' && Array.isArray(r.actions));
+      if (!list.length) throw new Error('No rules in that file');
+      onRules(await addAll(account.id, list.map((r) => ({ name: r.name, instructions: r.instructions ?? '', conditions: r.conditions ?? {}, actions: r.actions, enabled: r.enabled !== false }))));
+      setNote({ ok: true, text: `Added ${list.length} rule${list.length === 1 ? '' : 's'}.` });
+    } catch (err) {
+      setNote({ ok: false, text: (err as Error).message });
+    }
+  };
+  const copyTo = async (to: string) => {
+    try {
+      await addAll(to, rules.map(plain));
+      setNote({ ok: true, text: `Copied ${rules.length} rule${rules.length === 1 ? '' : 's'} to ${others.find((a) => a.id === to)?.name ?? 'the other mailbox'}.` });
+    } catch (err) {
+      setNote({ ok: false, text: (err as Error).message });
+    }
+  };
+  return (
+    <div className="row-buttons">
+      <button className="btn" disabled={!rules.length} onClick={exportFile} title="Download this mailbox's rules as a file">
+        Export rules
+      </button>
+      <label className="btn" title="Add rules from a file exported here or elsewhere">
+        Import rules
+        <input type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+      </label>
+      {others.length > 0 && rules.length > 0 && (
+        <select className="input" style={{ width: 'auto' }} value="" onChange={(e) => e.target.value && void copyTo(e.target.value)}>
+          <option value="">Copy rules to…</option>
+          {others.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {note && <span className={note.ok ? 'hint ok-text' : 'error-text'}>{note.text}</span>}
+    </div>
+  );
+}
+
 export function AssistantDialog({ account, folders, onClose, initialTab = 'setup' }: { account: AccountView; folders: AccountFolders | undefined; onClose: () => void; initialTab?: Tab }) {
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ['ai', 'status'], queryFn: api.assistantStatus });
@@ -844,6 +1064,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
     if (!status.data.allowed) return <div className="dialog-body hint">Your role doesn't include the AI assistant. An administrator can turn it on for you.</div>;
     if (!status.data.acceptedTerms) return <Notice onAccept={() => void run(async () => (await api.acceptAssistantTerms(), void (await status.refetch())))} />;
     const { settings, rules } = data.data!;
+    const hidden = hiddenRules(rules);
     const connections = conns.data!;
     const save = (s: Partial<typeof settings>) =>
       void run(async () => {
@@ -958,6 +1179,21 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
                         <div className="muted user-meta">
                           {r.instructions ? `“${r.instructions.slice(0, 120)}${r.instructions.length > 120 ? '…' : ''}”` : 'Exact conditions only'} → {r.actions.map(actionText).join(', ')}
                         </div>
+                        {hidden.get(r.id) && (
+                          <div className="hint warn-text">
+                            <AlertTriangle size={12} /> Never applies: “{hidden.get(r.id)!.name}” above takes all its mail first.{' '}
+                            <button
+                              className="link-btn"
+                              onClick={() => {
+                                const ids = rules.map((x) => x.id).filter((id) => id !== r.id);
+                                ids.splice(ids.indexOf(hidden.get(r.id)!.id), 0, r.id);
+                                void run(async () => setRules(await api.orderAssistantRules(account.id, ids)));
+                              }}
+                            >
+                              Move it above
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <div className="user-actions">
                         <button className="icon-btn" title="Move up" disabled={i === 0} onClick={() => void run(async () => setRules(await api.orderAssistantRules(account.id, rules.map((x) => x.id).toSpliced(i - 1, 2, r.id, rules[i - 1]!.id))))}>
@@ -977,6 +1213,8 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
                   ))}
                 </ul>
               )}
+              {!editing && <Corrections accountId={account.id} rules={rules} onEdit={(r: AssistantRule) => setEditing({ id: r.id, rule: r })} />}
+              {!editing && <RulesTransfer account={account} rules={rules} onRules={setRules} />}
               {editing ? (
                 <>
                   <RuleEditor
