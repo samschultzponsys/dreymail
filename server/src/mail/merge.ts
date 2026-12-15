@@ -34,7 +34,7 @@ export class MailMerge {
     const valid = rows.filter((r) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((r[emailColumn] ?? '').trim()));
     if (!valid.length) throw new ComposeError(`No addresses in the column "${emailColumn}"`);
     if (valid.length > MERGE_MAX_ROWS) throw new ComposeError(`At most ${MERGE_MAX_ROWS} recipients at once`);
-    const job: Job = { running: true, total: valid.length, sent: 0, failed: [], skipped: rows.length - valid.length, stop: false, startedAt: new Date().toISOString() };
+    const job: Job = { running: true, total: valid.length, sent: 0, failed: [], skipped: rows.length - valid.length, stop: false, startedAt: new Date().toISOString(), finishedAt: null };
     this.jobs.set(userId, job);
     void (async () => {
       try {
@@ -65,6 +65,7 @@ export class MailMerge {
       } finally {
         job.running = false;
         job.stopped = job.stop;
+        job.finishedAt = new Date().toISOString();
       }
     })();
     return this.status(userId)!;

@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Every long job in the bottom-corner card**, not only cleanups: rules being suggested from your
+  mail (with *Keep going in the background*, and "N rules suggested" when done, a click away),
+  invoices being read and a mail merge sending (*Keep sending in the background* closes the
+  message). Each card shows progress and has Stop while it runs, and Close once it has ended.
+  Files: `web/src/components/AiActivity.tsx`, `web/src/App.tsx`,
+  `web/src/components/AssistantDialog.tsx`, `web/src/components/AssistantExtras.tsx`,
+  `web/src/components/MailMerge.tsx`, `web/src/components/Composer.tsx`, `web/src/api.ts`,
+  `server/src/ai/engine.ts` (`mailSuggestsOf`), `server/src/routes/assistant.ts`
+  (`/api/assistant/suggests`), `server/src/routes/extras.ts` (`/api/assistant/invoices/status`),
+  `server/src/mail/merge.ts`, `shared/assistant.ts`, `shared/types.ts`, `web/test/aiActivity.test.ts`,
+  `server/test/mailSuggest.test.ts`.
+
 ## 2026-12-15 (v26.12.24): assistant fix; shared mailboxes, mail merge, command palette, asking your mail and more
 
 - **Fixed: "Suggest rules from your mail" failing with "Could not reach Anthropic: Failed to parse

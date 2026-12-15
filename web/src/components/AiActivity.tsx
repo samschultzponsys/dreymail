@@ -1,22 +1,23 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
-// What the AI assistant is doing in the background (26.12.15): a small card in the bottom corner
-// for each mailbox's cleanup ("Sort existing mail"), with its progress, while it runs and once it
-// has ended. Click it to open the assistant at Clean up. The work runs on the server, so it goes on
-// with the assistant closed, in another app, or with DreyMail closed altogether.
+// What is running in the background (26.12.15; every long job since 26.12.25): a small card in the
+// bottom corner for each job, with its progress, while it runs and once it has ended: a mailbox's
+// cleanup ("Sort existing mail"), rules being suggested from your mail, invoices being read, and a
+// mail merge sending. Click one to open where it was started. The work runs on the server, so it
+// goes on with its window closed, in another app, or with DreyMail closed altogether.
 
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Sparkles, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, Sparkles, Square, X } from 'lucide-react';
 import { useState } from 'react';
-import type { ScanStatus } from '../../../shared/assistant';
-import type { AccountView } from '../../../shared/types';
+import type { InvoiceScanStatus, MailSuggestActivity, ScanStatus } from '../../../shared/assistant';
+import type { AccountView, MergeStatus } from '../../../shared/types';
 import { api } from '../api';
 
 type Scan = ScanStatus & { accountId: string };
 
 const SEEN_KEY = 'dreymail.aiActivitySeen';
-/** A finished cleanup shows this long unless closed. */
+/** A finished job shows this long unless closed. */
 const SHOW_FINISHED_MS = 6 * 3_600_000;
 
 /** One line on how a cleanup is going or how it ended. */
@@ -29,14 +30,72 @@ export function activityText(s: Scan): { title: string; detail: string; tone: 'b
   return { title: 'Cleanup finished', detail: counts + problems, tone: s.errors ? 'warn' : 'done' };
 }
 
-export function AiActivity({ enabled, accounts, onOpen }: { enabled: boolean; accounts: AccountView[]; onOpen: (accountId: string) => void }) {
-  const q = useQuery({
-    queryKey: ['ai', 'scans'],
-    queryFn: api.assistantScans,
-    enabled,
-    // Every 2 seconds while one runs; otherwise now and then, in case one was started elsewhere.
-    refetchInterval: (query) => (query.state.data?.some((s) => s.running) ? 2_000 : 60_000),
-  });
+/** How rules are being suggested from a mailbox's mail, or how that ended. */
+export function suggestText(s: MailSuggestActivity): { title: string; detail: string; tone: 'busy' | 'done' | 'warn'; pct: number } {
+  if (s.running) {
+    const reading = s.phase === 'reading';
+    return {
+      title: 'Suggesting rules',
+      detail: reading ? `Reading ${s.read.toLocaleString()} of ${s.total.toLocaleString()} messages` : `AI request ${Math.min(s.asked + 1, s.requests)} of ${s.requests} · ${s.patterns.toLocaleString()} kinds of mail`,
+      tone: 'busy',
+      pct: reading ? (s.total ? Math.round((s.read / s.total) * 50) : 0) : 50 + (s.requests ? Math.round((s.asked / s.requests) * 50) : 0),
+    };
+  }
+  if (s.error && !s.suggested) return { title: 'Suggesting rules failed', detail: s.error, tone: 'warn', pct: 100 };
+  const n = s.suggested ?? 0;
+  return { title: n ? `${n} rule${n === 1 ? '' : 's'} suggested` : 'No rules suggested', detail: n ? 'Click to look them over and accept the ones you want' : 'No groups stood out; try a hint, or more messages', tone: 'done', pct: 100 };
+}
+
+export function invoiceText(s: InvoiceScanStatus): { title: string; detail: string; tone: 'busy' | 'done' | 'warn'; pct: number } {
+  const detail = `${s.looked.toLocaleString()} of ${s.total.toLocaleString()} looked at · ${s.found.toLocaleString()} invoice${s.found === 1 ? '' : 's'} found`;
+  if (s.running) return { title: 'Reading invoices', detail, tone: 'busy', pct: s.total ? Math.round((s.looked / s.total) * 100) : 0 };
+  if (s.error) return { title: 'Reading invoices stopped', detail: s.error, tone: 'warn', pct: 100 };
+  return { title: 'Invoices read', detail, tone: 'done', pct: 100 };
+}
+
+export function mergeText(s: MergeStatus): { title: string; detail: string; tone: 'busy' | 'done' | 'warn'; pct: number } {
+  const failed = s.failed.length ? ` · ${s.failed.length} failed` : '';
+  const detail = `${s.sent.toLocaleString()} of ${s.total.toLocaleString()} sent${failed}`;
+  const pct = s.total ? Math.round(((s.sent + s.failed.length) / s.total) * 100) : 0;
+  if (s.running) return { title: 'Mail merge sending', detail, tone: 'busy', pct };
+  return { title: s.stopped ? 'Mail merge stopped' : 'Mail merge sent', detail, tone: s.failed.length ? 'warn' : 'done', pct };
+}
+
+interface Card {
+  key: string;
+  /** When it ended ('' while running): closing a card hides that ending only. */
+  finishedAt: string | null;
+  running: boolean;
+  title: string;
+  detail: string;
+  tone: 'busy' | 'done' | 'warn';
+  pct: number;
+  open?: () => void;
+  openTitle?: string;
+  stop?: () => void;
+}
+
+/** Ended recently and not closed. */
+const recent = (finishedAt: string | null | undefined) => !!finishedAt && Date.now() - Date.parse(finishedAt) < SHOW_FINISHED_MS;
+
+export function AiActivity({
+  ai,
+  accounts,
+  onOpen,
+}: {
+  /** May use the AI assistant (its jobs are asked about only then). */
+  ai: boolean;
+  accounts: AccountView[];
+  onOpen: (accountId: string, tab: 'cleanup' | 'invoices') => void;
+}) {
+  const qc = useQueryClient();
+  const busy = (data: unknown) => (Array.isArray(data) ? data.some((s: { running?: boolean }) => s.running) : !!(data as { running?: boolean } | null)?.running);
+  // Every 2 seconds while one runs; otherwise now and then, in case one was started elsewhere.
+  const every = (q: { state: { data: unknown } }) => (busy(q.state.data) ? 2_000 : 60_000);
+  const scans = useQuery({ queryKey: ['ai', 'scans'], queryFn: api.assistantScans, enabled: ai, refetchInterval: every });
+  const suggests = useQuery({ queryKey: ['ai', 'suggests'], queryFn: api.assistantSuggests, enabled: ai, refetchInterval: every });
+  const invoices = useQuery({ queryKey: ['ai', 'invoice-status'], queryFn: api.invoiceStatus, enabled: ai, refetchInterval: every });
+  const merge = useQuery({ queryKey: ['merge', 'activity'], queryFn: async () => (await api.mergeStatus()).status, refetchInterval: every });
   const [seen, setSeen] = useState<Record<string, string>>(() => {
     try {
       return (JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, string>) ?? {};
@@ -44,8 +103,8 @@ export function AiActivity({ enabled, accounts, onOpen }: { enabled: boolean; ac
       return {};
     }
   });
-  const close = (s: Scan) => {
-    const next = { ...seen, [s.accountId]: s.finishedAt ?? '' };
+  const close = (c: Card) => {
+    const next = { ...seen, [c.key]: c.finishedAt ?? '' };
     setSeen(next);
     try {
       localStorage.setItem(SEEN_KEY, JSON.stringify(next));
@@ -53,43 +112,72 @@ export function AiActivity({ enabled, accounts, onOpen }: { enabled: boolean; ac
       /* storage off: closed for now */
     }
   };
+  const name = (id: string) => {
+    const a = accounts.find((x) => x.id === id);
+    return a ? ` · ${a.name || a.email}` : '';
+  };
 
-  const shown = (q.data ?? []).filter(
-    (s) => s.running || (!!s.finishedAt && seen[s.accountId] !== s.finishedAt && s.total > 0 && Date.now() - Date.parse(s.finishedAt) < SHOW_FINISHED_MS),
-  );
-  if (!enabled || shown.length === 0) return null;
+  const cards: Card[] = [];
+  for (const s of scans.data ?? []) {
+    if (!(s.running || (recent(s.finishedAt) && s.total > 0))) continue;
+    const t = activityText(s);
+    // Older versions kept the closed cleanups by mailbox id alone.
+    if (!s.running && seen[s.accountId] === s.finishedAt) continue;
+    cards.push({ key: `scan:${s.accountId}`, finishedAt: s.finishedAt, running: s.running, ...t, pct: s.total ? Math.round((s.done / s.total) * 100) : 0, title: t.title + name(s.accountId), open: () => onOpen(s.accountId, 'cleanup'), openTitle: "Open the assistant's Clean up" });
+  }
+  for (const s of suggests.data ?? []) {
+    if (!(s.running || recent(s.finishedAt))) continue;
+    const t = suggestText(s);
+    cards.push({
+      key: `suggest:${s.accountId}`,
+      finishedAt: s.finishedAt,
+      running: s.running,
+      ...t,
+      title: t.title + name(s.accountId),
+      open: () => onOpen(s.accountId, 'cleanup'),
+      openTitle: 'Open the suggestions (Clean up)',
+      stop: () => void api.assistantStopMailSuggest(s.accountId).then(() => qc.invalidateQueries({ queryKey: ['ai', 'suggests'] })),
+    });
+  }
+  const inv = invoices.data;
+  if (inv && (inv.running || (recent(inv.finishedAt) && inv.total > 0)) && accounts[0]) {
+    cards.push({ key: 'invoices', finishedAt: inv.finishedAt, running: inv.running, ...invoiceText(inv), open: () => onOpen(accounts[0]!.id, 'invoices'), openTitle: 'Open Invoices', stop: () => void api.invoiceStop().then(() => qc.invalidateQueries({ queryKey: ['ai', 'invoice-status'] })) });
+  }
+  const m = merge.data;
+  if (m && (m.running || recent(m.finishedAt))) {
+    cards.push({ key: 'merge', finishedAt: m.finishedAt ?? null, running: m.running, ...mergeText(m), stop: () => void api.mergeStop().then(() => qc.invalidateQueries({ queryKey: ['merge'] })) });
+  }
+  const shown = cards.filter((c) => c.running || seen[c.key] !== c.finishedAt);
+  if (shown.length === 0) return null;
 
   return (
     <div className="ai-activity" role="status" aria-live="polite">
-      {shown.map((s) => {
-        const account = accounts.find((a) => a.id === s.accountId);
-        const t = activityText(s);
-        const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
-        return (
-          <div key={s.accountId} className={`ai-activity-item ${t.tone}`}>
-            <button className="ai-activity-main" onClick={() => onOpen(s.accountId)} title="Open the assistant's Clean up">
-              <span className="ai-activity-icon">{t.tone === 'busy' ? <Sparkles size={15} /> : t.tone === 'warn' ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}</span>
-              <span className="ai-activity-text">
-                <span className="ai-activity-title">
-                  {t.title}
-                  {account ? ` · ${account.name || account.email}` : ''}
+      {shown.map((c) => (
+        <div key={c.key} className={`ai-activity-item ${c.tone}`}>
+          <button className="ai-activity-main" onClick={c.open} disabled={!c.open} title={c.openTitle}>
+            <span className="ai-activity-icon">{c.tone === 'busy' ? <Sparkles size={15} /> : c.tone === 'warn' ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}</span>
+            <span className="ai-activity-text">
+              <span className="ai-activity-title">{c.title}</span>
+              <span className="ai-activity-detail">{c.detail}</span>
+              {c.running && (
+                <span className="ai-activity-bar">
+                  <span style={{ width: `${c.pct}%` }} />
                 </span>
-                <span className="ai-activity-detail">{t.detail}</span>
-                {s.running && (
-                  <span className="ai-activity-bar">
-                    <span style={{ width: `${pct}%` }} />
-                  </span>
-                )}
-              </span>
+              )}
+            </span>
+          </button>
+          {c.running && c.stop && (
+            <button className="icon-btn" onClick={c.stop} title="Stop" aria-label="Stop">
+              <Square size={13} />
             </button>
-            {!s.running && (
-              <button className="icon-btn" onClick={() => close(s)} title="Close" aria-label="Close">
-                <X size={14} />
-              </button>
-            )}
-          </div>
-        );
-      })}
+          )}
+          {!c.running && (
+            <button className="icon-btn" onClick={() => close(c)} title="Close" aria-label="Close">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

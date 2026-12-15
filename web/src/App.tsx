@@ -48,6 +48,7 @@
 // Modified by samschultzponsys, 2026-12-14: offline actions: what's done meanwhile waits in the outbox; gone on sign-out.
 // Modified by samschultzponsys, 2026-12-15: the action wheel can open the next or previous message.
 // Modified by samschultzponsys, 2026-12-15: command palette, attachments page, views, and going places from other components.
+// Modified by samschultzponsys, 2026-12-15: the bottom-corner card follows every long job (suggestions, invoices, mail merge).
 
 import { GO_EVENT } from './goto';
 import { CommandPalette, type Command } from './components/CommandPalette';
@@ -303,7 +304,7 @@ export function App() {
   // Where the search at the top sends you (DreyMail 12.1): a contact, a task, an event, a settings tab.
   const [pageFocus, setPageFocus] = useState<{ n: number; contact?: { id: string; search: string }; task?: { listId: string; taskId: string }; event?: CalendarEvent } | null>(null);
   const [settingsTab, setSettingsTab] = useState<string | null>(null);
-  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' | 'cleanup' | 'ask' | 'rules' } | null>(null);
+  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' | 'cleanup' | 'ask' | 'rules' | 'invoices' } | null>(null);
   /** Mailbox to open straight into when Accounts opens (right-click on its name). */
   const [editAccountId, setEditAccountId] = useState<string | null>(null);
   /** Group to open straight into when Accounts opens (right-click on its name). */
@@ -1273,7 +1274,7 @@ export function App() {
         onOpenMessage={(m) => go({ ...HOME, accountId: m.accountId, folder: m.folder, open: { accountId: m.accountId, uidValidity: m.uidValidity, uid: m.uid } })}
       />
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
-      <AiActivity enabled={loggedIn && !!assistantStatus.data?.allowed && accounts.length > 0} accounts={accounts} onOpen={(id) => setAssistantFor({ id, tab: 'cleanup' })} />
+      {loggedIn && accounts.length > 0 && <AiActivity ai={!!assistantStatus.data?.allowed} accounts={accounts} onOpen={(id, tab) => setAssistantFor({ id, tab })} />}
       <AppLock enabled={loggedIn} />
       <div className="toast-stack" role="status" aria-live="polite">
         {toasts.map((t) => (

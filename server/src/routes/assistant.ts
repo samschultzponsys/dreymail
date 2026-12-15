@@ -425,6 +425,14 @@ export function registerAssistantRoutes(
   // ---- one-time cleanup and senders ----------------------------------------------------------
 
   /** Every cleanup of this user's mailboxes: running ones, and how the last one ended (the corner indicator, 26.12.15). */
+  // Rule suggestion jobs, for the bottom-corner activity card (26.12.25).
+  app.get('/api/assistant/suggests', async (req, reply) => {
+    const user = allowed(req, reply);
+    if (!user) return reply;
+    const own = new Set(store.listAccounts(user.id).map((a) => a.id));
+    return engine.mailSuggestsOf(user.id).filter((s) => own.has(s.accountId));
+  });
+
   app.get('/api/assistant/scans', async (req, reply) => {
     const user = allowed(req, reply);
     if (!user) return reply;

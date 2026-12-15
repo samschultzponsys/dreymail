@@ -580,7 +580,7 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
  * server reads the inbox, folds similar mail together and asks the AI for groups in a few large
  * requests; an optional hint says what to group by ("by restaurant location").
  */
-function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId: string; hasConnection: boolean; folders: string[]; onRules: (r: AssistantRule[]) => void }) {
+function MailSuggest({ accountId, hasConnection, folders, onRules, onBackground }: { accountId: string; hasConnection: boolean; folders: string[]; onRules: (r: AssistantRule[]) => void; onBackground: () => void }) {
   const qc = useQueryClient();
   const key = ['ai', 'mail-suggest', accountId];
   const status = useQuery({ queryKey: key, queryFn: () => api.assistantMailSuggest(accountId), refetchInterval: (q) => (q.state.data?.running ? 1500 : false) });
@@ -604,6 +604,7 @@ function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId
     setError(null);
     try {
       qc.setQueryData(key, await api.assistantStartMailSuggest(accountId, limit, focus, fromFolders));
+      void qc.invalidateQueries({ queryKey: ['ai', 'suggests'] });
     } catch (err) {
       setError((err as Error).message);
     }
@@ -638,9 +639,14 @@ function MailSuggest({ accountId, hasConnection, folders, onRules }: { accountId
           <input type="checkbox" checked={fromFolders} disabled={s?.running} onChange={(e) => setFromFolders(e.target.checked)} /> Learn from my folders too
         </label>
         {s?.running ? (
-          <button className="btn" onClick={() => void api.assistantStopMailSuggest(accountId).then((r) => qc.setQueryData(key, r))}>
-            <Square size={14} /> Stop
-          </button>
+          <>
+            <button className="btn primary" onClick={onBackground} title="Close this window; it goes on, with its progress in the bottom corner, and you can come back to the suggestions">
+              Keep going in the background
+            </button>
+            <button className="btn" onClick={() => void api.assistantStopMailSuggest(accountId).then((r) => qc.setQueryData(key, r))}>
+              <Square size={14} /> Stop
+            </button>
+          </>
         ) : (
           <button className="btn primary" disabled={!hasConnection} onClick={() => void start()}>
             <Sparkles size={15} /> {s?.suggestions ? 'Suggest again' : 'Suggest rules'}
@@ -730,7 +736,7 @@ function CleanupTab({
 
   return (
     <div className="stack">
-      <MailSuggest accountId={accountId} hasConnection={hasConnection} folders={folders} onRules={onRules} />
+      <MailSuggest accountId={accountId} hasConnection={hasConnection} folders={folders} onRules={onRules} onBackground={onBackground} />
 
       <div>
         <label className="label">Sort existing mail</label>

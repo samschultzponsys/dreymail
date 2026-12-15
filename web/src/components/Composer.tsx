@@ -604,6 +604,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           subject={subject}
           html={bodyHtml}
           onClose={() => setMerging(false)}
+          onBackground={onClose}
           onSend={async (rows, emailColumn) => {
             if (refuseTooLarge()) throw new Error('The attachments are too large');
             await api.mergeSend({ ...payload(), to: '', cc: '', bcc: '' }, files, { rows, emailColumn });

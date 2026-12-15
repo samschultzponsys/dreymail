@@ -133,5 +133,8 @@ describe('rules suggested from the mail itself (26.12.23)', () => {
     expect(prompts[2]).toMatch(/second half/);
     expect(prompts[3]).toMatch(/Merge them/);
     expect(s.suggestions!.map((x) => x.name)).toEqual(['Group 4']);
+    // The bottom-corner card's list: progress and how many, without the suggestions themselves.
+    expect(engine.mailSuggestsOf(u)).toEqual([expect.objectContaining({ accountId: a, running: false, suggested: 1 })]);
+    expect(engine.mailSuggestsOf(u)[0]).not.toHaveProperty('suggestions');
   });
 });

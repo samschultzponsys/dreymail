@@ -428,6 +428,7 @@ export interface MergeStatus {
   skipped: number;
   stopped?: boolean;
   startedAt: string;
+  finishedAt?: string | null;
 }
 
 export interface DraftResult {

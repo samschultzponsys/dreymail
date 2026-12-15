@@ -137,6 +137,9 @@ export interface MailSuggestStatus {
   finishedAt: string | null;
 }
 
+/** A rule suggestion job in the bottom-corner activity card (26.12.25): its progress, without the suggestions. */
+export type MailSuggestActivity = Omit<MailSuggestStatus, 'suggestions'> & { accountId: string; suggested: number | null };
+
 /** One message the assistant handled (or would handle, in a preview). */
 export interface AssistantDecision {
   uid: number;

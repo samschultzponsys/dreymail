@@ -37,7 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
-import type { AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
+import type { AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, MailSuggestActivity, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
 export interface AiConnectionInput {
@@ -283,6 +283,7 @@ export const api = {
   assistantStopMailSuggest: (accountId: string) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail/stop`),
   assistantReview: (accountId: string, what: 'done' | 'later') => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/${what}`),
   /** Cleanups of every mailbox, for the corner indicator (26.12.15). */
+  assistantSuggests: () => request<MailSuggestActivity[]>('GET', '/api/assistant/suggests'),
   assistantScans: () => request<(ScanStatus & { accountId: string })[]>('GET', '/api/assistant/scans'),
   assistantScan: (accountId: string) => request<ScanStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`),
   /** restart: from the newest message again instead of where the last run stopped (26.12.12). */
@@ -300,6 +301,7 @@ export const api = {
   assistantDigestNow: (accountId: string) => request<{ subject: string; text: string }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest/now`),
   invoices: () => request<{ invoices: InvoiceRow[]; status: InvoiceScanStatus }>('GET', '/api/assistant/invoices'),
   invoiceScan: (accountId: string, folder: string, limit: number) => request<InvoiceScanStatus>('POST', '/api/assistant/invoices/scan', { accountId, folder, limit }),
+  invoiceStatus: () => request<InvoiceScanStatus>('GET', '/api/assistant/invoices/status'),
   invoiceStop: () => request<InvoiceScanStatus>('POST', '/api/assistant/invoices/stop'),
   invoiceUpdate: (id: number, fields: Partial<InvoiceRow>) => request<{ ok: true }>('PATCH', `/api/assistant/invoices/${id}`, fields),
   invoiceDelete: (id: number) => request<{ ok: true }>('DELETE', `/api/assistant/invoices/${id}`),

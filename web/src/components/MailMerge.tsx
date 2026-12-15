@@ -5,7 +5,7 @@
 // placeholders in the subject and text, a preview of the first message, then one message per row,
 // sent by the server with progress and Stop.
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Square, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { fillMerge, MERGE_MAX_ROWS, parseCsv, unknownPlaceholders } from '../../../shared/merge';
@@ -17,7 +17,21 @@ function plainText(html: string): string {
   return (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export function MailMergePanel({ subject, html, onSend, onClose }: { subject: string; html: () => string; onSend: (rows: Record<string, string>[], emailColumn: string) => Promise<void>; onClose: () => void }) {
+export function MailMergePanel({
+  subject,
+  html,
+  onSend,
+  onClose,
+  onBackground,
+}: {
+  subject: string;
+  html: () => string;
+  onSend: (rows: Record<string, string>[], emailColumn: string) => Promise<void>;
+  onClose: () => void;
+  /** Close the composer: the sending goes on, shown in the bottom corner. */
+  onBackground: () => void;
+}) {
+  const qc = useQueryClient();
   const [text, setText] = useState('');
   const [column, setColumn] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,9 +69,14 @@ export function MailMergePanel({ subject, html, onSend, onClose }: { subject: st
         )}
         <div className="row-buttons">
           {s.running ? (
-            <button className="btn" onClick={() => void api.mergeStop().then(() => status.refetch())}>
-              <Square size={13} /> Stop
-            </button>
+            <>
+              <button className="btn primary" onClick={onBackground} title="Close the message; the sending goes on, with its progress in the bottom corner">
+                Keep sending in the background
+              </button>
+              <button className="btn" onClick={() => void api.mergeStop().then(() => status.refetch())}>
+                <Square size={13} /> Stop
+              </button>
+            </>
           ) : (
             <button className="btn primary" onClick={onClose}>
               Close
@@ -133,7 +152,10 @@ export function MailMergePanel({ subject, html, onSend, onClose }: { subject: st
             setBusy(true);
             setError(null);
             onSend(table.rows, emailColumn).then(
-              () => setStarted(true),
+              () => {
+                setStarted(true);
+                void qc.invalidateQueries({ queryKey: ['merge'] });
+              },
               (err: Error) => setError(err.message),
             ).finally(() => setBusy(false));
           }}

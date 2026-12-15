@@ -11,7 +11,7 @@
 import { convert } from 'html-to-text';
 import type { ImapFlow, MessageStructureObject } from 'imapflow';
 import { z } from 'zod';
-import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type RuleMatches, type AiFeature, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
+import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type MailSuggestActivity, type RuleMatches, type AiFeature, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
 import type { MessageAction, MessageRef } from '../../../shared/types.js';
 import type { Access } from '../access.js';
 import type { Store, User } from '../db.js';
@@ -950,6 +950,17 @@ export class AssistantEngine {
     if (!s) return { running: false, phase: null, read: 0, total: 0, patterns: 0, asked: 0, requests: 0, suggestions: null, note: null, error: null, finishedAt: null };
     const { stop: _stop, ...status } = s;
     return status;
+  }
+
+  /** Every mailbox's suggestion job of this user, for the bottom-corner activity card (26.12.25). */
+  mailSuggestsOf(userId: string): MailSuggestActivity[] {
+    const prefix = `${userId}:`;
+    return [...this.mailSuggests.keys()]
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => {
+        const { suggestions, ...rest } = this.mailSuggestStatus(userId, k.slice(prefix.length));
+        return { ...rest, accountId: k.slice(prefix.length), suggested: suggestions ? suggestions.length : null };
+      });
   }
 
   stopMailSuggest(userId: string, accountId: string) {

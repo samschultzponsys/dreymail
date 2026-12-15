@@ -160,7 +160,8 @@ export function InvoicesPanel({ account, folders, onOpen }: { account: AccountVi
   const rows = (q.data?.invoices ?? []).filter((r) => !filter || [r.vendor, r.location, r.number, r.subject, r.kind].join(' ').toLowerCase().includes(filter.toLowerCase()));
   const totals = new Map<string, number>();
   for (const r of rows) if (r.amount !== null) totals.set(r.currency || '?', (totals.get(r.currency || '?') ?? 0) + r.amount);
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['ai', 'invoices'] });
+  // The bottom-corner card follows the job too (26.12.25).
+  const refresh = () => (void qc.invalidateQueries({ queryKey: ['ai', 'invoices'] }), void qc.invalidateQueries({ queryKey: ['ai', 'invoice-status'] }));
 
   return (
     <div className="stack">

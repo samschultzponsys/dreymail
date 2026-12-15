@@ -125,6 +125,11 @@ export function registerExtraRoutes(
     reply.header('content-disposition', `attachment; filename="invoices-${new Date().toISOString().slice(0, 10)}.csv"`);
     return '﻿' + invoicesCsv(ai.invoices(user.id), (id) => names.get(id) ?? '');
   });
+  // Just the progress (the bottom-corner activity card asks every few seconds) (26.12.25).
+  app.get('/api/assistant/invoices/status', async (req, reply) => {
+    const user = aiUser(req, reply);
+    return user ? features.invoiceStatus(user.id) : reply;
+  });
   app.post('/api/assistant/invoices/scan', async (req, reply) => {
     const user = aiUser(req, reply);
     if (!user) return reply;

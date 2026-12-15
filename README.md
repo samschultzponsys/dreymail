@@ -890,6 +890,11 @@ rules.
   server connection of its own, and a small card in the bottom corner shows its progress (click it
   to come back). It goes on by itself after a server restart or update, and one paused at the daily
   limit goes on the next day (*Don't go on tomorrow* ends that).
+- **Long jobs keep going in the background.** Every long job gets the same small card in the bottom
+  corner while it runs and once it has ended: cleanups, **Suggest rules from your mail** (*Keep going
+  in the background* closes the assistant; the card says when the suggestions are ready, and a click
+  brings you back to them), reading invoices, and a mail merge sending. Each shows its progress and
+  has Stop; it runs on the server, so you can close its window, keep working or close DreyMail.
 - **Senders:** your inbox grouped by sender, biggest first, with no AI involved. For each sender:
   - **Archive all** (undo in History).
   - **Always archive** (adds a rule that needs no AI).
