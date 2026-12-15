@@ -13,6 +13,15 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-15 (v26.12.26): wide mail no longer shrinks to one line on phones
+
+- **Fixed: some HTML mail showed as a strip one line tall on phones** (the Text view was fine). A
+  message wider than the screen is shrunk to fit, and its height was then taken from the message's
+  body box; mail that sets `html, body { height: 100% }` (common in ticket and order mail) has a
+  body exactly as tall as the frame, so the frame measured itself and shrank to about 20 pixels.
+  A shrunk message is now measured by its content (top of the body to the bottom of what is in it).
+  Files: `web/src/components/MessageFrame.tsx`.
+
 ## 2026-12-15 (v26.12.25): every long job in the bottom-corner card
 
 - **Every long job in the bottom-corner card**, not only cleanups: rules being suggested from your

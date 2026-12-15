@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-16: the frame takes its message's full height, so a
 // conversation scrolls as one page instead of a scroll box per message.
 // Modified by samschultzponsys, 2026-11-21: wide messages wrap, then shrink to fit.
+// Modified by samschultzponsys, 2026-12-15: a shrunk message is measured by its content, not a 100%-height body.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildSrcdoc, type RenderMode, type RenderPalette } from '../../../shared/srcdoc';
@@ -26,6 +27,15 @@ function palette(): RenderPalette {
  * that needs `allow-same-origin`; scripts stay off (no `allow-scripts`), so nothing in the message
  * can run or reach the app, and the CSP inside still blocks every request.
  */
+/** On-screen height from the top of the body to the bottom of its content (zoom included). */
+function contentExtent(doc: Document, body: HTMLElement, style: CSSStyleDeclaration | undefined): number {
+  const range = doc.createRange();
+  range.selectNodeContents(body);
+  const top = body.getBoundingClientRect().top;
+  const padding = style ? Number.parseFloat(style.paddingBottom) || 0 : 0;
+  return Math.max(0, range.getBoundingClientRect().bottom - top) + padding;
+}
+
 export function MessageFrame({ html, css, mode, themeKey }: { html: string; css: string; mode: RenderMode; themeKey: string }) {
   const srcDoc = useMemo(
     () => buildSrcdoc({ html: rewriteMailtoLinks(html, globalThis.location?.origin ?? ''), css, mode, palette: palette() }),
@@ -79,7 +89,14 @@ export function MessageFrame({ html, css, mode, themeKey }: { html: string; css:
       const margins = style ? Number.parseFloat(style.marginTop) + Number.parseFloat(style.marginBottom) : 0;
       // The content's own height (not the frame's), so the frame can shrink as well as grow; shrunk
       // to fit, the box's on-screen height.
-      const h = zoom < 1 ? body.getBoundingClientRect().height : Math.max(body.scrollHeight, body.getBoundingClientRect().height);
+      // Shrunk, the body's box can't be used when the message sets `html, body { height: 100% }`
+      // (common in ticket mail): it is then as tall as the frame, and the frame shrank to one line on
+      // phones (26.12.26). The content's own extent is measured instead, top of the body to the
+      // bottom of what is in it, plus its bottom padding.
+      const h =
+        zoom < 1
+          ? contentExtent(doc, body, style)
+          : Math.max(body.scrollHeight, body.getBoundingClientRect().height);
       setHeight(Math.ceil(h + margins) + 2);
     };
     fit();
