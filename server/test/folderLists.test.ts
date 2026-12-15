@@ -86,4 +86,34 @@ describe('folder lists', () => {
     await svc.refreshFolders('u', 'a');
     expect(state.calls).toBe(1);
   });
+
+  it('changes during a fetch queue one more fetch after it, never more beside it, and a slow mail server is not waited for long (26.12.20)', async () => {
+    const { pool, state } = fakePool();
+    const svc = new MailService(pool, null);
+    await svc.listFolders('u', 'a');
+    expect(state.calls).toBe(1);
+
+    // A cleanup changes the mailbox every moment while the mail server is slow to list folders.
+    state.delay = 3000;
+    state.unread = 7;
+    svc.foldersChanged('u', 'a');
+    const started = Date.now();
+    const asked = svc.listFolders('u', 'a');
+    for (let i = 0; i < 5; i++) {
+      svc.foldersChanged('u', 'a');
+      void svc.listFolders('u', 'a');
+    }
+    // Waits 2 s for the fresh counts at most, then the remembered list comes back, marked refreshing.
+    const answer = await asked;
+    expect(Date.now() - started).toBeLessThan(2600);
+    expect(answer).toMatchObject({ refreshing: true });
+    expect(answer.folders[0]!.unread).toBe(3);
+    // One fetch running and one queued after it, not six side by side.
+    expect(state.calls).toBe(2);
+    await new Promise((r) => setTimeout(r, 6500));
+    expect(state.calls).toBe(3);
+    const done = await svc.listFolders('u', 'a');
+    expect(done.folders[0]!.unread).toBe(7);
+    expect(done.refreshing).toBeUndefined();
+  }, 15_000);
 });

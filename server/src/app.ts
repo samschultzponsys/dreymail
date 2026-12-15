@@ -35,6 +35,7 @@
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the assistant has sorted it.
 // Modified by samschultzponsys, 2026-12-14: after a restart, cleanups, unsorted new mail, cached copies and the search index go on.
 // Modified by samschultzponsys, 2026-12-14: slow answers and a busy server are logged.
+// Modified by samschultzponsys, 2026-12-15: the assistant reads mail in worker threads.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -378,6 +379,7 @@ export async function buildApp(
     mail,
     access,
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
+    read: (raw) => textPool.read(raw),
     alsoWatch: () => [...blocklist.users(), ...autoReplies.users()],
     // Forwarding, reply drafts and Outlook categories (compose and Microsoft sign-in are made below).
     // Mail held back until sorted (26.12.12) shows: the cache looks again and open apps ask for the list.

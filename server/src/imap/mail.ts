@@ -26,6 +26,7 @@
 // Modified by samschultzponsys, 2026-11-25: word searches from the index without asking about every folder; search connections within the mailbox's limit; actions on the connection for your requests.
 // Modified by samschultzponsys, 2026-11-25: a refused search when paging is an error, not the end of the folder.
 // Modified by samschultzponsys, 2026-12-14: applyAction takes a connection lane (the assistant's own).
+// Modified by samschultzponsys, 2026-12-15: one folder list fetch at a time per mailbox even while it changes; a changed list waits 2 s at most.
 
 import { queryTerms } from '../cache/searchTerms.js';
 import type { SmimeInfo } from '../mail/smime.js';
@@ -87,6 +88,8 @@ export class MessageGoneError extends Error {}
 
 /** Messages larger than this are decoded in a worker thread (smaller ones are quicker where they are). */
 const PARSE_IN_WORKER_BYTES = 256 * 1024;
+/** How long a folder list asked for after a change waits for fresh counts before the remembered ones come back. */
+const FOLDERS_WAIT_MS = 2000;
 
 /** A message decoded, with its flags when they were fetched along with it. */
 interface Decoded {
@@ -404,7 +407,14 @@ export class MailService {
 
   /** The last folder list of each mailbox, served at once while a fresh one is fetched (DreyMail). */
   private readonly folderMemo = new Map<string, { at: number; value: AccountFolders; dirty?: boolean }>();
-  private readonly folderJobs = new Map<string, Promise<AccountFolders>>();
+  /**
+   * The folder list being fetched for each mailbox (one at a time), whether a change came while it
+   * ran (`stale`: its counts may be old) and the one fetch queued after it. Until 26.12.20 every
+   * change started another fetch beside the running ones; during a cleanup that changes a mailbox
+   * every second they queued up for minutes on the mail server, and so did the requests waiting
+   * for them.
+   */
+  private readonly folderJobs = new Map<string, { job: Promise<AccountFolders>; stale: boolean; next?: Promise<AccountFolders> }>();
 
   /** Remembered list: in memory, else from the encrypted mail cache (which survives restarts). */
   private knownFolders(userId: string, accountId: string, key: string) {
@@ -422,28 +432,33 @@ export class MailService {
 
   /** Fetches a fresh folder list (once at a time per mailbox) and remembers it. */
   private refreshFolderList(userId: string, accountId: string, key: string): Promise<AccountFolders> {
-    let job = this.folderJobs.get(key);
-    if (!job) {
-      const current = this.listFoldersLive(userId, accountId)
-        .then((r) => {
-          // Only the latest fetch counts: one overtaken by a change brings back old counts.
-          if (!r.error && this.folderJobs.get(key) === current) {
-            this.folderMemo.set(key, { at: Date.now(), value: r });
-            try {
-              this.cached?.cache.putFolderList(userId, accountId, r);
-            } catch {
-              /* the cache is optional */
-            }
+    const running = this.folderJobs.get(key);
+    if (running && !running.stale) return running.job;
+    // Changed while a fetch runs: one more after it (shared by every change meanwhile), never beside it.
+    if (running) return (running.next ??= running.job.catch(() => undefined).then(() => this.startFolderList(userId, accountId, key)));
+    return this.startFolderList(userId, accountId, key);
+  }
+
+  private startFolderList(userId: string, accountId: string, key: string): Promise<AccountFolders> {
+    const entry: { job: Promise<AccountFolders>; stale: boolean; next?: Promise<AccountFolders> } = { job: Promise.resolve(null as unknown as AccountFolders), stale: false };
+    entry.job = this.listFoldersLive(userId, accountId)
+      .then((r) => {
+        // One overtaken by a change brings back old counts: the fetch after it decides.
+        if (!r.error && !entry.stale) {
+          this.folderMemo.set(key, { at: Date.now(), value: r });
+          try {
+            this.cached?.cache.putFolderList(userId, accountId, r);
+          } catch {
+            /* the cache is optional */
           }
-          return r;
-        })
-        .finally(() => {
-          if (this.folderJobs.get(key) === current) this.folderJobs.delete(key);
-        });
-      job = current;
-      this.folderJobs.set(key, current);
-    }
-    return job;
+        }
+        return r;
+      })
+      .finally(() => {
+        if (this.folderJobs.get(key) === entry) this.folderJobs.delete(key);
+      });
+    this.folderJobs.set(key, entry);
+    return entry.job;
   }
 
   /**
@@ -456,10 +471,19 @@ export class MailService {
     const known = this.knownFolders(userId, accountId, key);
     if (known && !known.dirty && !this.folderJobs.has(key) && Date.now() - known.at < 30_000) return known.value;
     const job = this.refreshFolderList(userId, accountId, key);
-    // Changed by an action (read, moved, a folder made…): wait for the real counts, never show old ones.
     if (known && !known.dirty) {
       void job.catch(() => undefined);
       return { ...known.value, refreshing: true };
+    }
+    // Changed by an action (read, moved, a folder made…): wait for the real counts, but not long
+    // (26.12.20): a slow mail server, or one busy with a cleanup, would hold the request (and one of
+    // the app's few connections) for as long as it takes. After 2 s the remembered list comes back
+    // marked `refreshing`, and the app asks again shortly.
+    if (known) {
+      let timer: NodeJS.Timeout | undefined;
+      const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), FOLDERS_WAIT_MS)));
+      const r = await Promise.race([job.catch(() => null), late]).finally(() => clearTimeout(timer));
+      return r && !r.error ? r : { ...known.value, refreshing: true };
     }
     return job;
   }
@@ -477,7 +501,8 @@ export class MailService {
     const known = this.folderMemo.get(`${userId}\u0000${accountId}`);
     if (known) known.dirty = true;
     // A fetch that started before the change could bring back the old counts: let the next one decide.
-    this.folderJobs.delete(`${userId}\u0000${accountId}`);
+    const running = this.folderJobs.get(`${userId}\u0000${accountId}`);
+    if (running) running.stale = true;
   }
 
   /** Forget a mailbox's remembered folder list (after it's edited or removed). */

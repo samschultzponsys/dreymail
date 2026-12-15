@@ -15,6 +15,7 @@
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
 // Modified by samschultzponsys, 2026-12-14: the list kept on this device is saved from the app's cache (listSnapshot.ts).
 // Modified by samschultzponsys, 2026-12-14: the app opens with who was signed in, and the lists kept on this device, while the server can't be reached.
+// Modified by samschultzponsys, 2026-12-15: a changed mailbox refreshes only the lists and folders that show it.
 
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,7 +66,8 @@ export function useFolders(accountIds: string[], enabled: boolean): { data: Acco
   const results = useQueries({
     queries: accountIds.map((id) => ({
       queryKey: ['folders', id],
-      queryFn: orKept(async () => (await api.folders(id))[0] ?? null, `app:folders:${id}`),
+      // A fetch that is given up on (a newer one replaces it) stops, so it doesn't hold a connection (26.12.20).
+      queryFn: ({ signal }: { signal: AbortSignal }) => orKept(async () => (await api.folders(id, signal))[0] ?? null, `app:folders:${id}`)(),
       enabled,
       staleTime: 30_000,
       // The server answered with the last known list while it fetches a fresh one: ask again soon.
@@ -167,14 +169,34 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
     let stopped = false;
     let backoff = 1000;
     let retry: number | null = null;
-    const refresh = () => {
-      if (timer.current) window.clearTimeout(timer.current);
+    // Changed folders, refreshed together (26.12.20). Only the lists showing one of them and the
+    // folders of their mailboxes are fetched again, not every list and every mailbox's folders: an
+    // assistant's cleanup changes a mailbox every second or so, and fetching everything each time
+    // kept the browser's few connections to the server busy, so opening, replying and sending
+    // waited behind them. While changes keep coming, at most once every 3 seconds.
+    const changed = new Map<string, Set<string>>();
+    let lastRefresh = 0;
+    const listShows = (key: readonly unknown[]) => {
+      const [, accountId, folder, q, , filter] = key;
+      if (accountId == null) return [...changed.values()].some((f) => f.has('INBOX'));
+      const folders = changed.get(String(accountId));
+      return !!folders && (folders.has(String(folder)) || !!q || !!filter);
+    };
+    const refresh = (accountId: string, folder: string) => {
+      const set = changed.get(accountId) ?? new Set<string>();
+      set.add(folder);
+      changed.set(accountId, set);
+      if (timer.current) return;
       timer.current = window.setTimeout(() => {
+        timer.current = null;
+        lastRefresh = Date.now();
         // While actions are under way the last one to finish refetches; a list fetched now could
         // still show what they are removing.
-        if (!actionsPending(qc)) void qc.invalidateQueries({ queryKey: ['messages'] });
-        void qc.invalidateQueries({ queryKey: ['folders'] });
-      }, 400);
+        // A fetch still under way is left to finish rather than started again beside it.
+        if (!actionsPending(qc)) void qc.invalidateQueries({ queryKey: ['messages'], predicate: (q) => listShows(q.queryKey) }, { cancelRefetch: false });
+        for (const id of changed.keys()) void qc.invalidateQueries({ queryKey: ['folders', id] }, { cancelRefetch: false });
+        changed.clear();
+      }, Math.max(400, lastRefresh + 3000 - Date.now()));
     };
     const sendPresence = () => {
       if (ws?.readyState === WebSocket.OPEN) {
@@ -200,7 +222,7 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
           void qc.invalidateQueries({ queryKey: ['groups'] });
         }
         else if (ev.type === 'reset') void qc.resetQueries({ queryKey: ['messages'] });
-        else if (ev.type === 'mailbox') refresh();
+        else if (ev.type === 'mailbox') refresh(ev.accountId, ev.folder);
         else if (ev.type === 'snoozeEnded') snoozeEnded.current?.(ev);
         else if (ev.type === 'preferences') void qc.invalidateQueries({ queryKey: ['me'] });
         else if (ev.type === 'accounts') {
@@ -226,6 +248,8 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
       stopped = true;
       for (const ev of presenceEvents) window.removeEventListener(ev, sendPresence);
       if (retry) window.clearTimeout(retry);
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
       ws?.close();
     };
   }, [enabled, qc]);

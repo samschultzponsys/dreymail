@@ -33,6 +33,7 @@
 // Modified by samschultzponsys, 2026-12-14: every mailbox's cleanups (the corner indicator).
 // Modified by samschultzponsys, 2026-12-14: requests say whether the server can be reached (offline mode).
 // Modified by samschultzponsys, 2026-12-14: offline only when the server doesn't answer at all (one slow request is just an error).
+// Modified by samschultzponsys, 2026-12-15: folder lists can be cancelled.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -299,7 +300,7 @@ export const api = {
   updateSignature: (id: string, s: SignatureInput) => request<Signature>('PUT', `/api/signatures/${encodeURIComponent(id)}`, s),
   deleteSignature: (id: string) => request<{ ok: true }>('DELETE', `/api/signatures/${encodeURIComponent(id)}`),
 
-  folders: (accountId?: string) => request<AccountFolders[]>('GET', accountId ? `/api/folders?accountId=${encodeURIComponent(accountId)}` : '/api/folders'),
+  folders: (accountId?: string, signal?: AbortSignal) => request<AccountFolders[]>('GET', accountId ? `/api/folders?accountId=${encodeURIComponent(accountId)}` : '/api/folders', undefined, signal),
 
   /** The user asked to refresh: the next message lists must not come from a cache that may be behind. */
   requestFresh: () => {

@@ -13,6 +13,29 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-15 (v26.12.20): no more waiting while the assistant cleans up
+
+- **Folder lists no longer pile up on the mail server.** Every message an assistant's cleanup
+  moved marked the mailbox's folder counts out of date, and the next folder list request then
+  waited for a fresh list from the mail server, while each further change started another fetch
+  beside the running ones. With a slow mail server (Outlook) these queued up for minutes, and so
+  did the app's requests waiting for them, which held the browser's few connections to the server:
+  opening Settings, replying and sending waited minutes too. Now a mailbox's folders are fetched
+  one at a time, with at most one more queued after a change, and a request waits 2 seconds at most
+  for the fresh counts before the remembered list comes back (marked as refreshing, so the app asks
+  again shortly). Files: `server/src/imap/mail.ts`, `server/test/folderLists.test.ts`.
+- **The app refreshes only what changed.** A change to one mailbox (new mail, a move by the
+  assistant) refetched every open message list and every mailbox's folders, up to several times a
+  second during a cleanup; now only the lists showing that folder and that mailbox's folders are
+  fetched again, at most every 3 seconds while changes keep coming, and never a second time while
+  the first fetch still runs. Folder fetches that are replaced are cancelled. Files:
+  `web/src/hooks.ts`, `web/src/api.ts`.
+- **The assistant reads mail in worker threads,** not on the server's own thread (decoding a big
+  newsletter and turning its HTML into text took up to 75 ms each), and background reading (the
+  assistant, filling the search index) waits its turn there, so a message being opened goes first.
+  Files: `server/src/cache/textPool.ts`, `server/src/cache/textWorker.ts`, `server/src/ai/engine.ts`,
+  `server/src/app.ts`.
+
 ## 2026-12-14 (v26.12.19): actions while offline, and faster
 
 - **Actions while offline.** Archive, delete, move, mark read or unread, flag, snooze and send

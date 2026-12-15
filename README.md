@@ -135,7 +135,8 @@
      Modified by samschultzponsys, 2026-12-14: offline: the apps keep going while the server is down, and say so instead of an error page.
      Modified by samschultzponsys, 2026-12-14: v26.12.18 (offline: the apps keep going while the server is down).
      Modified by samschultzponsys, 2026-12-14: actions while offline; one slow request no longer counts as offline.
-     Modified by samschultzponsys, 2026-12-14: v26.12.19 (actions while offline, and faster). -->
+     Modified by samschultzponsys, 2026-12-14: v26.12.19 (actions while offline, and faster).
+     Modified by samschultzponsys, 2026-12-15: v26.12.20 (no more waiting while the assistant cleans up; HTTP/2 at the proxy). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -147,7 +148,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.19**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.20**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1244,6 +1245,10 @@ claim, and each user sees only the mail accounts they added themselves. DreyMail
 
   Caddy and Traefik proxy WebSockets automatically.
 - Allow request bodies at least as large as `DREYMAIL_MAX_UPLOAD_MB` (plus a little overhead).
+- **Turn on HTTP/2** at the proxy (in Nginx `listen 443 ssl; http2 on;`, in Nginx Proxy Manager the
+  host's *HTTP/2 Support* switch; Caddy and Traefik use it already). Over HTTP/1.1 a browser
+  sends at most 6 requests at a time to one server, so a few slow ones (a mail server slow to
+  list folders) hold up everything else; over HTTP/2 they all go at once.
 - Serve DreyMail on its own (sub)domain, not under a path prefix.
 
 ### Mail cache

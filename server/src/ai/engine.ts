@@ -70,6 +70,13 @@ const decisionSchema = z.object({
   reason: z.string().describe('One short sentence on why'),
 });
 
+/** Reading a message on this thread, where there are no worker threads (tests). */
+async function readHere(raw: Buffer): Promise<{ text: string; attachments: string[] }> {
+  const parsed = await parseRaw(raw);
+  const text = parsed.text?.trim() ? parsed.text : convert(parsed.html ?? '', { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }, { selector: 'a', options: { ignoreHref: true } }] });
+  return { text, attachments: parsed.attachments?.map((a) => a.filename || a.mimeType) ?? [] };
+}
+
 function hasAttachment(node: MessageStructureObject | undefined): boolean {
   if (!node) return false;
   if (node.disposition === 'attachment') return true;
@@ -136,6 +143,8 @@ export class AssistantEngine {
       changed?: (userId: string, accountId: string) => void;
       /** Waits before trying again (tests make it instant). */
       sleep?: (ms: number) => Promise<void>;
+      /** Reads a message's text off the server's own thread (26.12.20); without it, read here. */
+      read?: (raw: Buffer) => Promise<{ text: string; attachments: string[] } | null>;
     },
   ) {}
 
@@ -234,11 +243,12 @@ export class AssistantEngine {
         lines.push(`Subject: ${subject}`, `Date: ${new Date(date).toUTCString()}`, `Has attachments: ${attach ? 'yes' : 'no'}`);
         if (level >= 2 && msg.source) {
           try {
-            const parsed = await parseRaw(msg.source);
-            if (level >= 4 && parsed.attachments?.length) lines.push(`Attachments: ${parsed.attachments.map((a) => a.filename || a.mimeType).join(', ')}`);
-            const text = (parsed.text?.trim() ? parsed.text : convert(parsed.html ?? '', { wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }, { selector: 'a', options: { ignoreHref: true } }] }))
-              .replace(/\n{3,}/g, '\n\n')
-              .trim();
+            // Read in a worker thread where there is one (26.12.20): decoding a big newsletter and
+            // turning its HTML into text took the server's own thread away from everyone else.
+            const reading = this.deps.read ? await this.deps.read(msg.source) : await readHere(msg.source);
+            if (!reading) throw new Error('Unreadable');
+            if (level >= 4 && reading.attachments.length) lines.push(`Attachments: ${reading.attachments.join(', ')}`);
+            const text = reading.text.replace(/\n{3,}/g, '\n\n').trim();
             if (text) lines.push('', text.slice(0, LEVEL_CHARS[level]));
           } catch {
             /* unreadable body: decide on the headers */
