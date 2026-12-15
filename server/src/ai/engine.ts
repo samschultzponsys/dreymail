@@ -22,7 +22,7 @@ import { parseRaw } from '../mail/parse.js';
 import { parseUnsubscribe } from '../../../shared/unsubscribe.js';
 import { oneClickUnsubscribe } from '../net/unsubscribe.js';
 import { chunkLines, countMatches, mailPatterns, mailSuggestionSchema, mergePrompt, patternLine, patternsPrompt, type MailItem, type MailSuggestionAnswer } from './mailSuggest.js';
-import { AiError, type AiClient } from './providers.js';
+import { AiError, OUT_OF_ROOM, type AiClient } from './providers.js';
 import type { AssistantStore, StoredConnection, UndoStep } from './store.js';
 
 /** What the AI sees of one message, plus what DreyMail itself needs to know about it. */
@@ -1034,7 +1034,7 @@ export class AssistantEngine {
         const patterns = mailPatterns(items);
         job.patterns = patterns.length;
         // Most common kinds of mail first, so a limit on requests drops the rare ones.
-        let chunks = chunkLines(patterns.map(patternLine), 30_000);
+        let chunks = chunkLines(patterns.map(patternLine), 20_000);
         const left = leftToday();
         if (chunks.length + (chunks.length > 1 ? 1 : 0) > left) {
           const fit = Math.max(1, left === 1 ? 1 : left - 1);
@@ -1055,10 +1055,21 @@ export class AssistantEngine {
         };
         const context = `Existing rules:\n${existing.join('\n') || '(none)'}\n\nExisting folders:\n${folders.join('\n') || '(none)'}`;
         let found: MailSuggestionAnswer[] = [];
+        // A part whose answer runs out of room is asked again as two halves (a few times at most).
+        const askPart = async (lines: string[], label: string, depth = 0): Promise<MailSuggestionAnswer[]> => {
+          try {
+            return await askFor(patternsPrompt(focus), `${context}\n\nInbox (${label}):\n${lines.join('\n')}`, 8192);
+          } catch (err) {
+            if (!(err instanceof AiError && err.message === OUT_OF_ROOM) || depth >= 3 || lines.length < 20 || job.stop) throw err;
+            const half = Math.ceil(lines.length / 2);
+            job.requests += 1;
+            return [...(await askPart(lines.slice(0, half), `${label}, first half`, depth + 1)), ...(await askPart(lines.slice(half), `${label}, second half`, depth + 1))];
+          }
+        };
         for (const [n, lines] of chunks.entries()) {
           if (job.stop) return;
           try {
-            found.push(...(await askFor(patternsPrompt(focus), `${context}\n\nInbox (part ${n + 1} of ${chunks.length}):\n${lines.join('\n')}`, 4096)));
+            found.push(...(await askPart(lines, `part ${n + 1} of ${chunks.length}`)));
           } catch (err) {
             // A part that fails is left out; the rest still makes suggestions.
             if (n === 0 && chunks.length === 1) throw err;
@@ -1067,7 +1078,7 @@ export class AssistantEngine {
           }
         }
         if (job.stop) return;
-        if (chunks.length > 1 && found.length) {
+        if ((chunks.length > 1 || job.requests > 1) && found.length) {
           try {
             found = await askFor(mergePrompt(focus), `${context}\n\nSuggestions:\n${JSON.stringify(found)}`, 8192);
           } catch (err) {

@@ -15,6 +15,15 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ## Unreleased
 
+- **Fixed: "Suggest rules from your mail" failing with "Could not reach Anthropic: Failed to parse
+  structured output … Unterminated string".** The AI's answer had been cut off at its length limit,
+  but the error came out as a JSON error blamed on the connection. Anthropic answers are now checked
+  for why they stopped before they are read, so a cut-off answer says so (as OpenAI-style and Gemini
+  answers now do too); a part of the inbox whose answer runs out of room is asked again as two halves
+  (up to three times), and the halves' suggestions are merged. Each part is now about 20,000
+  characters of mail (was 30,000) with room for a longer answer. Files: `server/src/ai/providers.ts`,
+  `server/src/ai/engine.ts`, `server/test/aiAnthropic.test.ts` (new), `server/test/mailSuggest.test.ts`.
+
 - **Suggestions, checked before you accept them.** The flask button on a suggestion lists the inbox
   messages it would take (exact rules: found by the mail server, no AI; rules with instructions: the
   AI is asked about the newest 15 that could fit). **Learn from my folders too** also reads the

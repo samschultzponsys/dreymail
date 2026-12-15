@@ -108,4 +108,30 @@ describe('rules suggested from the mail itself (26.12.23)', () => {
     expect(s.suggestions).toEqual([]);
     expect(() => engine.startMailSuggest(u, a, 400, '')).toThrow(/Daily limit/);
   });
+
+  it('asks again in halves when an answer runs out of room, then merges', async () => {
+    const { store, ai, u, a } = setup(0);
+    const msgs = Array.from({ length: 60 }, (_, i) => ({ uid: i + 1, envelope: { from: [{ address: `a@s${i}.example` }], to: [], subject: `Kind ${i}` } }));
+    const client = { search: async () => msgs.map((m) => m.uid), fetchAll: async () => msgs };
+    const pool = { withMailbox: async (_u: string, _a: string, _f: string, fn: (c: typeof client, mb: unknown) => unknown) => fn(client, { exists: 1, uidValidity: 1n }), folders: async () => [] };
+    const prompts: string[] = [];
+    const f: FetchLike = async (_url, init) => {
+      const text = (JSON.parse(init.body!) as { messages: { content: string }[] }).messages.map((m) => m.content).join('\n');
+      prompts.push(text);
+      // The whole inbox at once is too much; each half fits.
+      if (prompts.length === 1) return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"suggestions": [' }, finish_reason: 'length' }] }), text: async () => '' };
+      const suggestions = [{ name: `Group ${prompts.length}`, instructions: 'Mail of this kind', from: '', to: '', subject: '', actions: [{ type: 'archive', folder: '', name: '' }], messages: 10, evidence: 'x' }];
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify({ suggestions }) } }] }), text: async () => '' };
+    };
+    const engine = new AssistantEngine({ store, ai, client: new AiClient(f), pool: pool as never, mail: {} as never, access: {} as never, sleep: async () => undefined });
+    engine.startMailSuggest(u, a, 400, '');
+    for (let i = 0; i < 100 && engine.mailSuggestStatus(u, a).running; i++) await new Promise((r) => setTimeout(r, 5));
+    const s = engine.mailSuggestStatus(u, a);
+    expect(s.error).toBeNull();
+    expect(prompts).toHaveLength(4);
+    expect(prompts[1]).toMatch(/first half/);
+    expect(prompts[2]).toMatch(/second half/);
+    expect(prompts[3]).toMatch(/Merge them/);
+    expect(s.suggestions!.map((x) => x.name)).toEqual(['Group 4']);
+  });
 });

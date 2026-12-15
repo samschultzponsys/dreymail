@@ -41,13 +41,20 @@ function trimSlash(u: string) {
 }
 
 /** The first JSON object in a model's reply (some local models wrap it in prose or code fences). */
+/** The error when an answer hit its max_tokens; callers can ask again with less (see mail suggestions). */
+export const OUT_OF_ROOM = 'The AI ran out of room for its answer';
+
 export function extractJson(text: string): unknown {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   const body = fenced ? fenced[1]! : text;
   const start = body.indexOf('{');
   const end = body.lastIndexOf('}');
   if (start < 0 || end <= start) throw new AiError('The AI did not answer with JSON');
-  return JSON.parse(body.slice(start, end + 1));
+  try {
+    return JSON.parse(body.slice(start, end + 1));
+  } catch (err) {
+    throw new AiError(`The AI's answer was not valid JSON (${(err as Error).message})`);
+  }
 }
 
 function check<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -117,20 +124,20 @@ export class AiClient {
   private async anthropic<T>(t: AiTarget, req: { system: string; user: string; schema: z.ZodType<T>; maxTokens?: number }) {
     const client = new Anthropic({ apiKey: t.apiKey, baseURL: trimSlash(t.baseUrl) || undefined, timeout: TIMEOUT_MS, maxRetries: 2 });
     try {
-      const res = await client.messages.parse({
+      // create, not parse: parse reads the JSON before the stop reason can be checked, so an
+      // answer cut off at max_tokens (or by a refusal) came out as a puzzling JSON error.
+      const { type, schema } = zodOutputFormat(req.schema as z.ZodType<T> & z.ZodObject);
+      const res = await client.messages.create({
         model: t.model,
         max_tokens: req.maxTokens ?? 2048,
         system: req.system,
         messages: [{ role: 'user', content: req.user }],
-        output_config: { format: zodOutputFormat(req.schema as z.ZodType<T> & z.ZodObject) },
+        output_config: { format: { type, schema } },
       });
       if (res.stop_reason === 'refusal') throw new AiError('The AI declined to judge this message');
-      if (res.stop_reason === 'max_tokens') throw new AiError('The AI ran out of room for its answer');
-      const data = res.parsed_output ?? (() => {
-        const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-        return check(req.schema, extractJson(text));
-      })();
-      return { data: check(req.schema, data), usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens } };
+      if (res.stop_reason === 'max_tokens') throw new AiError(OUT_OF_ROOM);
+      const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+      return { data: check(req.schema, extractJson(text)), usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens } };
     } catch (err) {
       if (err instanceof AiError) throw err;
       if (err instanceof Anthropic.AuthenticationError) throw new AiError('The Anthropic API key was not accepted');
@@ -176,9 +183,10 @@ export class AiClient {
         if (res.status === 400 || res.status === 422) continue; // try a simpler format
         throw new AiError(lastError);
       }
-      const j = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      const j = (await res.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
       const msg = j.choices?.[0]?.message;
       if (msg?.refusal) throw new AiError('The AI declined to judge this message');
+      if (j.choices?.[0]?.finish_reason === 'length') throw new AiError(OUT_OF_ROOM);
       const data = check(req.schema, extractJson(msg?.content ?? ''));
       return { data, usage: { inputTokens: j.usage?.prompt_tokens ?? 0, outputTokens: j.usage?.completion_tokens ?? 0 } };
     }
@@ -201,6 +209,7 @@ export class AiClient {
     const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
     const c = j.candidates?.[0];
     if (!c || c.finishReason === 'SAFETY') throw new AiError('The AI declined to judge this message');
+    if (c.finishReason === 'MAX_TOKENS') throw new AiError(OUT_OF_ROOM);
     const text = (c.content?.parts ?? []).map((p) => p.text ?? '').join('');
     return { data: check(req.schema, extractJson(text)), usage: { inputTokens: j.usageMetadata?.promptTokenCount ?? 0, outputTokens: j.usageMetadata?.candidatesTokenCount ?? 0 } };
   }
