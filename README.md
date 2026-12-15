@@ -139,7 +139,7 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.20 (no more waiting while the assistant cleans up; HTTP/2 at the proxy).
      Modified by samschultzponsys, 2026-12-15: v26.12.21 (phones: the toolbar at the bottom; the action wheel).
      Modified by samschultzponsys, 2026-12-15: v26.12.22 (Android app: no empty band at the bottom; dialog titles clear of Close).
-     Modified by samschultzponsys, 2026-12-15: the assistant suggests rules from your mail itself. -->
+     Modified by samschultzponsys, 2026-12-15: v26.12.23 (the assistant suggests rules from your mail itself; today stands out in the calendar). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -151,7 +151,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.22**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.23**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -490,7 +490,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   listed under **Scheduled** in the sidebar.
 - **Calendar** (its own button under Compose; a page of its own at `/calendar` that fills the
   window like mail, back to mail with any folder or Back): month, week, day and agenda views, with every calendar in one list
-  and a checkbox to show or hide each one.
+  and a checkbox to show or hide each one. Today stands out in every view (tinted, outlined and
+  tagged **Today**, with a bolder "now" line).
   - **DreyMail's own calendars:** as many as you like, each with its own color, kept under "My
     calendars" or grouped under one of your mailboxes. Events have a title, a time or all day, a
     location, notes, a reminder and guests. **Share** a calendar with other users of your DreyMail,
