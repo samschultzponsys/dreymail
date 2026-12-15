@@ -89,6 +89,10 @@ import { AssistantEngine } from './ai/engine.js';
 import { AiClient, type FetchLike as AiFetch } from './ai/providers.js';
 import { AssistantStore } from './ai/store.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
+import { registerExtraRoutes } from './routes/extras.js';
+import { AiFeatures } from './ai/features.js';
+import { Templates } from './templates.js';
+import { decodeFilters } from '../../shared/search.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerAndroidPushRoutes } from './routes/android.js';
 import { registerMicrosoftRoutes } from './routes/microsoft.js';
@@ -616,6 +620,23 @@ export async function buildApp(
   app.addHook('onClose', async () => clearInterval(backupTimer));
   registerAutoReplyRoutes(app, { autoReplies, onChanged: (userId) => assistant.syncWatching(userId) });
   registerAssistantRoutes(app, { store, ai: assistantStore, engine: assistant, client: aiClient, access });
+  // Asking your mail, summaries, digests, invoices, usage and templates (26.12.23).
+  const features = new AiFeatures({
+    store,
+    ai: assistantStore,
+    engine: assistant,
+    pool,
+    mail,
+    log: (msg, extra) => app.log.warn(extra ?? {}, msg),
+    search: async (userId, accountIds, text, limit) => {
+      const lists = await Promise.all(accountIds.map(async (accountId) => (await mail.allMailFolders(userId, accountId).catch(() => ['INBOX'])).map((folder) => ({ accountId, folder }))));
+      return (await mail.listMessages(userId, lists.flat(), null, limit, { text, unread: false, filters: decodeFilters(undefined) })).messages;
+    },
+  });
+  registerExtraRoutes(app, { store, ai: assistantStore, engine: assistant, features, templates: new Templates(store) });
+  const digestTimer = setInterval(() => void features.digestTick().catch(() => undefined), 5 * 60_000);
+  digestTimer.unref?.();
+  app.addHook('onClose', async () => clearInterval(digestTimer));
   assistant.syncWatching();
   // Work the server was in the middle of goes on after a restart or update (26.12.16): the
   // assistant's cleanups and new mail it hadn't sorted (and, hourly, cleanups paused at the daily

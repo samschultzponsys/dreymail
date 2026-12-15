@@ -61,6 +61,8 @@ const TABLES: TableSpec[] = [
   { table: 'ai_history', owner: 'user_id' },
   { table: 'ai_observations', owner: 'user_id' },
   { table: 'ai_corrections', owner: 'user_id' },
+  { table: 'ai_invoices', owner: 'user_id' },
+  { table: 'templates', owner: 'user_id' },
   { table: 'device_backups', owner: 'user_id' },
 ];
 // Left out on purpose: sign-in (passkeys, identities), this device's push registrations, scheduled

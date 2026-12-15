@@ -7,7 +7,7 @@
 
 import crypto from 'node:crypto';
 import { presetFor, type AiApi, type AiConnectionView } from '../../../shared/aiProviders.js';
-import type { AssistantDecision, AssistantRule, HistoryEntry, LearningStatus, MailboxAssistantSettings, RuleAction, RuleConditions, RuleCorrections, RuleInput } from '../../../shared/assistant.js';
+import type { AiFeature, AiUsageRow, DigestSettings, InvoiceRow, AssistantDecision, AssistantRule, HistoryEntry, LearningStatus, MailboxAssistantSettings, RuleAction, RuleConditions, RuleCorrections, RuleInput } from '../../../shared/assistant.js';
 import type { Store } from '../db.js';
 
 export interface ConnectionInput {
@@ -167,13 +167,104 @@ export class AssistantStore {
   }
 
   /** Counts one request (and its tokens) against today's limit. */
-  recordUsage(connectionId: string, inputTokens: number, outputTokens: number) {
+  recordUsage(connectionId: string, inputTokens: number, outputTokens: number, feature: AiFeature = 'sort') {
     this.db
       .prepare(
         `INSERT INTO ai_usage (connection_id, day, requests, input_tokens, output_tokens) VALUES (?, ?, 1, ?, ?)
          ON CONFLICT (connection_id, day) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`,
       )
       .run(connectionId, today(), inputTokens, outputTokens);
+    // Per feature too, for the usage page (26.12.23).
+    this.db
+      .prepare(
+        `INSERT INTO ai_usage_features (connection_id, day, feature, requests, input_tokens, output_tokens) VALUES (?, ?, ?, 1, ?, ?)
+         ON CONFLICT (connection_id, day, feature) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`,
+      )
+      .run(connectionId, today(), feature, inputTokens, outputTokens);
+  }
+
+  /** Requests and tokens per day and feature for these connections, the last `days` days. */
+  usage(connectionIds: string[], days: number): AiUsageRow[] {
+    if (!connectionIds.length) return [];
+    const since = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+    const rows = this.db
+      .prepare(`SELECT * FROM ai_usage_features WHERE day >= ? AND connection_id IN (${connectionIds.map(() => '?').join(',')}) ORDER BY day DESC, feature`)
+      .all(since, ...connectionIds) as { connection_id: string; day: string; feature: string; requests: number; input_tokens: number; output_tokens: number }[];
+    return rows.map((r) => ({ connectionId: r.connection_id, day: r.day, feature: r.feature as AiFeature, requests: r.requests, inputTokens: r.input_tokens, outputTokens: r.output_tokens }));
+  }
+
+  // ---- daily digests (26.12.23) --------------------------------------------------------------
+
+  digest(userId: string, accountId: string): DigestSettings {
+    const r = this.db.prepare('SELECT digest_hour, digest_tz, digest_last FROM ai_mailboxes WHERE account_id = ? AND user_id = ?').get(accountId, userId) as
+      | { digest_hour: number; digest_tz: string; digest_last: string }
+      | undefined;
+    return { hour: r?.digest_hour ?? -1, timeZone: r?.digest_tz || 'UTC', last: r?.digest_last ?? '' };
+  }
+
+  setDigest(userId: string, accountId: string, hour: number, timeZone: string) {
+    // The mailbox's settings row first (it may not exist yet).
+    this.db.prepare('INSERT INTO ai_mailboxes (account_id, user_id) VALUES (?, ?) ON CONFLICT (account_id) DO NOTHING').run(accountId, userId);
+    this.db.prepare('UPDATE ai_mailboxes SET digest_hour = ?, digest_tz = ? WHERE account_id = ? AND user_id = ?').run(hour, timeZone, accountId, userId);
+  }
+
+  digestSent(userId: string, accountId: string, day: string) {
+    this.db.prepare('UPDATE ai_mailboxes SET digest_last = ? WHERE account_id = ? AND user_id = ?').run(day, accountId, userId);
+  }
+
+  digestMailboxes(): { userId: string; accountId: string; hour: number; timeZone: string; last: string }[] {
+    return (this.db.prepare('SELECT user_id, account_id, digest_hour, digest_tz, digest_last FROM ai_mailboxes WHERE digest_hour >= 0').all() as { user_id: string; account_id: string; digest_hour: number; digest_tz: string; digest_last: string }[]).map(
+      (r) => ({ userId: r.user_id, accountId: r.account_id, hour: r.digest_hour, timeZone: r.digest_tz || 'UTC', last: r.digest_last }),
+    );
+  }
+
+  // ---- invoices (26.12.23) ---------------------------------------------------------------------
+
+  hasInvoice(accountId: string, messageId: string): boolean {
+    return !!this.db.prepare('SELECT 1 FROM ai_invoices WHERE account_id = ? AND message_id = ?').get(accountId, messageId);
+  }
+
+  saveInvoice(userId: string, messageId: string, i: Omit<InvoiceRow, 'id'>) {
+    this.db
+      .prepare(
+        `INSERT INTO ai_invoices (user_id, account_id, message_id, folder, uid_validity, uid, received, sender, subject, kind, vendor, number, amount, currency, issued, due, location)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (account_id, message_id) DO UPDATE SET folder = excluded.folder, uid_validity = excluded.uid_validity, uid = excluded.uid, kind = excluded.kind, vendor = excluded.vendor,
+           number = excluded.number, amount = excluded.amount, currency = excluded.currency, issued = excluded.issued, due = excluded.due, location = excluded.location`,
+      )
+      .run(userId, i.accountId, messageId, i.folder, i.uidValidity, i.uid, i.received, i.sender, i.subject, i.kind, i.vendor, i.number, i.amount, i.currency, i.issued, i.due, i.location);
+  }
+
+  invoices(userId: string): InvoiceRow[] {
+    const rows = this.db.prepare('SELECT * FROM ai_invoices WHERE user_id = ? ORDER BY received DESC LIMIT 5000').all(userId) as Record<string, unknown>[];
+    return rows.map((r) => ({
+      id: Number(r.id),
+      accountId: String(r.account_id),
+      folder: String(r.folder),
+      uidValidity: String(r.uid_validity),
+      uid: Number(r.uid),
+      received: String(r.received),
+      sender: String(r.sender),
+      subject: String(r.subject),
+      kind: String(r.kind) as InvoiceRow['kind'],
+      vendor: String(r.vendor),
+      number: String(r.number),
+      amount: r.amount === null ? null : Number(r.amount),
+      currency: String(r.currency),
+      issued: String(r.issued),
+      due: String(r.due),
+      location: String(r.location),
+    }));
+  }
+
+  updateInvoice(userId: string, id: number, fields: Partial<Pick<InvoiceRow, 'vendor' | 'number' | 'amount' | 'currency' | 'issued' | 'due' | 'location' | 'kind'>>) {
+    const cols = Object.keys(fields).filter((k) => ['vendor', 'number', 'amount', 'currency', 'issued', 'due', 'location', 'kind'].includes(k));
+    if (!cols.length) return;
+    this.db.prepare(`UPDATE ai_invoices SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND user_id = ?`).run(...cols.map((c) => (fields as Record<string, string | number | null>)[c] ?? null), id, userId);
+  }
+
+  deleteInvoice(userId: string, id: number) {
+    this.db.prepare('DELETE FROM ai_invoices WHERE id = ? AND user_id = ?').run(id, userId);
   }
 
   usedToday(connectionId: string): number {

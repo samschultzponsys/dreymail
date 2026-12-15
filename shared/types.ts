@@ -34,6 +34,7 @@
 // Modified by samschultzponsys, 2026-11-27: mailbox and group changes reach the user's other devices at once.
 // Modified by samschultzponsys, 2026-11-30: Show original (message source, SPF/DKIM/DMARC summary).
 // Modified by samschultzponsys, 2026-12-02: Me.maxUploadBytes (the composer checks attachment sizes).
+// Modified by samschultzponsys, 2026-12-15: reply templates, assignments, views and other additions.
 
 // Types shared between the server API and the web client.
 
@@ -785,3 +786,16 @@ export interface AutoReply {
 }
 
 export type AutoReplyInput = Omit<AutoReply, 'id' | 'createdAt' | 'updatedAt'>;
+
+/** A reply template: your own, or one shared with everyone on the server (26.12.23). */
+export interface MailTemplate {
+  id: string;
+  name: string;
+  subject: string;
+  /** Plain text; [brackets] are blanks the AI (or you) fill in. */
+  body: string;
+  shared: boolean;
+  /** Yours to change. */
+  mine: boolean;
+  owner: string;
+}

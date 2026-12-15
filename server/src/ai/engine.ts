@@ -11,7 +11,7 @@
 import { convert } from 'html-to-text';
 import type { ImapFlow, MessageStructureObject } from 'imapflow';
 import { z } from 'zod';
-import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type RuleMatches, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
+import { HOLD_MAX_MS, type AssistantDecision, type AssistantRule, type MailboxAssistantSettings, type MailSuggestStatus, type RuleMatches, type AiFeature, type RuleAction, type RuleSuggestion, type ScanStatus, type SenderGroup } from '../../../shared/assistant.js';
 import type { MessageAction, MessageRef } from '../../../shared/types.js';
 import type { Access } from '../access.js';
 import type { Store, User } from '../db.js';
@@ -292,6 +292,36 @@ export class AssistantEngine {
   }
 
   /**
+   * One AI request for a feature beyond sorting (26.12.23): within the connection's daily limit and
+   * pace, counted for that feature.
+   */
+  async askAi<T>(connection: StoredConnection, feature: AiFeature, req: { system: string; user: string; schema: z.ZodType<T>; maxTokens?: number }): Promise<T> {
+    if (connection.dailyLimit > 0 && this.deps.ai.usedToday(connection.id) >= connection.dailyLimit) {
+      throw new AiError(`Daily limit of ${connection.dailyLimit} AI requests reached for "${connection.name}"`);
+    }
+    const { data, usage } = await this.ask(connection, req);
+    this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens, feature);
+    return data;
+  }
+
+  /**
+   * The AI connection to use for a user's request about a mailbox (26.12.23): the mailbox's own,
+   * else that of another of their mailboxes, else the first they may use. Null: none.
+   */
+  connectionFor(userId: string, accountId?: string): StoredConnection | null {
+    const user = this.deps.store.getUser(userId);
+    if (!user || !this.allowed(user)) return null;
+    const ids = [accountId, ...this.deps.store.listAccounts(userId).map((a) => a.id)].filter((x): x is string => !!x);
+    for (const id of ids) {
+      const s = this.deps.ai.mailbox(userId, id);
+      const c = s.connectionId ? this.deps.ai.connection(userId, s.connectionId, true) : null;
+      if (c) return c;
+    }
+    const first = this.deps.ai.listConnections(userId, true)[0];
+    return first ? this.deps.ai.connection(userId, first.id, true) : null;
+  }
+
+  /**
    * The first rule that applies, in order: a rule without instructions applies on its conditions
    * alone (no AI request); rules with instructions before it are asked about in one request.
    */
@@ -439,7 +469,7 @@ export class AssistantEngine {
       schema: replySchema,
       maxTokens: 2048,
     });
-    this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens);
+    this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens, 'reply');
     if (data.reply.trim()) await this.deps.outgoing.draftReply(userId, ref, data.reply.trim().slice(0, 20_000));
   }
 
@@ -796,7 +826,7 @@ export class AssistantEngine {
             schema: categorySchema,
             maxTokens: 512,
           });
-          this.deps.ai.recordUsage(l.connection.id, usage.inputTokens, usage.outputTokens);
+          this.deps.ai.recordUsage(l.connection.id, usage.inputTokens, usage.outputTokens, 'learning');
           detail = data;
         } catch {
           /* still worth recording that it arrived */
@@ -895,7 +925,7 @@ export class AssistantEngine {
       schema: suggestionSchema,
       maxTokens: 4096,
     });
-    this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens);
+    this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens, 'suggest');
     const out: RuleSuggestion[] = [];
     for (const sgg of data.suggestions.slice(0, 12)) {
       const actions: RuleAction[] = [];
@@ -1019,7 +1049,7 @@ export class AssistantEngine {
         const askFor = async (system: string, user: string, maxTokens: number) => {
           if (leftToday() < 1) throw new AiError(`Daily limit of ${connection.dailyLimit} AI requests reached for "${connection.name}"`);
           const { data, usage } = await patiently(() => this.ask(connection, { system, user, schema: mailSuggestionSchema, maxTokens }));
-          this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens);
+          this.deps.ai.recordUsage(connection.id, usage.inputTokens, usage.outputTokens, 'suggest');
           job.asked++;
           return data.suggestions;
         };

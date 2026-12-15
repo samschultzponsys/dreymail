@@ -37,7 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
-import type { AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
+import type { AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
 export interface AiConnectionInput {
@@ -57,7 +57,7 @@ export interface RolesView {
   roles: Role[];
   defaultRole: string;
 }
-import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
+import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MailTemplate, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
 import { GATEWAY_STATUS, OfflineError, confirmOffline, setOffline } from './offline';
 
 export class ApiError extends Error {
@@ -292,6 +292,22 @@ export const api = {
   assistantSenders: (accountId: string, limit: number) => request<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`),
   assistantArchiveSender: (accountId: string, address: string) => request<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }),
   assistantUnsubscribe: (accountId: string, oneClick: string) => request<{ ok: true }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/unsubscribe`, { oneClick }),
+  // ---- AI features beyond sorting, and templates (26.12.23) ----
+  assistantAsk: (question: string, accountId?: string) => request<AskAnswer>('POST', '/api/assistant/ask', { question, ...(accountId ? { accountId } : {}) }),
+  assistantSummarize: (refs: MessageRef[]) => request<MailSummary>('POST', '/api/assistant/summarize', { refs }),
+  assistantDigest: (accountId: string) => request<DigestSettings>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest`),
+  assistantSetDigest: (accountId: string, hour: number, timeZone: string) => request<DigestSettings>('PUT', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest`, { hour, timeZone }),
+  assistantDigestNow: (accountId: string) => request<{ subject: string; text: string }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest/now`),
+  invoices: () => request<{ invoices: InvoiceRow[]; status: InvoiceScanStatus }>('GET', '/api/assistant/invoices'),
+  invoiceScan: (accountId: string, folder: string, limit: number) => request<InvoiceScanStatus>('POST', '/api/assistant/invoices/scan', { accountId, folder, limit }),
+  invoiceStop: () => request<InvoiceScanStatus>('POST', '/api/assistant/invoices/stop'),
+  invoiceUpdate: (id: number, fields: Partial<InvoiceRow>) => request<{ ok: true }>('PATCH', `/api/assistant/invoices/${id}`, fields),
+  invoiceDelete: (id: number) => request<{ ok: true }>('DELETE', `/api/assistant/invoices/${id}`),
+  aiUsage: () => request<{ connections: { id: string; name: string; dailyLimit: number }[]; rows: AiUsageRow[] }>('GET', '/api/assistant/usage'),
+  templates: () => request<MailTemplate[]>('GET', '/api/templates'),
+  saveTemplate: (id: string | null, t: { name: string; subject: string; body: string; shared: boolean }) => request<MailTemplate[]>(id ? 'PUT' : 'POST', `/api/templates${id ? `/${encodeURIComponent(id)}` : ''}`, t),
+  deleteTemplate: (id: string) => request<MailTemplate[]>('DELETE', `/api/templates/${encodeURIComponent(id)}`),
+  fillTemplate: (accountId: string, body: string, ref: MessageRef | null, note = '') => request<{ text: string }>('POST', '/api/templates/fill', { accountId, body, ref, note }),
   assistantHistory: (accountId: string) => request<HistoryEntry[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history`),
   assistantUndo: (accountId: string, id: number) => request<HistoryEntry[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history/${id}/undo`),
 

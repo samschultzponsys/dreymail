@@ -56,6 +56,28 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 - **Unsubscribe from several senders at once** in Clean up → Senders. File:
   `web/src/components/AssistantDialog.tsx`.
 - Tests: `server/test/assistantExtras.test.ts` (new), `server/test/migrations.test.ts`.
+- **Ask your mail:** the assistant's Ask tab answers a question from your mail (this mailbox or
+  all), with links to the messages the answer came from. Files: `server/src/ai/features.ts` (new),
+  `server/src/routes/extras.ts` (new), `server/src/app.ts`, `web/src/components/AssistantExtras.tsx`
+  (new), `web/src/goto.ts` (new), `web/src/App.tsx`, `web/src/components/AssistantDialog.tsx`.
+- **Summarize** a message or conversation from the reader (what it's about, where it stands, what
+  someone is asked to do). Files: `server/src/ai/features.ts`, `web/src/components/Reader.tsx`.
+- **Daily digest per mailbox**, at the hour you pick in your time zone: grouped by where mail was
+  sorted, what needs attention first, put in the inbox as an email. Files: `server/src/db.ts`
+  (columns `digest_hour`, `digest_tz`, `digest_last` on `ai_mailboxes`), `server/src/ai/store.ts`,
+  `server/src/ai/features.ts`, `server/src/app.ts` (checked every 5 minutes).
+- **Invoices:** invoices, bills, receipts and statements read from mail into a table (vendor,
+  number, amount, dates, location), editable, with totals and a CSV download (cells that would be
+  read as spreadsheet formulas are quoted). Files: `server/src/db.ts` (table `ai_invoices`),
+  `server/src/ai/store.ts`, `server/src/ai/features.ts`, `server/src/backup.ts`.
+- **Reply templates**, your own or shared with everyone on the server, inserted from the composer
+  and filled in by the AI on request. Files: `server/src/templates.ts` (new), `server/src/db.ts`
+  (table `templates`), `shared/types.ts`, `web/src/components/Composer.tsx`,
+  `web/src/components/SettingsDialog.tsx`.
+- **AI usage per feature** in Settings → AI connections (7 or 30 days). Files: `server/src/db.ts`
+  (table `ai_usage_features`), `server/src/ai/store.ts` (`recordUsage` takes the feature),
+  `server/src/ai/engine.ts` (`askAi`, `connectionFor`), `shared/assistant.ts`.
+- Styles: `web/src/styles.css`. Tests: `server/test/aiFeatures.test.ts` (new).
 
 ## 2026-12-15 (v26.12.22): no empty band at the bottom in the Android app; dialog titles clear of Close
 

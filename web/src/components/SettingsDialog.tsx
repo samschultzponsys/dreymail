@@ -44,6 +44,7 @@
 // Modified by samschultzponsys, 2026-11-25: This device → show your mail list at once when DreyMail starts.
 // Modified by samschultzponsys, 2026-12-14: This device: Keep recent mail on this device (lists and messages; on by default in the app).
 // Modified by samschultzponsys, 2026-12-15: This device: the action wheel.
+// Modified by samschultzponsys, 2026-12-15: reply templates; AI usage per feature.
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -62,6 +63,7 @@ import { StorageAdmin } from './StorageAdmin';
 import { WritingSettings } from './WritingSettings';
 import { ProfilePicture } from './UserPicture';
 import { AiConnections } from './AiConnections';
+import { TemplatesSettings, UsagePanel } from './AssistantExtras';
 import { SourceLink } from './SourceLink';
 import { Passkeys } from './Passkeys';
 import { SingleSignOn } from './SingleSignOn';
@@ -93,7 +95,7 @@ const SWIPE_OPTIONS: [SwipeAction, string][] = [
   ['toggleFlag', 'Flag / unflag'],
 ];
 
-type SettingsTab = 'device' | 'ai' | 'profile' | 'general' | 'signatures' | 'autoreplies' | 'notifications' | 'privacy' | 'password' | 'users' | 'storage' | 'roles' | 'signin' | 'server' | 'outlook' | 'google' | 'android' | 'backup' | 'cache';
+type SettingsTab = 'device' | 'ai' | 'profile' | 'general' | 'signatures' | 'templates' | 'autoreplies' | 'notifications' | 'privacy' | 'password' | 'users' | 'storage' | 'roles' | 'signin' | 'server' | 'outlook' | 'google' | 'android' | 'backup' | 'cache';
 
 export function SettingsDialog({ me, onClose, initialTab = null }: { me: Me; onClose: () => void; initialTab?: string | null }) {
   const qc = useQueryClient();
@@ -115,6 +117,7 @@ export function SettingsDialog({ me, onClose, initialTab = null }: { me: Me; onC
         ['profile', 'Profile'] as [SettingsTab, string],
         ['general', 'General'] as [SettingsTab, string],
         ['signatures', 'Signatures'] as [SettingsTab, string],
+        ['templates', 'Templates'] as [SettingsTab, string],
         ['autoreplies', 'Auto-replies'] as [SettingsTab, string],
         ['privacy', 'Images'] as [SettingsTab, string],
         ...(me.hasPassword ? [['password', 'Password'] as [SettingsTab, string]] : []),
@@ -315,7 +318,9 @@ export function SettingsDialog({ me, onClose, initialTab = null }: { me: Me; onC
           )}
           {tab === 'general' && <BlockedSenders accounts={myAccounts.data ?? []} />}
           {tab === 'ai' && <AiConnections accounts={myAccounts.data ?? []} canShare={!!aiStatus.data?.canShare} />}
+          {tab === 'ai' && <UsagePanel />}
           {tab === 'signatures' && <SignaturesSettings />}
+          {tab === 'templates' && <TemplatesSettings />}
           {tab === 'autoreplies' && <AutoRepliesSettings />}
           {tab === 'device' && <ThisDevice prefs={v} save={save} />}
           {tab === 'server' && <ServerAdmin />}

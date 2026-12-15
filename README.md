@@ -406,6 +406,12 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   a signature tool gives you, or its .htm file and pictures) with its table layout and pictures,
   animated GIFs included (up to 1.5 MB). Pictures in a message, a signature's included, are sent as
   inline attachments, which every mail app shows.
+- **Reply templates**, in Settings → Templates: text you send often (a catering quote, a reply to
+  job applicants, a supplier order), your own or **shared with everyone on the server**. Put
+  [blanks] in square brackets. The composer's **Templates** button inserts one at the top of the
+  message; **Fill in with AI** fills its blanks from the message you're answering and leaves any it
+  can't (it never makes up prices, dates or names). A template's subject is used when the message
+  has none yet.
 - **Attached pictures** (PNG, JPEG, GIF, WebP, AVIF, BMP) open with a click in an image viewer:
   arrows or ← → between the pictures of a message, Download, Esc to close. The arrow at the end of
   their chip downloads straight away. Other files, and SVG pictures (which can carry scripts),
@@ -873,6 +879,32 @@ Not sure which rules you need? Let the assistant learn:
   messages. Each suggestion shows its evidence (*"You archived 4 of 4 emails from this sender
   without reading them"*) and can be accepted, edited or rejected.
 - **When the period ends,** DreyMail opens the review the next time you use it.
+
+### Ask, summaries, digests and invoices
+
+The same AI connection does more than sort, each only when you ask for it (or switch it on):
+- **Ask** (the assistant's Ask tab): ask a question of your mail in plain words, like *"What did
+  the health inspector say about Main St?"* or *"When is the Johnson party catering?"*. The
+  assistant picks search words, reads the best matching messages (this mailbox, or all of yours)
+  and answers from them only, with links to the messages it used. About two AI requests a question.
+- **Summarize** (under the subject of an open message): a few lines on what a message or a whole
+  conversation is about and where it stands, plus a list of what someone is asked to do. One request.
+- **Daily digest** (Setup tab, per mailbox): at the hour you pick, the assistant writes what came
+  in over the last 24 hours, grouped by where it was sorted (each location or folder of its own),
+  what needs attention first, routine mail summed up in one line, and puts it in that inbox as an
+  email, so every mail app shows it. **Send one now** tries it. One request a day.
+- **Invoices** (the assistant's Invoices tab): reads invoices, bills, receipts and statements out
+  of a folder (or all folders): vendor, number, amount, currency, dates and which location it is
+  for (matched to your folder names). Only mail whose subject or sender looks like money mail is
+  read by the AI, four messages to a request, and mail read before is skipped. Filter the table,
+  see the total, correct or remove a row, open the message, and download it all as a **CSV** for a
+  spreadsheet or your bookkeeper.
+- **Templates:** see *Reply templates* under [Features](#features); *Fill in with AI* fills a
+  template's [blanks] from the message you're answering.
+
+**Usage** (Settings → AI connections): requests and tokens per connection for the last 7 or 30
+days, split by what they were for (sorting, suggestions, asks, digests, invoices, …), with today's
+count against the daily limit.
 
 ## Quick start (Docker Compose)
 

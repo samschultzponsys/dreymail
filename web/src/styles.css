@@ -64,7 +64,8 @@
    Modified by samschultzponsys, 2026-12-14: offline banner and the screen when the server can't be reached.
    Modified by samschultzponsys, 2026-12-14: offline banner at the top center, clear of the composer.
    Modified by samschultzponsys, 2026-12-15: phones: the reader's toolbar at the bottom, menus as sheets above it, no bar of big buttons; the action wheel.
-   Modified by samschultzponsys, 2026-12-15: no second gap for the phone's bars in the Android app; dialog titles clear of the close button. */
+   Modified by samschultzponsys, 2026-12-15: no second gap for the phone's bars in the Android app; dialog titles clear of the close button.
+   Modified by samschultzponsys, 2026-12-15: styles for the assistant's additions, templates, assignments, the command palette and the attachments page. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -1035,6 +1036,32 @@ img.account-mark { object-fit: cover; }
 .senders .user-actions { display: flex; gap: 4px; align-items: center; }
 .learning-on { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
 .learning-on > svg { color: var(--accent); }
+
+/* The assistant's additions (26.12.23): matches of a suggestion, answers, invoices, usage, summaries, templates */
+.suggest-matches { margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.ask-answer { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.ask-text { white-space: pre-wrap; line-height: 1.5; }
+.table-scroll { overflow-x: auto; }
+.invoice-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.invoice-table th, .invoice-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.invoice-table th { color: var(--muted); font-weight: 600; }
+.invoice-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.invoice-table .input { height: 28px; min-width: 80px; }
+.usage-block { margin-top: 10px; }
+.usage-bars { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.usage-bars li { display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 8px; }
+.usage-bar { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.usage-bar span { display: block; height: 100%; background: var(--accent-fill); }
+.usage-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.summary-btn { margin: 0 16px 8px; height: 28px; font-size: 12.5px; }
+.summary-box { position: relative; margin: 0 16px 10px; padding: 10px 34px 10px 12px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: 14px; line-height: 1.5; }
+.summary-box ul { margin: 6px 0 0; padding-left: 20px; }
+.summary-close { position: absolute; top: 6px; right: 6px; }
+.template-picker { position: relative; display: inline-flex; }
+.template-picker > .btn { height: 28px; font-size: 12.5px; }
+.template-menu { position: absolute; top: 100%; left: 0; z-index: 30; min-width: 260px; max-width: 360px; max-height: 320px; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.template-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.template-item .btn { height: 26px; font-size: 12px; }
 
 /* Codes, unsubscribe, block (DreyMail) */
 .code-chip { margin-top: 4px; cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; letter-spacing: 0.06em; }

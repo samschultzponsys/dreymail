@@ -238,3 +238,87 @@ export function hiddenRules(rules: AssistantRule[]): Map<string, AssistantRule> 
   });
   return out;
 }
+
+// ---- AI features beyond sorting (26.12.23) ---------------------------------------------------
+
+/** What an AI request was for, on the usage page. */
+export type AiFeature = 'sort' | 'learning' | 'suggest' | 'reply' | 'ask' | 'digest' | 'invoices' | 'summary' | 'template';
+export const AI_FEATURE_LABELS: Record<AiFeature, string> = {
+  sort: 'Sorting mail',
+  learning: 'Learning mode',
+  suggest: 'Suggesting rules',
+  reply: 'Reply drafts',
+  ask: 'Ask your mail',
+  digest: 'Daily digests',
+  invoices: 'Invoices',
+  summary: 'Summaries',
+  template: 'Filling templates',
+};
+
+/** AI requests and tokens per connection, day and feature. */
+export interface AiUsageRow {
+  connectionId: string;
+  day: string;
+  feature: AiFeature;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** An answer from your mail, with the messages it came from. */
+export interface AskAnswer {
+  answer: string;
+  sources: { accountId: string; folder: string; uid: number; uidValidity: string; subject: string; from: string; date: string }[];
+  /** What was searched for. */
+  searched: string[];
+}
+
+/** A message or conversation in a few lines. */
+export interface MailSummary {
+  summary: string;
+  /** Things someone is asked to do, with who and when where it says. */
+  actions: string[];
+}
+
+/** A mailbox's daily digest: at this hour (0–23, -1 = off) in this time zone. */
+export interface DigestSettings {
+  hour: number;
+  timeZone: string;
+  /** The day of the last digest (YYYY-MM-DD in its time zone), '' = never. */
+  last: string;
+}
+
+/** An invoice, bill, receipt or statement read from mail. */
+export interface InvoiceRow {
+  id: number;
+  accountId: string;
+  folder: string;
+  uidValidity: string;
+  uid: number;
+  received: string;
+  sender: string;
+  subject: string;
+  kind: 'invoice' | 'receipt' | 'statement' | 'bill' | 'credit' | 'other';
+  vendor: string;
+  number: string;
+  amount: number | null;
+  currency: string;
+  /** YYYY-MM-DD or ''. */
+  issued: string;
+  due: string;
+  location: string;
+}
+
+/** Reading invoices from a mailbox (progress). */
+export interface InvoiceScanStatus {
+  running: boolean;
+  /** Messages looked at (headers), of `total`. */
+  looked: number;
+  total: number;
+  /** That looked like invoices and were read by the AI. */
+  candidates: number;
+  read: number;
+  found: number;
+  error: string | null;
+  finishedAt: string | null;
+}

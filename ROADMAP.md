@@ -279,6 +279,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       rule sorted; export, import and copy rules between mailboxes (unreleased).
 - [x] Rule actions Flag for follow-up, Notify me anyway, Don't notify me; unsubscribe from several
       senders at once (unreleased).
+- [x] Ask your mail (answers with their sources), Summarize a message or conversation, a daily
+      digest per mailbox, invoices read into a table with CSV, AI usage per feature (unreleased).
+- [x] Reply templates, own or shared, filled in by the AI from the message answered (unreleased).
 - [x] New mail shows in DreyMail once the assistant has sorted it (90-second fallback); mail arriving
       mid-sort is no longer skipped (26.12.12).
 - [x] Cleanup goes on where it stopped (daily limit or Stop), waits out brief AI-service trouble,

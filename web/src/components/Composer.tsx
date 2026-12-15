@@ -14,6 +14,7 @@
 // Modified by samschultzponsys, 2026-12-04: opens faster: keyboard room set on the composer only when it changes; editor set up once per page.
 // Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded stays out of the editor, behind "•••", until asked for.
 // Modified by samschultzponsys, 2026-12-14: sending while the server can't be reached keeps the message on this device until it's back.
+// Modified by samschultzponsys, 2026-12-15: reply templates (filled in by the AI on request); replies from the address the mail was sent to; mail merge.
 
 import {
   ArrowDown,
@@ -57,6 +58,7 @@ import { formatDelay, formatSize } from '../util';
 import { unreachable } from '../offline';
 import { dequeue, enqueue } from '../outbox';
 import { bubbleLabel, splitAddresses } from '../addresses';
+import { TemplatePicker } from './AssistantExtras';
 
 export interface ComposerInit {
   accountId: string;
@@ -156,6 +158,17 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [busy, setBusy] = useState<'send' | 'draft' | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const attachList = useRef<HTMLDivElement>(null);
+  /** A template's text at the top of the message (above the signature), its subject if there is none yet (26.12.23). */
+  const insertTemplate = (text: string, templateSubject: string) => {
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const html = text
+      .split(/\n{2,}/)
+      .map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`)
+      .join('');
+    editor.current?.insertAdjacentHTML('afterbegin', html);
+    if (!subject.trim() && templateSubject) setSubject(templateSubject);
+    setDirty(true);
+  };
   const [error, setError] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -534,6 +547,8 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
         <Tool title="Clear formatting" cmd="removeFormat">
           <RemoveFormatting size={15} />
         </Tool>
+        <span className="sep" />
+        <TemplatePicker accountId={accountId} replyTo={init.answering} onInsert={insertTemplate} />
       </div>
       <div
         className={`editor ${quoteIn ? '' : 'has-fold'}`}

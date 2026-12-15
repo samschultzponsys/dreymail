@@ -21,6 +21,7 @@
 // Modified by samschultzponsys, 2026-12-04: the copy a reply quotes is fetched ahead, so Reply opens at once.
 // Modified by samschultzponsys, 2026-12-14: no error over a message kept on this device while offline.
 // Modified by samschultzponsys, 2026-12-15: phones: the toolbar at the bottom, no second row of big buttons; the action wheel.
+// Modified by samschultzponsys, 2026-12-15: Summarize (AI), Assign and team notes on a message.
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
@@ -70,6 +71,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ConversationRow } from '../../../shared/threads';
 import { DEFAULT_MESSAGE_BUTTONS, type AccountFolders, type AccountView, type AttachmentView, type DomainName, type MessageAction, type MessageButton, type MessageDetail, type MessageRef, type MessageSummary, DEFAULT_MESSAGE_BUTTON_STYLE, type MessageButtonStyle } from '../../../shared/types';
 import { api, ApiError } from '../api';
+import { SummaryButton } from './AssistantExtras';
 import type { ResolvedTheme } from '../hooks';
 import { displayName, formatFullDate, formatListDate, formatSize, refKey, toRef } from '../util';
 import { Avatar } from './Avatar';
@@ -222,6 +224,9 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
     setToggled(new Map());
   }, [key]);
 
+  // Summaries for those who may use the AI assistant and accepted its notice (26.12.23).
+  const aiStatus = useQuery({ queryKey: ['ai', 'status'], queryFn: api.assistantStatus, staleTime: 300_000 });
+  const aiOn = !!aiStatus.data?.allowed && !!aiStatus.data?.acceptedTerms;
   // The conversation, oldest first. The open message is in it; without a list row it's alone.
   const items: { ref: MessageRef; summary?: MessageSummary }[] = useMemo(() => {
     if (!openRef) return [];
@@ -420,6 +425,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
             {threaded && <span className="msg-count">{items.length}</span>}
           </h2>
         )}
+        {aiOn && items.length > 0 && <SummaryButton key={key} refs={items.map((it) => it.ref)} />}
         {(threadOrder === 'newest' ? [...items].reverse() : items).map((it) => {
           const k = refKey(it.ref);
           return (

@@ -690,6 +690,54 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
      moved_to TEXT NOT NULL
    );
    CREATE INDEX IF NOT EXISTS ai_corrections_account ON ai_corrections(account_id, rule_id);`,
+  // DreyMail 26.12.23: AI requests per feature (the usage page), invoices read from mail, reply
+  // templates (your own, or shared with everyone on the server), and each mailbox's daily digest.
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS ai_usage_features (
+               connection_id TEXT NOT NULL,
+               day TEXT NOT NULL,
+               feature TEXT NOT NULL,
+               requests INTEGER NOT NULL DEFAULT 0,
+               input_tokens INTEGER NOT NULL DEFAULT 0,
+               output_tokens INTEGER NOT NULL DEFAULT 0,
+               PRIMARY KEY (connection_id, day, feature)
+             );
+             CREATE TABLE IF NOT EXISTS ai_invoices (
+               id INTEGER PRIMARY KEY AUTOINCREMENT,
+               user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               account_id TEXT NOT NULL,
+               message_id TEXT NOT NULL,
+               folder TEXT NOT NULL,
+               uid_validity TEXT NOT NULL,
+               uid INTEGER NOT NULL,
+               received TEXT NOT NULL,
+               sender TEXT NOT NULL,
+               subject TEXT NOT NULL,
+               kind TEXT NOT NULL,
+               vendor TEXT NOT NULL,
+               number TEXT NOT NULL,
+               amount REAL,
+               currency TEXT NOT NULL,
+               issued TEXT NOT NULL,
+               due TEXT NOT NULL,
+               location TEXT NOT NULL,
+               UNIQUE (account_id, message_id)
+             );
+             CREATE INDEX IF NOT EXISTS ai_invoices_user ON ai_invoices(user_id, received);
+             CREATE TABLE IF NOT EXISTS templates (
+               id TEXT PRIMARY KEY,
+               user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               shared INTEGER NOT NULL DEFAULT 0,
+               name TEXT NOT NULL,
+               subject TEXT NOT NULL DEFAULT '',
+               body TEXT NOT NULL,
+               created_at INTEGER NOT NULL
+             );`);
+    const cols = (db.prepare("SELECT name FROM pragma_table_info('ai_mailboxes')").all() as { name: string }[]).map((c) => c.name);
+    if (!cols.includes('digest_hour')) db.exec('ALTER TABLE ai_mailboxes ADD COLUMN digest_hour INTEGER NOT NULL DEFAULT -1');
+    if (!cols.includes('digest_tz')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN digest_tz TEXT NOT NULL DEFAULT ''");
+    if (!cols.includes('digest_last')) db.exec("ALTER TABLE ai_mailboxes ADD COLUMN digest_last TEXT NOT NULL DEFAULT ''");
+  },
 ];
 
 /** Most devices one user can have notifications on; the oldest subscription is dropped beyond that. */

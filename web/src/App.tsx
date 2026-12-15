@@ -47,7 +47,9 @@
 // Modified by samschultzponsys, 2026-12-14: offline: the mail kept on this device while the server can't be reached.
 // Modified by samschultzponsys, 2026-12-14: offline actions: what's done meanwhile waits in the outbox; gone on sign-out.
 // Modified by samschultzponsys, 2026-12-15: the action wheel can open the next or previous message.
+// Modified by samschultzponsys, 2026-12-15: command palette, attachments page, views, and going places from other components.
 
+import { GO_EVENT } from './goto';
 import { encodeFilters, filterCount, type SavedSearch } from '../../shared/search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -402,6 +404,18 @@ export function App() {
       const u = new URL(target, window.location.origin);
       go(parseLocation(u.pathname, u.search));
     });
+  }, [go]);
+
+  // Other parts of the app asking to go somewhere (a source of an answer, the command palette; 26.12.23).
+  useEffect(() => {
+    const onGo = (e: Event) => {
+      const url = (e as CustomEvent<string>).detail;
+      if (typeof url !== 'string' || !url.startsWith('/')) return;
+      const u = new URL(url, window.location.origin);
+      go(parseLocation(u.pathname, u.search));
+    };
+    window.addEventListener(GO_EVENT, onGo);
+    return () => window.removeEventListener(GO_EVENT, onGo);
   }, [go]);
 
   // Notifications: register the service worker, keep this device's subscription current, and

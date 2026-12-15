@@ -6,7 +6,7 @@
 // of what it did, with undo.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Archive, ArrowDown, ArrowUp, Ban, Check, Eraser, FlaskConical, GraduationCap, History, ListChecks, MailX, Minimize2, Pencil, Plus, Settings2, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react';
+import { MessageCircleQuestion, Receipt, AlertTriangle, Archive, ArrowDown, ArrowUp, Ban, Check, Eraser, FlaskConical, GraduationCap, History, ListChecks, MailX, Minimize2, Pencil, Plus, Settings2, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 import { ACCURACY_LEVELS } from '../../../shared/aiProviders';
 import { RULE_ACTION_LABELS, hiddenRules, type AssistantDecision, type RuleCorrections, type RuleMatches, type AssistantRule, type RuleAction, type RuleInput, type RuleSuggestion, type SenderGroup, LEARNING_PERIODS } from '../../../shared/assistant';
@@ -15,8 +15,9 @@ import { api, fetchJson } from '../api';
 import { AiGuideLink, ConnectionForm, useAiConnections } from './AiConnections';
 import { MailboxIcon } from './MailboxIcon';
 import { useAccounts } from '../hooks';
+import { AskPanel, DigestSetting, InvoicesPanel } from './AssistantExtras';
 
-type Tab = 'setup' | 'rules' | 'test' | 'cleanup' | 'learning' | 'history';
+type Tab = 'setup' | 'rules' | 'test' | 'cleanup' | 'learning' | 'history' | 'ask' | 'invoices';
 
 function Notice({ onAccept }: { onAccept: () => void }) {
   const [ok, setOk] = useState(false);
@@ -1083,6 +1084,8 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
               ['test', 'Test', FlaskConical],
               ['cleanup', 'Clean up', Eraser],
               ['learning', 'Learning', GraduationCap],
+              ['ask', 'Ask', MessageCircleQuestion],
+              ['invoices', 'Invoices', Receipt],
               ['history', 'History', History],
             ] as const
           ).map(([key, label, Icon]) => (
@@ -1155,6 +1158,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
                 </span>
               </label>
               {!rules.length && <div className="hint">Next: add rules in the Rules tab, then try them in Test.</div>}
+              {settings.connectionId && <DigestSetting accountId={account.id} />}
               <div className="hint warn-text">
                 <AlertTriangle size={12} /> AI can make mistakes; you use the assistant at your own risk. Check the History tab now and then.
               </div>
@@ -1285,6 +1289,8 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
             </div>
           )}
 
+          {tab === 'ask' && <AskPanel accountId={account.id} onOpen={onClose} />}
+          {tab === 'invoices' && <InvoicesPanel account={account} folders={folderPaths} onOpen={onClose} />}
           {tab === 'learning' && <LearningTab accountId={account.id} hasConnection={!!settings.connectionId} folders={folderPaths} onRules={setRules} />}
 
           {tab === 'cleanup' && <CleanupTab accountId={account.id} folders={folderPaths} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
