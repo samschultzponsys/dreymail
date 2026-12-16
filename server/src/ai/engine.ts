@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: folders made by name are also there for the AI sort.
 
 // The AI mailbox assistant at work. For a message it builds what the AI may see (the mailbox's
 // accuracy level), checks the mailbox's rules in order (exact conditions locally, plain-language
@@ -348,7 +349,8 @@ export class AssistantEngine {
 
   // ---- acting --------------------------------------------------------------------------
 
-  private async ensureFolder(userId: string, accountId: string, name: string): Promise<string> {
+  /** A folder by name ('/' between levels), made if the mailbox has none (also used by the AI sort). */
+  async ensureFolder(userId: string, accountId: string, name: string): Promise<string> {
     const list = await this.deps.pool.folders(userId, accountId);
     const parts = name.split('/').map((p) => p.trim()).filter(Boolean);
     const delimiter = list[0]?.delimiter ?? '/';

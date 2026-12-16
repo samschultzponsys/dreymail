@@ -245,9 +245,10 @@ export function hiddenRules(rules: AssistantRule[]): Map<string, AssistantRule> 
 // ---- AI features beyond sorting (26.12.24) ---------------------------------------------------
 
 /** What an AI request was for, on the usage page. */
-export type AiFeature = 'sort' | 'learning' | 'suggest' | 'reply' | 'ask' | 'digest' | 'invoices' | 'summary' | 'template';
+export type AiFeature = 'sort' | 'learning' | 'suggest' | 'reply' | 'ask' | 'digest' | 'invoices' | 'summary' | 'template' | 'aisort';
 export const AI_FEATURE_LABELS: Record<AiFeature, string> = {
   sort: 'Sorting mail',
+  aisort: 'AI sort (cleanup)',
   learning: 'Learning mode',
   suggest: 'Suggesting rules',
   reply: 'Reply drafts',
@@ -343,3 +344,53 @@ export interface AssistantReport {
   /** AI requests in that time on the mailbox's AI connection (every feature, every mailbox on it). */
   requests: number;
 }
+
+// ---- the cleanup's AI sort (26.12.31) ------------------------------------------------------------
+
+/** What an AI sort goes through and how: no rules, the AI picks each message's folder. */
+export interface AiSortOptions {
+  /** Folders to go through, each newest first (INBOX, and any others, also ones mail was sorted into). */
+  folders: string[];
+  /** At most this many messages in all. */
+  limit: number;
+  /** How to sort, in the owner's words ("by restaurant location: Elm Street, Main St, …"). */
+  focus: string;
+  /** The AI may make a folder when none fits (at most 40 a run). */
+  newFolders: boolean;
+  /** Where new folders go ('' = the top level). */
+  parent: string;
+  /** How much of each message the AI reads (1–4, as the mailbox's accuracy setting). */
+  accuracy: number;
+}
+
+/** One place in a suggested rule order: one of the mailbox's rules as it is, or a new rule. */
+export type OrderedRule = { existing: string; name: string; note: string } | { rule: RuleSuggestion };
+
+export interface AiSortStatus {
+  running: boolean;
+  phase: 'sorting' | 'suggesting' | null;
+  /** Messages to go through in this run, and how many were. */
+  total: number;
+  done: number;
+  moved: number;
+  errors: number;
+  lastError: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** Folders the AI made. */
+  created: string[];
+  stoppedAtLimit?: boolean;
+  /** Paused at the daily limit: goes on by itself tomorrow. */
+  continuesTomorrow?: boolean;
+  /** A run that stopped part way and can go on. */
+  canContinue?: boolean;
+  options: AiSortOptions | null;
+  /** Rules suggested from what the run did, in the order they should be checked (the mailbox's own rules among them). */
+  suggestions: OrderedRule[] | null;
+  suggestError: string | null;
+  /** Messages the run moved that suggestions can learn from. */
+  logged: number;
+}
+
+export type AiSortActivity = Omit<AiSortStatus, 'suggestions' | 'options'> & { accountId: string; suggested: number | null };
+

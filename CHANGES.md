@@ -13,6 +13,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **The cleanup can let the AI sort, without rules.** New in Assistant → Clean up: *Let the AI sort
+  (no rules)*. The AI reads each message and moves it to the folder it belongs in, going through
+  the folders you pick: the inbox, and also folders mail was already sorted into, so mail a broad
+  rule put in one folder (everything from one support address) can move on to the right specific
+  folder (each restaurant). You say how to sort in your own words and how much of each message the
+  AI reads; it can make new folders (at most 40 a run, optionally inside one folder). Several
+  messages go in one AI request. Each move is in the History, undoable. A run goes on after a
+  restart and the day after it reaches the daily limit, and has its own card in the bottom corner.
+  When it's done the AI suggests rules from what it did, in the order they should be checked, with
+  the mailbox's own rules placed among them (specific rules above ones that take a whole sender's
+  mail); one button adds the ticked new rules and puts every rule in that order. Files:
+  `server/src/ai/aiSort.ts` (new), `server/src/ai/engine.ts`, `server/src/ai/store.ts`,
+  `server/src/db.ts` (new tables `ai_sort_runs`, `ai_sort_log`), `server/src/routes/assistant.ts`,
+  `server/src/app.ts`, `shared/assistant.ts`, `web/src/components/AiSortPanel.tsx` (new),
+  `web/src/components/AssistantDialog.tsx`, `web/src/components/AiActivity.tsx`, `web/src/api.ts`,
+  `server/test/aiSort.test.ts` (new), `server/test/migrations.test.ts`.
+
 ## 2026-12-16 (v26.12.30): unread counts change as soon as a message is read
 
 - **Unread counts change as soon as you read a message.** Marking a message read or unread (or

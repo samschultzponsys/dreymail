@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort has a card too.
 
 // What is running in the background (26.12.15; every long job since 26.12.25): a small card in the
 // bottom corner for each job, with its progress, while it runs and once it has ended: a mailbox's
@@ -10,7 +11,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Sparkles, Square, X } from 'lucide-react';
 import { useState } from 'react';
-import type { InvoiceScanStatus, MailSuggestActivity, ScanStatus } from '../../../shared/assistant';
+import type { AiSortActivity, InvoiceScanStatus, MailSuggestActivity, ScanStatus } from '../../../shared/assistant';
 import type { AccountView, MergeStatus } from '../../../shared/types';
 import { api } from '../api';
 
@@ -44,6 +45,20 @@ export function suggestText(s: MailSuggestActivity): { title: string; detail: st
   if (s.error && !s.suggested) return { title: 'Suggesting rules failed', detail: s.error, tone: 'warn', pct: 100 };
   const n = s.suggested ?? 0;
   return { title: n ? `${n} rule${n === 1 ? '' : 's'} suggested` : 'No rules suggested', detail: n ? 'Click to look them over and accept the ones you want' : 'No groups stood out; try a hint, or more messages', tone: 'done', pct: 100 };
+}
+
+/** How an AI sort (no rules, 26.12.31) is going, or how it ended. */
+export function aiSortText(s: AiSortActivity): { title: string; detail: string; tone: 'busy' | 'done' | 'warn'; pct: number } {
+  const made = s.created.length ? ` · ${s.created.length} new folder${s.created.length === 1 ? '' : 's'}` : '';
+  const problems = s.errors ? ` · ${s.errors.toLocaleString()} problem${s.errors === 1 ? '' : 's'}` : '';
+  const counts = `${s.done.toLocaleString()} of ${s.total.toLocaleString()} looked at · ${s.moved.toLocaleString()} moved${made}${problems}`;
+  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+  if (s.running && s.phase === 'suggesting') return { title: 'AI sort: suggesting rules', detail: `${s.moved.toLocaleString()} moved; working out rules and their order`, tone: 'busy', pct: 100 };
+  if (s.running) return { title: 'AI sorting', detail: counts, tone: 'busy', pct };
+  if (s.stoppedAtLimit) return { title: 'AI sort paused at the daily limit', detail: `${counts}. ${s.continuesTomorrow ? 'Goes on by itself tomorrow.' : 'Continue tomorrow, or raise the limit.'}`, tone: 'warn', pct };
+  const n = s.suggested ?? 0;
+  if (s.canContinue) return { title: 'AI sort stopped', detail: counts, tone: s.lastError ? 'warn' : 'done', pct };
+  return { title: 'AI sort finished', detail: n ? `${counts} · ${n} rule${n === 1 ? '' : 's'} suggested` : counts, tone: s.errors ? 'warn' : 'done', pct };
 }
 
 export function invoiceText(s: InvoiceScanStatus): { title: string; detail: string; tone: 'busy' | 'done' | 'warn'; pct: number } {
@@ -93,6 +108,7 @@ export function AiActivity({
   // Every 2 seconds while one runs; otherwise now and then, in case one was started elsewhere.
   const every = (q: { state: { data: unknown } }) => (busy(q.state.data) ? 2_000 : 60_000);
   const scans = useQuery({ queryKey: ['ai', 'scans'], queryFn: api.assistantScans, enabled: ai, refetchInterval: every });
+  const aiSorts = useQuery({ queryKey: ['ai', 'aisorts'], queryFn: api.aiSorts, enabled: ai, refetchInterval: every });
   const suggests = useQuery({ queryKey: ['ai', 'suggests'], queryFn: api.assistantSuggests, enabled: ai, refetchInterval: every });
   const invoices = useQuery({ queryKey: ['ai', 'invoice-status'], queryFn: api.invoiceStatus, enabled: ai, refetchInterval: every });
   const merge = useQuery({ queryKey: ['merge', 'activity'], queryFn: async () => (await api.mergeStatus()).status, refetchInterval: every });
@@ -137,6 +153,20 @@ export function AiActivity({
       open: () => onOpen(s.accountId, 'cleanup'),
       openTitle: 'Open the suggestions (Clean up)',
       stop: () => void api.assistantStopMailSuggest(s.accountId).then(() => qc.invalidateQueries({ queryKey: ['ai', 'suggests'] })),
+    });
+  }
+  for (const s of aiSorts.data ?? []) {
+    if (!(s.running || (recent(s.finishedAt) && s.total > 0))) continue;
+    const t = aiSortText(s);
+    cards.push({
+      key: `aisort:${s.accountId}`,
+      finishedAt: s.finishedAt,
+      running: s.running,
+      ...t,
+      title: t.title + name(s.accountId),
+      open: () => onOpen(s.accountId, 'cleanup'),
+      openTitle: "Open the assistant's Clean up",
+      stop: () => void api.aiSortStop(s.accountId).then(() => qc.invalidateQueries({ queryKey: ['ai', 'aisorts'] })),
     });
   }
   const inv = invoices.data;

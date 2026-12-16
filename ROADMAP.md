@@ -16,6 +16,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [ ] Mail merge: a schedule for the sends, and a per-person attachment column.
 - [ ] Remind me if no reply: a list of the messages waiting, to cancel one.
 - [ ] Long-press a message on a phone for the same menu as right-click.
+- [ ] AI sort: a test run on a few messages that shows where each would go before anything moves.
 - [ ] Hold new mail for every app, not only DreyMail: a Gmail filter (or Outlook rule) that skips
       the inbox, with the assistant moving each message into the inbox once sorted.
 - [ ] Move a desktop app's on-device mail and settings to a server (and back): export and import
@@ -304,6 +305,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       up to 5,000 per run (26.12.12).
 - [x] The assistant's work goes on after a restart or update: cleanups (and the next day after the
       daily limit), new mail it was sorting; the mail cache and search index fill on at start (26.12.16).
+- [x] AI sort in the cleanup: no rules, the AI picks each message's folder in any folders (also
+      ones already sorted into), can make folders, and then suggests rules in the order they should
+      be checked, the mailbox's own rules placed among them (unreleased).
 - [x] Cleanup in the background with a card in the bottom corner (click to open); the assistant's
       mail server work on its own connection, so yours isn't queued behind it (26.12.15).
 - [x] Check limits: reads what the AI service allows for the key and model and suggests the daily

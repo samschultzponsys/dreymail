@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: where the cleanup's AI sort is, and what it did.
 
 // Storage for the AI mailbox assistant (tables made by the migration in db.ts): AI connections
 // with their sealed keys, each mailbox's settings and rules, the history of what was done, and
@@ -611,5 +612,51 @@ export class AssistantStore {
 
   dismissCorrections(userId: string, accountId: string, ruleId: string) {
     this.db.prepare('DELETE FROM ai_corrections WHERE user_id = ? AND account_id = ? AND rule_id = ?').run(userId, accountId, ruleId);
+  }
+
+  // ---- the cleanup's AI sort (26.12.31) -----------------------------------------------------
+
+  aiSortState<T>(userId: string, accountId: string): T | null {
+    const r = this.db.prepare('SELECT state FROM ai_sort_runs WHERE user_id = ? AND account_id = ?').get(userId, accountId) as { state: string } | undefined;
+    return r ? json<T | null>(r.state, null) : null;
+  }
+
+  setAiSortState(userId: string, accountId: string, state: unknown | null) {
+    if (state === null) this.db.prepare('DELETE FROM ai_sort_runs WHERE user_id = ? AND account_id = ?').run(userId, accountId);
+    else this.db.prepare('INSERT INTO ai_sort_runs (user_id, account_id, state) VALUES (?, ?, ?) ON CONFLICT(user_id, account_id) DO UPDATE SET state = excluded.state').run(userId, accountId, JSON.stringify(state));
+  }
+
+  /** Every saved AI sort, every user's (to go on after a restart or the daily limit). */
+  aiSortStates<T>(): { userId: string; accountId: string; state: T }[] {
+    return (this.db.prepare('SELECT user_id, account_id, state FROM ai_sort_runs').all() as { user_id: string; account_id: string; state: string }[])
+      .map((r) => ({ userId: r.user_id, accountId: r.account_id, state: json<T | null>(r.state, null) }))
+      .filter((r): r is { userId: string; accountId: string; state: T } => r.state !== null);
+  }
+
+  /** What an AI sort moved where, and why (kept for the run's rule suggestions, the newest 5,000). */
+  addAiSortLog(userId: string, accountId: string, e: { sender: string; subject: string; from: string; to: string; reason: string }) {
+    this.db
+      .prepare('INSERT INTO ai_sort_log (user_id, account_id, sender, subject, from_folder, to_folder, reason) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, accountId, e.sender.slice(0, 300), e.subject.slice(0, 200), e.from.slice(0, 500), e.to.slice(0, 500), e.reason.slice(0, 300));
+  }
+
+  trimAiSortLog(userId: string, accountId: string) {
+    this.db
+      .prepare('DELETE FROM ai_sort_log WHERE user_id = ? AND account_id = ? AND id NOT IN (SELECT id FROM ai_sort_log WHERE user_id = ? AND account_id = ? ORDER BY id DESC LIMIT 5000)')
+      .run(userId, accountId, userId, accountId);
+  }
+
+  clearAiSortLog(userId: string, accountId: string) {
+    this.db.prepare('DELETE FROM ai_sort_log WHERE user_id = ? AND account_id = ?').run(userId, accountId);
+  }
+
+  aiSortLog(userId: string, accountId: string): { sender: string; subject: string; from: string; to: string; reason: string }[] {
+    return (this.db.prepare('SELECT sender, subject, from_folder, to_folder, reason FROM ai_sort_log WHERE user_id = ? AND account_id = ? ORDER BY id').all(userId, accountId) as Record<string, string>[]).map((r) => ({
+      sender: r.sender!,
+      subject: r.subject!,
+      from: r.from_folder!,
+      to: r.to_folder!,
+      reason: r.reason!,
+    }));
   }
 }

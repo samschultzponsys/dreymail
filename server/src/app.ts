@@ -38,6 +38,7 @@
 // Modified by samschultzponsys, 2026-12-15: the assistant reads mail in worker threads.
 // Modified by samschultzponsys, 2026-12-15: the assistant flags mail for follow-up.
 // Modified by samschultzponsys, 2026-12-15: asking your mail, digests, invoices, templates, teams on a shared mailbox; remind me if no reply; mail merge.
+// Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort, going on after a restart.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -92,6 +93,7 @@ import { AssistantEngine } from './ai/engine.js';
 import { AiClient, type FetchLike as AiFetch } from './ai/providers.js';
 import { AssistantStore } from './ai/store.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
+import { AiSorter } from './ai/aiSort.js';
 import { registerExtraRoutes } from './routes/extras.js';
 import { AiFeatures } from './ai/features.js';
 import { Templates } from './templates.js';
@@ -662,7 +664,9 @@ export async function buildApp(
   setTimeout(() => snapshots.tick(), 60_000).unref();
   app.addHook('onClose', async () => clearInterval(backupTimer));
   registerAutoReplyRoutes(app, { autoReplies, onChanged: (userId) => assistant.syncWatching(userId) });
-  registerAssistantRoutes(app, { store, ai: assistantStore, engine: assistant, client: aiClient, access });
+  // The cleanup's AI sort, without rules (26.12.31).
+  const aiSorter = new AiSorter({ store, ai: assistantStore, engine: assistant, pool, mail, log: (msg, extra) => app.log.warn(extra ?? {}, msg) });
+  registerAssistantRoutes(app, { store, ai: assistantStore, engine: assistant, client: aiClient, access, sorter: aiSorter });
   // Asking your mail, summaries, digests, invoices, usage and templates (26.12.24).
   const features = new AiFeatures({
     store,
@@ -697,6 +701,7 @@ export async function buildApp(
   // limit the day before), then each mailbox's cached copy and search index, one mailbox at a time.
   const goOn = () => {
     assistant.resumeScans();
+    aiSorter.resume();
     assistant.resumeUnsorted();
   };
   const resumeTimer = setTimeout(() => {

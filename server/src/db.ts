@@ -41,6 +41,7 @@
 // Modified by samschultzponsys, 2026-12-14: ai_connections.per_minute (an AI connection's pace).
 // Modified by samschultzponsys, 2026-12-14: the assistant's cleanups and unsorted new mail kept across restarts.
 // Modified by samschultzponsys, 2026-12-15: new tables for the assistant (corrections, invoices, usage per feature), templates, assignments and more.
+// Modified by samschultzponsys, 2026-12-16: tables for the cleanup's AI sort (where a run is, what it did).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -781,6 +782,25 @@ export const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
      PRIMARY KEY (user_id, account_id, message_id)
    );
    CREATE INDEX IF NOT EXISTS noreply_watch_due ON noreply_watch(due_at);`,
+  // DreyMail 26.12.31: the cleanup's AI sort (no rules: the AI picks each message's folder). Where a
+  // run is (so it goes on after a restart or the daily limit) and what it did (for rule suggestions).
+  `CREATE TABLE IF NOT EXISTS ai_sort_runs (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     state TEXT NOT NULL,
+     PRIMARY KEY (user_id, account_id)
+   );
+   CREATE TABLE IF NOT EXISTS ai_sort_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     sender TEXT NOT NULL,
+     subject TEXT NOT NULL,
+     from_folder TEXT NOT NULL,
+     to_folder TEXT NOT NULL,
+     reason TEXT NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS ai_sort_log_mailbox ON ai_sort_log(user_id, account_id);`,
 ];
 
 /** Most devices one user can have notifications on; the oldest subscription is dropped beyond that. */

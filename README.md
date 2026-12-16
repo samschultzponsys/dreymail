@@ -146,7 +146,8 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.27 (the desktop apps remove other copies left by earlier installs).
      Modified by samschultzponsys, 2026-12-15: v26.12.28 (other Flatpak copies are found when the Flatpak lists no version).
      Modified by samschultzponsys, 2026-12-16: v26.12.29 (notifications open their mailbox; wide ticket mail readable on phones).
-     Modified by samschultzponsys, 2026-12-16: v26.12.30 (unread counts change as soon as a message is read). -->
+     Modified by samschultzponsys, 2026-12-16: v26.12.30 (unread counts change as soon as a message is read).
+     Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort (no rules, any folders) and the rule order it suggests. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -887,7 +888,20 @@ rules.
   suggests rules that file the same kind of inbox mail there. Accept, edit or reject each, or accept
   them all; then **Sort my inbox with the new rules** runs just those over the whole inbox, mail an
   earlier cleanup already checked included.
-- **Sort existing mail:** runs your rules once over the newest 50–5,000 inbox messages, with
+- **Let the AI sort (no rules):** the AI reads each message and moves it to the folder it belongs
+  in, without your rules. Pick which folders it goes through: the inbox, and also folders mail was
+  already sorted into, so mail a broad rule put in one folder (everything from a support address)
+  moves on to the right specific folder (each restaurant location). Say how to sort in your own
+  words (*"by restaurant location: Elm Street (also Elm St, store 12), the airport store…"*) and how
+  much of each message the AI reads (High or Full sees names further down a message). It can make
+  new folders when none fits (at most 40 a run, optionally inside one folder such as *Locations*).
+  Several messages go in one AI request, so 1,000 messages take about 100. Every move is in the
+  History, where it can be undone; a run goes on after a restart, and the day after it reaches the
+  daily limit (or press **Continue the last run**). When it's done it **suggests rules from what it
+  did, in the order they should be checked**, with your own rules placed among them (a rule that
+  takes everything from one sender goes below the rules that split that sender's mail by location).
+  Untick the ones you don't want, then **Add rules and use this order**.
+- **Sort existing mail with your rules:** runs your rules once over the newest 50–5,000 inbox messages, with
   progress and Stop. Each message the AI decides counts toward the connection's daily limit; a run
   that stops at the limit (or when you press Stop) goes on from where it stopped with **Continue
   cleanup**, so a big inbox gets done over a few days. Brief trouble at the AI service (busy, rate
@@ -897,7 +911,7 @@ rules.
   to come back). It goes on by itself after a server restart or update, and one paused at the daily
   limit goes on the next day (*Don't go on tomorrow* ends that).
 - **Long jobs keep going in the background.** Every long job gets the same small card in the bottom
-  corner while it runs and once it has ended: cleanups, **Suggest rules from your mail** (*Keep going
+  corner while it runs and once it has ended: cleanups, the AI sort, **Suggest rules from your mail** (*Keep going
   in the background* closes the assistant; the card says when the suggestions are ready, and a click
   brings you back to them), reading invoices, and a mail merge sending. Each shows its progress and
   has Stop; it runs on the server, so you can close its window, keep working or close DreyMail.

@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: the Clean up tab can let the AI sort, without rules, in any folders.
 
 // The AI mailbox assistant for one mailbox: the notice (first time), setup (on/off, AI connection,
 // how much the AI sees), rules built point-and-click, a test against recent mail, and the history
@@ -13,6 +14,7 @@ import { RULE_ACTION_LABELS, hiddenRules, type AssistantDecision, type RuleCorre
 import type { AccountFolders, AccountView } from '../../../shared/types';
 import { api, fetchJson } from '../api';
 import { AiGuideLink, ConnectionForm, useAiConnections } from './AiConnections';
+import { AiSortPanel } from './AiSortPanel';
 import { MailboxIcon } from './MailboxIcon';
 import { useAccounts } from '../hooks';
 import { AskPanel, DigestSetting, InvoicesPanel } from './AssistantExtras';
@@ -692,6 +694,7 @@ function MailSuggest({ accountId, hasConnection, folders, onRules, onBackground 
 /** Clean up: run the rules over older mail once, and tidy up by sender (no AI needed for that). */
 function CleanupTab({
   accountId,
+  accuracy,
   hasConnection,
   hasRules,
   dailyLimit,
@@ -700,6 +703,8 @@ function CleanupTab({
   onBackground,
 }: {
   accountId: string;
+  /** The mailbox's accuracy setting (what the AI sort reads unless changed there). */
+  accuracy: number;
   hasConnection: boolean;
   hasRules: boolean;
   dailyLimit: number;
@@ -736,10 +741,12 @@ function CleanupTab({
 
   return (
     <div className="stack">
+      <AiSortPanel accountId={accountId} hasConnection={hasConnection} accuracy={accuracy} dailyLimit={dailyLimit} onRules={onRules} onBackground={onBackground} />
+
       <MailSuggest accountId={accountId} hasConnection={hasConnection} folders={folders} onRules={onRules} onBackground={onBackground} />
 
       <div>
-        <label className="label">Sort existing mail</label>
+        <label className="label">Sort existing mail with your rules</label>
         <div className="hint">
           Run your rules once over mail already in the inbox, newest first. Each message is one AI request (rules with only exact conditions are
           free){dailyLimit > 0 ? `, and this mailbox's AI connection allows ${dailyLimit.toLocaleString()} a day` : ''}. A run that
@@ -1299,7 +1306,7 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
           {tab === 'invoices' && <InvoicesPanel account={account} folders={folderPaths} onOpen={onClose} />}
           {tab === 'learning' && <LearningTab accountId={account.id} hasConnection={!!settings.connectionId} folders={folderPaths} onRules={setRules} />}
 
-          {tab === 'cleanup' && <CleanupTab accountId={account.id} folders={folderPaths} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
+          {tab === 'cleanup' && <CleanupTab accountId={account.id} accuracy={settings.accuracy} folders={folderPaths} hasConnection={!!settings.connectionId} hasRules={rules.some((r) => r.enabled)} dailyLimit={connections.find((c) => c.id === settings.connectionId)?.dailyLimit ?? 0} onRules={setRules} onBackground={onClose} />}
 
           {tab === 'history' && <AssistantReportPanel accountId={account.id} onRule={() => setTab('rules')} />}
           {tab === 'history' && (

@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort (no rules) and the rule order it suggests.
 
 // The AI mailbox assistant's API: the "AI can make mistakes" notice, AI connections (with mailbox
 // checkboxes), and per mailbox its settings, rules, preview, history and undo, and rules suggested
@@ -10,6 +11,7 @@ import { z } from 'zod';
 import { presetFor } from '../../../shared/aiProviders.js';
 import type { RuleInput } from '../../../shared/assistant.js';
 import type { Access } from '../access.js';
+import type { AiSorter } from '../ai/aiSort.js';
 import type { AssistantEngine } from '../ai/engine.js';
 import { probeLimits } from '../ai/limits.js';
 import { AiError, type AiClient, type AiTarget, type FetchLike } from '../ai/providers.js';
@@ -62,7 +64,7 @@ const connectionSchema = z.object({
 
 export function registerAssistantRoutes(
   app: FastifyInstance,
-  deps: { store: Store; ai: AssistantStore; engine: AssistantEngine; client: AiClient; access: Access; fetchImpl?: FetchLike },
+  deps: { store: Store; ai: AssistantStore; engine: AssistantEngine; client: AiClient; access: Access; fetchImpl?: FetchLike; sorter?: AiSorter },
 ) {
   const { store, ai, engine, client, access } = deps;
   const bad = (reply: FastifyReply, error: string, code = 400) => reply.code(code).send({ error });
@@ -464,6 +466,93 @@ export function registerAssistantRoutes(
     if (!user) return reply;
     engine.stopScan(user.id, req.params.accountId);
     return engine.scanStatus(user.id, req.params.accountId);
+  });
+
+  // ---- the cleanup's AI sort: no rules, the AI picks each message's folder (26.12.31) ----------
+
+  const sorter = deps.sorter;
+  app.get('/api/assistant/aisorts', async (req, reply) => {
+    const user = allowed(req, reply);
+    if (!user) return reply;
+    return sorter ? sorter.activity(user.id) : [];
+  });
+  app.get<P>('/api/assistant/mailbox/:accountId/aisort', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    return sorter.status(user.id, req.params.accountId);
+  });
+  app.get<P>('/api/assistant/mailbox/:accountId/aisort/folders', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    try {
+      return (await sorter.destinations(user.id, req.params.accountId)).shown;
+    } catch (err) {
+      return bad(reply, (err as Error).message);
+    }
+  });
+  app.post<P>('/api/assistant/mailbox/:accountId/aisort', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    if (needsTerms(user.id, reply)) return reply;
+    const body = z
+      .object({
+        continue: z.boolean().optional(),
+        folders: z.array(z.string().min(1).max(1000)).max(200).default([]),
+        limit: z.number().int().min(1).max(20_000).default(500),
+        focus: z.string().max(2000).default(''),
+        newFolders: z.boolean().default(false),
+        parent: z.string().max(200).default(''),
+        accuracy: z.number().int().min(1).max(4).default(3),
+      })
+      .safeParse(req.body);
+    if (!body.success) return bad(reply, 'Invalid request');
+    try {
+      const { continue: goOn, ...options } = body.data;
+      return goOn ? sorter.continue(user.id, req.params.accountId) : sorter.start(user.id, req.params.accountId, options);
+    } catch (err) {
+      return bad(reply, (err as Error).message);
+    }
+  });
+  app.post<P>('/api/assistant/mailbox/:accountId/aisort/stop', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    return sorter.stop(user.id, req.params.accountId);
+  });
+  app.post<P>('/api/assistant/mailbox/:accountId/aisort/clear', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    try {
+      sorter.clear(user.id, req.params.accountId);
+      return sorter.status(user.id, req.params.accountId);
+    } catch (err) {
+      return bad(reply, (err as Error).message);
+    }
+  });
+  app.post<P>('/api/assistant/mailbox/:accountId/aisort/suggest', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    try {
+      return await sorter.suggest(user.id, req.params.accountId);
+    } catch (err) {
+      return bad(reply, (err as Error).message);
+    }
+  });
+  // The suggested order taken: new rules added and every rule put in this order.
+  app.post<P>('/api/assistant/mailbox/:accountId/aisort/order', async (req, reply) => {
+    const user = mailbox(req, reply);
+    if (!user) return reply;
+    if (!sorter) return bad(reply, 'Not available', 404);
+    const body = z
+      .object({ items: z.array(z.union([z.object({ existing: z.string().min(1).max(100) }), z.object({ rule: ruleSchema })])).max(200) })
+      .safeParse(req.body);
+    if (!body.success) return bad(reply, 'Invalid request');
+    return sorter.applyOrder(user.id, req.params.accountId, body.data.items as ({ existing: string } | { rule: RuleInput })[]);
   });
 
   app.get<{ Params: { accountId: string }; Querystring: { limit?: string } }>('/api/assistant/mailbox/:accountId/senders', async (req, reply) => {

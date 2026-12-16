@@ -37,7 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
-import type { AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, MailSuggestActivity, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
+import type { AiSortActivity, AiSortOptions, AiSortStatus, AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, MailSuggestActivity, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
 import type { Permission, Role } from '../../shared/permissions';
 
 export interface AiConnectionInput {
@@ -290,6 +290,17 @@ export const api = {
   assistantStartScan: (accountId: string, limit: number, restart = false, ruleIds?: string[]) =>
     request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan`, { limit, ...(restart ? { restart } : {}), ...(ruleIds ? { ruleIds } : {}) }),
   assistantStopScan: (accountId: string) => request<ScanStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/scan/stop`),
+  // The cleanup's AI sort, without rules (26.12.31).
+  aiSorts: () => request<AiSortActivity[]>('GET', '/api/assistant/aisorts'),
+  aiSort: (accountId: string) => request<AiSortStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort`),
+  aiSortFolders: (accountId: string) => request<string[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/folders`),
+  aiSortStart: (accountId: string, options: AiSortOptions) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort`, options),
+  aiSortContinue: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort`, { continue: true }),
+  aiSortStop: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/stop`),
+  aiSortClear: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/clear`),
+  aiSortSuggest: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/suggest`),
+  aiSortApplyOrder: (accountId: string, items: ({ existing: string } | { rule: RuleInput })[]) =>
+    request<AssistantRule[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/order`, { items }),
   assistantSenders: (accountId: string, limit: number) => request<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`),
   assistantArchiveSender: (accountId: string, address: string) => request<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }),
   assistantUnsubscribe: (accountId: string, oneClick: string) => request<{ ok: true }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/unsubscribe`, { oneClick }),
