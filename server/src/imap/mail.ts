@@ -27,6 +27,7 @@
 // Modified by samschultzponsys, 2026-11-25: a refused search when paging is an error, not the end of the folder.
 // Modified by samschultzponsys, 2026-12-14: applyAction takes a connection lane (the assistant's own).
 // Modified by samschultzponsys, 2026-12-15: one folder list fetch at a time per mailbox even while it changes; a changed list waits 2 s at most.
+// Modified by samschultzponsys, 2026-12-16: an action counts its folder at once, so unread counts change without waiting for the whole folder list.
 
 import { queryTerms } from '../cache/searchTerms.js';
 import type { SmimeInfo } from '../mail/smime.js';
@@ -503,6 +504,24 @@ export class MailService {
     // A fetch that started before the change could bring back the old counts: let the next one decide.
     const running = this.folderJobs.get(`${userId}\u0000${accountId}`);
     if (running) running.stale = true;
+  }
+
+  /**
+   * A folder's counts, just counted after your action (26.12.30). The remembered list takes them.
+   * After a read or flag change (`settle`) it is served at once (marked `refreshing`) while the
+   * whole list is fetched again in the background for the other folders it can touch (Gmail's labels). Until then
+   * a changed list waited up to 2 seconds for that fetch and often came back with the old counts,
+   * so a message marked read kept its folder's count for several seconds.
+   */
+  folderCounts(userId: string, accountId: string, folder: string, counts: { unread: number; total: number }, settle = true) {
+    const known = this.folderMemo.get(`${userId}\u0000${accountId}`);
+    if (!known || !known.value.folders.some((f) => f.path === folder)) return;
+    known.value = { ...known.value, folders: known.value.folders.map((f) => (f.path === folder ? { ...f, unread: counts.unread, total: counts.total } : f)) };
+    // Not settled (a move, or other changes before it): still dirty, so the next list waits up to
+    // 2 s for the whole fresh list, and falls back to these counts.
+    if (!settle) return;
+    known.dirty = false;
+    known.at = 0;
   }
 
   /** Forget a mailbox's remembered folder list (after it's edited or removed). */
@@ -1430,6 +1449,50 @@ export class MailService {
     return r;
   }
 
+  /** Does an action on the open folder; a move returns what's needed to find the moved messages. */
+  private async doAction(client: ImapFlow, action: MessageAction, range: string, destination: string | null, expunge: boolean) {
+    switch (action.type) {
+
+      case 'seen':
+        await (action.value ? client.messageFlagsAdd(range, ['\\Seen'], { uid: true }) : client.messageFlagsRemove(range, ['\\Seen'], { uid: true }));
+        return null;
+      case 'flagged':
+        await (action.value ? client.messageFlagsAdd(range, ['\\Flagged'], { uid: true }) : client.messageFlagsRemove(range, ['\\Flagged'], { uid: true }));
+        return null;
+      default: {
+        if (expunge) {
+          await client.messageDelete(range, { uid: true });
+          return null;
+        }
+        if (!destination) return null;
+        // Remember Message-IDs in case the server can't tell us the new UIDs (no UIDPLUS).
+        const envelopes = await client.fetchAll(range, { uid: true, envelope: true }, { uid: true });
+        const ids = envelopes.map((m) => m.envelope?.messageId).filter((id): id is string => !!id);
+        const senders = [...new Set(envelopes.map((m) => m.envelope?.from?.[0]?.address?.toLowerCase()).filter((a): a is string => !!a))];
+        if (action.type === 'notJunk') {
+          // Tell the server's spam filter (RFC 5788 keywords, and Thunderbird's). Best effort:
+          // not every server keeps keywords, and the move matters most (Gmail learns from it).
+          await client.messageFlagsRemove(range, ['$Junk', 'Junk'], { uid: true }).catch(() => undefined);
+          await client.messageFlagsAdd(range, ['$NotJunk', 'NonJunk'], { uid: true }).catch(() => undefined);
+        }
+        if (action.type === 'junk') {
+          await client.messageFlagsRemove(range, ['$NotJunk', 'NonJunk'], { uid: true }).catch(() => undefined);
+          await client.messageFlagsAdd(range, ['$Junk', 'Junk'], { uid: true }).catch(() => undefined);
+        }
+        const res = await client.messageMove(range, destination, { uid: true });
+        return { res, ids, senders };
+      }
+    }
+  }
+
+  /** The open folder's unread and total counts (26.12.30); one SEARCH, no folder list. */
+  private static async countOpen(client: ImapFlow): Promise<{ unread: number; total: number } | null> {
+    const box = client.mailbox;
+    if (!box) return null;
+    const unseen = await client.search({ seen: false }, { uid: true });
+    return Array.isArray(unseen) ? { unread: unseen.length, total: Number(box.exists) } : null;
+  }
+
   async applyAction(
     userId: string,
     accountId: string,
@@ -1476,39 +1539,17 @@ export class MailService {
     }
     if (destination === folder) return none;
 
+    let counted: { unread: number; total: number } | null = null;
+    // A read or flag change touches only this folder's counts; anything else (a move, a folder made
+    // meanwhile) still has the whole list fetched again before it is served as current.
+    const settle = (action.type === 'seen' || action.type === 'flagged') && this.folderMemo.get(`${userId}\u0000${accountId}`)?.dirty !== true;
     const moved = await this.pool.withMailbox(userId, accountId, folder, async (client: ImapFlow, mailbox) => {
       this.checkValidity(mailbox, ref);
-      switch (action.type) {
-        case 'seen':
-          await (action.value ? client.messageFlagsAdd(range, ['\\Seen'], { uid: true }) : client.messageFlagsRemove(range, ['\\Seen'], { uid: true }));
-          return null;
-        case 'flagged':
-          await (action.value ? client.messageFlagsAdd(range, ['\\Flagged'], { uid: true }) : client.messageFlagsRemove(range, ['\\Flagged'], { uid: true }));
-          return null;
-        default: {
-          if (expunge) {
-            await client.messageDelete(range, { uid: true });
-            return null;
-          }
-          if (!destination) return null;
-          // Remember Message-IDs in case the server can't tell us the new UIDs (no UIDPLUS).
-          const envelopes = await client.fetchAll(range, { uid: true, envelope: true }, { uid: true });
-          const ids = envelopes.map((m) => m.envelope?.messageId).filter((id): id is string => !!id);
-          const senders = [...new Set(envelopes.map((m) => m.envelope?.from?.[0]?.address?.toLowerCase()).filter((a): a is string => !!a))];
-          if (action.type === 'notJunk') {
-            // Tell the server's spam filter (RFC 5788 keywords, and Thunderbird's). Best effort:
-            // not every server keeps keywords, and the move matters most (Gmail learns from it).
-            await client.messageFlagsRemove(range, ['$Junk', 'Junk'], { uid: true }).catch(() => undefined);
-            await client.messageFlagsAdd(range, ['$NotJunk', 'NonJunk'], { uid: true }).catch(() => undefined);
-          }
-          if (action.type === 'junk') {
-            await client.messageFlagsRemove(range, ['$NotJunk', 'NonJunk'], { uid: true }).catch(() => undefined);
-            await client.messageFlagsAdd(range, ['$Junk', 'Junk'], { uid: true }).catch(() => undefined);
-          }
-          const res = await client.messageMove(range, destination, { uid: true });
-          return { res, ids, senders };
-        }
-      }
+      const done = await this.doAction(client, action, range, destination, expunge);
+      // The folder's counts now, while it is open (26.12.30): one quick search, so the sidebar's
+      // count changes at once instead of after the whole folder list is fetched again.
+      counted = await MailService.countOpen(client).catch(() => null);
+      return done;
       // Your own action: on the connection for your requests, never queued behind a sync (DreyMail 14.5).
     }, lane ?? 'read');
 
@@ -1518,6 +1559,7 @@ export class MailService {
       this.updateCache(userId, accountId, folder, uidValidity, (cache, f) => cache.removeExpunged(f, uids));
       if (destination) this.folderChanged(userId, accountId, destination);
     }
+    if (counted) this.folderCounts(userId, accountId, folder, counted, settle);
     if (expunge) return { ...none, permanent: true };
     if (!moved || !destination) return { ...none, createdFolder };
     const senders = action.type === 'notJunk' ? moved.senders : undefined;

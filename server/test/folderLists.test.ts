@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: an action's own count of its folder is shown at once.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -116,4 +117,24 @@ describe('folder lists', () => {
     expect(done.folders[0]!.unread).toBe(7);
     expect(done.refreshing).toBeUndefined();
   }, 15_000);
+
+  it('take the counts an action just made at once, while the whole list is fetched in the background (26.12.30)', async () => {
+    const { pool, state } = fakePool();
+    const svc = new MailService(pool, null);
+    await svc.listFolders('u', 'a');
+    state.delay = 3000;
+    state.unread = 2;
+    // A message marked read: the action's own count of the folder is shown, no 2 s wait.
+    svc.foldersChanged('u', 'a');
+    svc.folderCounts('u', 'a', 'INBOX', { unread: 2, total: 10 });
+    const started = Date.now();
+    const answer = await svc.listFolders('u', 'a');
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(answer.folders[0]).toMatchObject({ unread: 2, total: 10 });
+    expect(answer.refreshing).toBe(true);
+    expect(state.calls).toBe(2);
+    // An unknown folder changes nothing.
+    svc.folderCounts('u', 'a', 'Nope', { unread: 9, total: 9 });
+    expect((await svc.listFolders('u', 'a')).folders.map((f) => f.path)).toEqual(['INBOX']);
+  });
 });

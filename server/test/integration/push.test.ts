@@ -159,7 +159,7 @@ describe('phone notifications for new mail', () => {
     await deliver('Read me in the app');
     expect(await until(() => titles().includes('Read me in the app'))).toBe(true);
     const shown = sent.find((r) => (r.payload as NotificationPayload).body === 'Read me in the app')!.payload as NotificationPayload;
-    const [, uidValidity, uid] = decodeURIComponent(shown.url.split('open=')[1]!).split('.').slice(-3);
+    const [, uidValidity, uid] = new URL(shown.url, 'http://x').searchParams.get('open')!.split('.').slice(-3);
     sent.length = 0;
     const res = await api('POST', '/api/messages/actions', {
       messages: [{ accountId: account.id, folder: 'INBOX', uidValidity, uid: Number(uid) }],

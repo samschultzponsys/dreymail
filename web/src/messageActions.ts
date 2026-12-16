@@ -1,9 +1,12 @@
+// Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
+// Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // DreyMail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-12-14: actions done while the server can't be reached wait in the outbox.
+// Modified by samschultzponsys, 2026-12-16: unread counts change with the action, not after the server's folder list.
 
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { ActionResult, ListResponse, MessageAction, MessageDetail, MessageRef, MessageSummary } from '../../shared/types';
+import type { AccountFolders, ActionResult, ListResponse, MessageAction, MessageDetail, MessageRef, MessageSummary } from '../../shared/types';
 import { unreachable } from './offline';
 import { enqueue } from './outbox';
 import { undoPlan, type UndoStep } from './swipe';
@@ -101,6 +104,46 @@ export function updateMessageLists(qc: QueryClient, fn: (m: MessageSummary) => M
   );
 }
 
+/** Actions that take a message out of its folder. */
+const LEAVES = new Set<MessageAction['type']>(['move', 'archive', 'delete', 'junk', 'notJunk', 'snooze']);
+
+/**
+ * How each folder's unread count changes when `action` is done to these messages (26.12.30), keyed
+ * `accountId\u0000folder`. `seenOf` gives a message's read state before the action (undefined: not
+ * known, so it's left to the server's count).
+ */
+export function unreadChanges(action: MessageAction, refs: MessageRef[], seenOf: (r: MessageRef) => boolean | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of refs) {
+    const seen = seenOf(r);
+    if (seen === undefined) continue;
+    let d = 0;
+    if (action.type === 'seen') d = seen === action.value ? 0 : action.value ? -1 : 1;
+    else if (LEAVES.has(action.type) && !seen) d = -1;
+    if (!d) continue;
+    const k = `${r.accountId}\u0000${r.folder}`;
+    out.set(k, (out.get(k) ?? 0) + d);
+  }
+  return out;
+}
+
+/** Apply unread count changes to the folder lists the sidebar shows. */
+export function applyUnreadChanges(qc: QueryClient, changes: Map<string, number>) {
+  const byAccount = new Map<string, Map<string, number>>();
+  for (const [k, d] of changes) {
+    const [accountId, folder] = k.split('\u0000') as [string, string];
+    if (!byAccount.has(accountId)) byAccount.set(accountId, new Map());
+    byAccount.get(accountId)!.set(folder, d);
+  }
+  for (const [accountId, folders] of byAccount) {
+    qc.setQueryData<AccountFolders | null>(['folders', accountId], (data) =>
+      data
+        ? { ...data, folders: data.folders.map((f) => (folders.has(f.path) && f.unread !== null ? { ...f, unread: Math.max(0, f.unread + folders.get(f.path)!) } : f)) }
+        : data,
+    );
+  }
+}
+
 export interface ActionOutcome {
   ok: boolean;
   result: ActionResult | null;
@@ -143,6 +186,16 @@ export async function runMessageAction(
     const before = new Map<string, MessageSummary>();
     for (const [, data] of qc.getQueriesData<MessagesData>({ queryKey: ['messages'] })) {
       for (const p of data?.pages ?? []) for (const m of [...p.messages, ...(p.related ?? [])]) if (hit(m)) before.set(refKey(m), m);
+    }
+
+    // The folders' unread counts change now too (26.12.30), not once the server has counted again.
+    // A folder list on its way may predate this action; it is fetched again when the action is done.
+    const details = new Map<string, MessageDetail>();
+    for (const [, d] of qc.getQueriesData<MessageDetail>({ queryKey: ['message'] })) if (d && keys.has(refKey(d))) details.set(refKey(d), d);
+    const counts = unreadChanges(action, refs, (r) => before.get(refKey(r))?.seen ?? details.get(refKey(r))?.seen);
+    if (counts.size) {
+      await qc.cancelQueries({ queryKey: ['folders'] });
+      applyUnreadChanges(qc, counts);
     }
 
     updateMessageLists(qc, (m) => (hit(m) ? change(m) : m));

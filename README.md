@@ -145,7 +145,8 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.26 (wide mail no longer shrinks to one line on phones).
      Modified by samschultzponsys, 2026-12-15: v26.12.27 (the desktop apps remove other copies left by earlier installs).
      Modified by samschultzponsys, 2026-12-15: v26.12.28 (other Flatpak copies are found when the Flatpak lists no version).
-     Modified by samschultzponsys, 2026-12-16: v26.12.29 (notifications open their mailbox; wide ticket mail readable on phones). -->
+     Modified by samschultzponsys, 2026-12-16: v26.12.29 (notifications open their mailbox; wide ticket mail readable on phones).
+     Modified by samschultzponsys, 2026-12-16: unread counts change as soon as a message is read. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -286,7 +287,7 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   - **Administration:** only the tabs your role allows.
 - Unified "All inboxes" view across all accounts (merged by date, paginated with per-account
   cursors). It can be turned off in Settings to keep accounts completely apart; DreyMail then
-  opens on your first account. Per-account folder trees with unread counts. Live updates via IMAP
+  opens on your first account. Per-account folder trees with unread counts that change the moment you read, mark or move a message. Live updates via IMAP
   IDLE pushed over one WebSocket per browser session.
 - Message list with sender, subject, snippet, date, unread/flagged/answered/attachment
   indicators, and an account color tag in the unified view.

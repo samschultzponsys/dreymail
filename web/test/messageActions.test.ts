@@ -1,7 +1,11 @@
+// Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
+// Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: unread counts change with the action.
+
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ActionResult, ListResponse, MessageAction, MessageRef, MessageSummary } from '../../shared/types';
-import { actionsPending, fetchMessageList, runMessageAction, type MessagesData } from '../src/messageActions';
+import type { AccountFolders, ActionResult, ListResponse, MessageAction, MessageRef, MessageSummary } from '../../shared/types';
+import { actionsPending, fetchMessageList, runMessageAction, unreadChanges, type MessagesData } from '../src/messageActions';
 
 const msg = (uid: number, over: Partial<MessageSummary> = {}): MessageSummary => ({
   accountId: 'a',
@@ -229,3 +233,37 @@ describe('message actions', () => {
     expect(shown()).toEqual(['Message 1']);
   });
 });
+
+describe('unread counts (26.12.30)', () => {
+  const folders = (unread: number): AccountFolders => ({
+    accountId: 'a',
+    folders: [{ path: 'INBOX', name: 'INBOX', delimiter: '/', parentPath: '', specialUse: 'inbox', selectable: true, unread, total: 10 }],
+  });
+
+  it('change by what actually changes', () => {
+    const r1: MessageRef = { accountId: 'a', folder: 'INBOX', uid: 1, uidValidity: '1' };
+    const r2: MessageRef = { accountId: 'a', folder: 'INBOX', uid: 2, uidValidity: '1' };
+    const r3: MessageRef = { accountId: 'a', folder: 'Work', uid: 3, uidValidity: '1' };
+    const of = (states: Record<number, boolean>) => (r: MessageRef) => states[r.uid];
+    expect([...unreadChanges({ type: 'seen', value: true }, [r1, r2, r3], of({ 1: false, 2: true, 3: false }))]).toEqual([['a\u0000INBOX', -1], ['a\u0000Work', -1]]);
+    expect([...unreadChanges({ type: 'seen', value: false }, [r1, r2], of({ 1: false, 2: true }))]).toEqual([['a\u0000INBOX', 1]]);
+    expect([...unreadChanges({ type: 'archive' }, [r1, r2], of({ 1: false, 2: true }))]).toEqual([['a\u0000INBOX', -1]]);
+    expect([...unreadChanges({ type: 'flagged', value: true }, [r1], of({ 1: false }))]).toEqual([]);
+    // Not known: left to the server's count.
+    expect([...unreadChanges({ type: 'seen', value: true }, [r1], of({}))]).toEqual([]);
+  });
+
+  it('drop the moment a message is marked read, before the server answers', async () => {
+    const m = msg(5);
+    const { qc, stop } = setup([m]);
+    cleanup = stop;
+    qc.setQueryData(['folders', 'a'], folders(4));
+    const sent = deferred<ActionResult>();
+    const running = runMessageAction(qc, [ref(m)], { type: 'seen', value: true }, { send: () => sent.promise, onError: () => {} });
+    await flush();
+    expect(qc.getQueryData<AccountFolders>(['folders', 'a'])!.folders[0]!.unread).toBe(3);
+    sent.resolve(ok);
+    await running;
+  });
+});
+

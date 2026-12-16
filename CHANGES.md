@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Unread counts change as soon as you read a message.** Marking a message read or unread (or
+  opening it) changed the list at once, but the folder's count in the sidebar, the inbox totals and
+  the app badge only changed once the server had fetched every folder's counts again. On a large
+  mailbox that took longer than the 2 seconds the server waits, so the old count came back and
+  the right one showed up only several seconds later. Now the app changes the counts the moment you
+  act (also when an unread message is moved, archived or deleted), and the server counts the
+  folder it just changed with one quick search and answers with that count straight away, while
+  the rest of the list is fetched in the background. Files: `web/src/messageActions.ts`,
+  `server/src/imap/mail.ts`, `web/test/messageActions.test.ts`, `server/test/folderLists.test.ts`.
+- Tests: the phone-notification test reads the message from the notification link's parameters
+  (the link names its folder since 26.12.29). File: `server/test/integration/push.test.ts`.
+
 ## 2026-12-16 (v26.12.29): notifications open their mailbox; wide ticket mail readable on phones
 
 - **Fixed: some wide mail was shrunk to tiny text on phones.** A message wider than the screen gets
