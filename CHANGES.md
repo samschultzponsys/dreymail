@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-16 (v26.12.32): no more disconnects while the AI works, a calendar that opens at once, people you invite often
 
 - **No more "disconnected" while the AI works.** A browser opens only about six connections to one
   server at a time; long AI requests (suggestions, previews, the senders list, asking your mail)

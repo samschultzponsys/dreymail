@@ -72,10 +72,11 @@ Owner: samschultzponsys. Repo: https://github.com/samschultzponsys/dreymail (pub
   whole. `scripts/release-version.sh next` prints the next version (this month's next count, or `.0`
   in a new month). Versions before 26.11 were two-part `MAJOR.MINOR` (up to 14.7); `shared/versions.ts`,
   `desktop/update.cjs` and the Android `Updater.kt` still read both.
-- **Don't release on every change.** Commits pushed to main without a version bump only run the
-  tests (no image, no Release). Collect changes under a `## Unreleased` heading at the top of
-  `CHANGES.md` (the README "Status" version stays at the last release). Release when the owner asks,
-  or straight away for an urgent fix (broken mail, data loss, security).
+- **Release as soon as a change is ready; don't ask first** (owner's standing instruction since
+  26.12.32: the app is fragile, so fixes ship right away). Once the tests, typecheck and build pass
+  and the notices are audited, release it. Between steps of unfinished work, collect changes under
+  a `## Unreleased` heading at the top of `CHANGES.md` (the README "Status" version stays at the
+  last release); commits pushed to main without a version bump only run the tests.
 - **Every release has a GitHub Release** (no files attached is fine). The Release workflow makes
   one automatically when a push to `main` carries a `package.json` version with no `vYY.M.N` tag yet.
   So, to release: set the version from `scripts/release-version.sh next`, turn `## Unreleased`

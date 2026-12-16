@@ -196,7 +196,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       "now" line (26.12.23).
 - [x] Calendar kept on the server and in the app: answered at once while read again, ranges read
       ahead, kept on the device with mail; people you invite often as checkboxes, with
-      recommendations (unreleased).
+      recommendations (26.12.32).
 - [x] Calendar: DreyMail's own calendars with colors and show/hide checkboxes, grouped by mailbox,
       shared with other users (view or edit), repeating events, month/week/day/agenda views (3.8).
 - [x] Google, Outlook and CalDAV calendars next to DreyMail's own, read and written live; answering
@@ -271,7 +271,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 ### AI mailbox assistant
 - [x] No "disconnected" while the AI works: requests that take a while run as server jobs the app
       checks on, so the browser's connections stay free; closing a window leaves its work running
-      in the background with a corner card, no button needed (unreleased).
+      in the background with a corner card, no button needed (26.12.32).
 - [x] Rule actions that send and write: forward, AI reply drafts (saved in Drafts), one-click
       unsubscribe, Outlook categories through Microsoft Graph (9.8).
 - [x] Plain-language rules with exact conditions, run on new mail, test, history with undo; AI
