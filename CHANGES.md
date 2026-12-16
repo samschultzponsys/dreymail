@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-16 (v26.12.30): unread counts change as soon as a message is read
 
 - **Unread counts change as soon as you read a message.** Marking a message read or unread (or
   opening it) changed the list at once, but the folder's count in the sidebar, the inbox totals and
