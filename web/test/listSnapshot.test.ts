@@ -129,7 +129,8 @@ describe('mail kept on this device', () => {
     const qc = new QueryClient();
     qc.getQueryCache().subscribe((e) => e.type === 'updated' && s.noteQuery(e.query));
     qc.setQueryData(['calendars'], [{ id: 'c1', name: 'Personal' }]);
-    for (let i = 0; i < s.MAX_EVENT_RANGES + 2; i++) qc.setQueryData(['events', i * 10, i * 10 + 5], [{ id: `e${i}` }]);
+    const now = Date.now();
+    for (let i = 0; i < s.MAX_EVENT_RANGES + 2; i++) qc.setQueryData(['events', i * 10, i * 10 + 5], [{ id: `e${i}` }], { updatedAt: now - 1000 + i });
     await s.flush();
     expect(kept.has('app:calendars')).toBe(true);
     expect([...kept.keys()].filter((k) => k.startsWith('cal:'))).toHaveLength(s.MAX_EVENT_RANGES);
