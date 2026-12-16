@@ -13,6 +13,21 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **Fixed: some wide mail was shrunk to tiny text on phones.** A message wider than the screen gets
+  its fixed widths relaxed so its text wraps, and is shrunk only if that isn't enough. Minimum widths
+  (common in ticket and order mail, e.g. a `min-width: 600px` table) didn't give way, so such a
+  message was always shrunk, often to well under two thirds of its size. Now they give way as well.
+  Files: `shared/srcdoc.ts`, `server/test/sanitize.test.ts`.
+- **Tapping a notification shows the message in its own mailbox.** The message opened, but the
+  sidebar and list stayed on whatever mailbox was open before. A notification now leads to its
+  account's inbox with the message open, on the web, the desktop apps and Android; notifications
+  for several messages open that account's inbox. Notifications sent before the update are
+  followed the same way. Files: `server/src/push/notify.ts`, `web/src/push.ts`, `web/src/App.tsx`,
+  `server/test/push.test.ts`, `server/test/snooze.test.ts`, `server/test/integration/push.test.ts`,
+  `server/test/integration/snooze.test.ts`, `web/test/push.test.ts`.
+
 ## 2026-12-15 (v26.12.28): other Flatpak copies are found when the Flatpak lists no version
 
 - **Fixed: 26.12.27 missed other Flatpak copies of DreyMail.** DreyMail's Flatpak lists no version,

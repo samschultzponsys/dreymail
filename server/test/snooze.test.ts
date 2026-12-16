@@ -1,3 +1,7 @@
+// Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
+// Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: notifications open their mailbox's inbox.
+
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AccountFolders, AccountInput, MessageRef, ServerEvent } from '../../shared/types.js';
@@ -88,13 +92,13 @@ describe('back-from-snooze notification text', () => {
 
   it('names sender and subject and opens the message, replacing any new-mail notification for it', () => {
     const n = buildSnoozeNotification(account, [woken(9, 'Alice', 'Call the plumber')], 'full')!;
-    expect(n).toEqual({ title: 'Back from snooze', body: 'Alice: Call the plumber', tag: 'acc1:9', url: '/?open=acc1.42.9' });
+    expect(n).toEqual({ title: 'Back from snooze', body: 'Alice: Call the plumber', tag: 'acc1:9', url: '/mail/acc1/INBOX?open=acc1.42.9&of=INBOX' });
     const asNewMail = buildNotification(account, [{ uid: 9, uidValidity: '42', from: null, subject: '' }], 'full')!;
     expect(n.tag).toBe(asNewMail.tag);
   });
 
   it('opens the inbox when the server did not report where the message went', () => {
-    expect(buildSnoozeNotification(account, [woken(null, 'Alice', 'Hi')], 'full')).toMatchObject({ url: '/', tag: 'acc1:snooze' });
+    expect(buildSnoozeNotification(account, [woken(null, 'Alice', 'Hi')], 'full')).toMatchObject({ url: '/mail/acc1/INBOX', tag: 'acc1:snooze' });
   });
 
   it('summarises several messages and never reveals sender or subject with minimal content', () => {
@@ -102,7 +106,7 @@ describe('back-from-snooze notification text', () => {
     expect(buildSnoozeNotification(account, many, 'full')).toMatchObject({
       title: '2 snoozed messages are back',
       body: 'Alice: Secret one\nBob: Secret two',
-      url: '/',
+      url: '/mail/acc1/INBOX',
     });
     for (const n of [buildSnoozeNotification(account, many, 'minimal')!, buildSnoozeNotification(account, many.slice(0, 1), 'minimal')!]) {
       expect(JSON.stringify(n)).not.toMatch(/Alice|Bob|Secret/);

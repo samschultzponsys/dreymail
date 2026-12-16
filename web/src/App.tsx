@@ -49,6 +49,7 @@
 // Modified by samschultzponsys, 2026-12-15: the action wheel can open the next or previous message.
 // Modified by samschultzponsys, 2026-12-15: command palette, attachments page, views, and going places from other components.
 // Modified by samschultzponsys, 2026-12-15: the bottom-corner card follows every long job (suggestions, invoices, mail merge).
+// Modified by samschultzponsys, 2026-12-16: a tapped notification switches to its message's mailbox.
 
 import { GO_EVENT } from './goto';
 import { CommandPalette, type Command } from './components/CommandPalette';
@@ -87,7 +88,7 @@ import { useAccounts, useFolders, useLiveUpdates, useMe, useMessageAction, useMe
 import { PENDING_MAILTO_KEY, parseMailto } from './mailto';
 import { blankComposer, composerFor, composerForMailto } from './replies';
 import { useRouter, type Location } from './router';
-import { disablePush, notificationTarget, registerServiceWorker, setAppBadge, syncPush } from './push';
+import { disablePush, notificationRoute, registerServiceWorker, setAppBadge, syncPush } from './push';
 import { androidBack, HOME, listRoute, openMessageFolder, parseLocation, viewKey, type OpenMessage, type Route } from './routing';
 import { updateSticky, withSticky } from './sticky';
 import { removesFromList, swipeToAction, type Direction, type UndoStep } from './swipe';
@@ -405,10 +406,8 @@ export function App() {
   }, [accountsQ.data, groupsQ.data]);
   useEffect(() => {
     desktopBridge()?.onOpen((url) => {
-      const target = notificationTarget(url, window.location.origin);
-      if (!target) return;
-      const u = new URL(target, window.location.origin);
-      go(parseLocation(u.pathname, u.search));
+      const route = notificationRoute(url, window.location.origin);
+      if (route) go(route);
     });
   }, [go]);
 
@@ -433,10 +432,8 @@ export function App() {
     if (!('serviceWorker' in navigator)) return;
     const onMessage = (e: MessageEvent) => {
       const data = e.data as { type?: string; url?: unknown } | null;
-      const target = data?.type === 'open' ? notificationTarget(data.url, window.location.origin) : null;
-      if (!target) return;
-      const u = new URL(target, window.location.origin);
-      go(parseLocation(u.pathname, u.search));
+      const route = data?.type === 'open' ? notificationRoute(data.url, window.location.origin) : null;
+      if (route) go(route);
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
@@ -447,10 +444,9 @@ export function App() {
     if (!loggedIn || !androidBridge()) return;
     const w = window as { dreymailOpen?: (path: unknown) => boolean };
     w.dreymailOpen = (path) => {
-      const target = notificationTarget(path, window.location.origin);
-      if (!target) return false;
-      const u = new URL(target, window.location.origin);
-      go(parseLocation(u.pathname, u.search));
+      const route = notificationRoute(path, window.location.origin);
+      if (!route) return false;
+      go(route);
       return true;
     };
     return () => {

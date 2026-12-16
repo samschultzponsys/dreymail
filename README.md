@@ -144,7 +144,8 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.25 (every long job in the bottom-corner card).
      Modified by samschultzponsys, 2026-12-15: v26.12.26 (wide mail no longer shrinks to one line on phones).
      Modified by samschultzponsys, 2026-12-15: v26.12.27 (the desktop apps remove other copies left by earlier installs).
-     Modified by samschultzponsys, 2026-12-15: v26.12.28 (other Flatpak copies are found when the Flatpak lists no version). -->
+     Modified by samschultzponsys, 2026-12-15: v26.12.28 (other Flatpak copies are found when the Flatpak lists no version).
+     Modified by samschultzponsys, 2026-12-16: a tapped notification opens the message in its own mailbox. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -1089,7 +1090,7 @@ browser to install apps when Android asks). It asks for your DreyMail server's a
   channel: Settings → This device in the app lists them, and each one opens Android's own
   sound/vibration/importance settings. The status-bar icon is tinted in the account's color and
   the notification shows the envelope in that color. Notifications of the same account are
-  grouped, tapping one opens the message, and they disappear when the mail is read elsewhere.
+  grouped, tapping one opens the message in its own mailbox (on the web and desktop apps too), and they disappear when the mail is read elsewhere.
 - **Back stays in your mailbox.** The phone's Back button closes what is open (the folder list, a
   dialog, the composer), goes from a message to its folder, and from another folder, a search, or
   the calendar, contacts or tasks to the inbox of the mailbox you are in; never into another

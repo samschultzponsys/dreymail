@@ -1,5 +1,9 @@
+// Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
+// Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: notifications open their mailbox's inbox.
+
 import { describe, expect, it } from 'vitest';
-import { isIosDevice, notificationTarget, obsoleteNotificationTags, pushAvailability, sameServerKey, type PushEnvironment } from '../src/push';
+import { isIosDevice, notificationRoute, notificationTarget, obsoleteNotificationTags, pushAvailability, sameServerKey, type PushEnvironment } from '../src/push';
 
 const desktop: PushEnvironment = {
   secure: true,
@@ -69,6 +73,14 @@ describe('where a tapped notification leads', () => {
   it('opens paths of the app itself', () => {
     expect(notificationTarget('/?open=acc1.42.7', origin)).toBe('/?open=acc1.42.7');
     expect(notificationTarget('https://mail.example.com/mail/acc1/INBOX', origin)).toBe('/mail/acc1/INBOX');
+  });
+
+  it('shows the message in its own mailbox, also for notifications sent before 26.12.29', () => {
+    expect(notificationRoute('/mail/acc1/INBOX?open=acc1.42.7&of=INBOX', origin)).toMatchObject({ accountId: 'acc1', folder: 'INBOX', open: { accountId: 'acc1', uidValidity: '42', uid: 7 } });
+    expect(notificationRoute('/?open=acc1.42.7', origin)).toMatchObject({ accountId: 'acc1', folder: 'INBOX', open: { accountId: 'acc1', uidValidity: '42', uid: 7 } });
+    expect(notificationRoute('/?open=acc1.42.7&of=Work', origin)).toMatchObject({ accountId: 'acc1', folder: 'Work' });
+    expect(notificationRoute('/', origin)).toMatchObject({ accountId: null, open: null });
+    expect(notificationRoute('https://evil.example/', origin)).toBeNull();
   });
 
   it('never leaves the app', () => {

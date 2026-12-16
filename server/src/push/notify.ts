@@ -4,8 +4,18 @@
 // Modified by samschultzponsys, 2026-11-15: your own picture as a mailbox icon.
 // Modified by samschultzponsys, 2026-11-16: notifications can show the start of the message.
 // Modified by samschultzponsys, 2026-12-04: a one-time code leads the notification.
+// Modified by samschultzponsys, 2026-12-16: a notification opens its mailbox's inbox, not just the message.
 
 import type { Address, NotificationContent } from '../../../shared/types.js';
+
+/**
+ * Where tapping a notification goes: the mailbox's inbox, with the message open (26.12.29). Not the
+ * unified view with the message on top, which left the sidebar on whatever mailbox was open before.
+ */
+export function inboxUrl(accountId: string, message: string | null): string {
+  const id = encodeURIComponent(accountId);
+  return `/mail/${id}/INBOX${message ? `?open=${id}.${message}&of=INBOX` : ''}`;
+}
 
 /** A message that just arrived in an INBOX, as reported by the IMAP watcher. */
 export interface NewMail {
@@ -105,7 +115,7 @@ export function buildNotification(
       body: content === 'minimal' ? accountName : code ? `Code ${code}\n${text}` : text,
       ...(code ? { code } : {}),
       tag: `${account.id}:${m.uid}`,
-      url: `/?open=${encodeURIComponent(account.id)}.${m.uidValidity}.${m.uid}`,
+      url: inboxUrl(account.id, `${m.uidValidity}.${m.uid}`),
     };
   }
 
@@ -115,7 +125,7 @@ export function buildNotification(
     title: content === 'minimal' ? `${count} new messages` : `${count} new messages in ${accountName}`,
     body: content === 'minimal' ? accountName : lines.join('\n'),
     tag: `${account.id}:batch`,
-    url: '/',
+    url: inboxUrl(account.id, null),
   };
 }
 
@@ -140,7 +150,7 @@ export function buildSnoozeNotification(
       title: 'Back from snooze',
       body: content !== 'minimal' ? `${senderName(m.from)}: ${clip(m.subject, 150) || '(no subject)'}` : accountName,
       tag: known ? `${account.id}:${m.uid}` : `${account.id}:snooze`,
-      url: known ? `/?open=${encodeURIComponent(account.id)}.${m.uidValidity}.${m.uid}` : '/',
+      url: inboxUrl(account.id, known ? `${m.uidValidity}.${m.uid}` : null),
     };
   }
 
@@ -150,6 +160,6 @@ export function buildSnoozeNotification(
     title: `${count} snoozed messages are back`,
     body: content !== 'minimal' ? lines.join('\n') : accountName,
     tag: `${account.id}:snooze`,
-    url: '/',
+    url: inboxUrl(account.id, null),
   };
 }

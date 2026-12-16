@@ -2,6 +2,7 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
 // Modified by samschultzponsys, 2026-11-16: notifications that show the start of the message.
+// Modified by samschultzponsys, 2026-12-16: notifications open their mailbox's inbox.
 
 import crypto from 'node:crypto';
 import { ImapFlow } from 'imapflow';
@@ -127,7 +128,7 @@ describe('phone notifications for new mail', () => {
     await deliver('Lunch tomorrow?');
     expect(await until(() => sent.length > 0)).toBe(true);
     expect(sent[0]!.subscription.endpoint).toBe(phone.endpoint);
-    expect(sent[0]!.payload).toMatchObject({ title: 'Bob', body: 'Lunch tomorrow?', url: expect.stringMatching(/^\/\?open=/) });
+    expect(sent[0]!.payload).toMatchObject({ title: 'Bob', body: 'Lunch tomorrow?', url: expect.stringMatching(/^\/mail\/[^/]+\/INBOX\?open=/) });
     expect(titles()).not.toContain('Already there before notifications');
   });
 

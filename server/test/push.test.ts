@@ -1,6 +1,7 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-16: notification previews.
+// Modified by samschultzponsys, 2026-12-16: notifications open their mailbox's inbox.
 
 import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,7 +49,7 @@ describe('notification text', () => {
       title: 'Alice',
       body: 'Lunch tomorrow?',
       tag: 'acc1:7',
-      url: '/?open=acc1.42.7',
+      url: '/mail/acc1/INBOX?open=acc1.42.7&of=INBOX',
     });
   });
 
@@ -56,7 +57,7 @@ describe('notification text', () => {
     const n = buildNotification(account, [mail(1, 'Alice', 'One'), mail(3, 'Carol', 'Three'), mail(2, 'Bob', 'Two')], 'full')!;
     expect(n.title).toBe('3 new messages in Work');
     expect(n.body).toBe('Carol: Three\nBob: Two\nAlice: One');
-    expect(n.url).toBe('/');
+    expect(n.url).toBe('/mail/acc1/INBOX');
   });
 
   it('lists at most five messages and counts the rest', () => {

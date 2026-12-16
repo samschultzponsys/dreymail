@@ -2,9 +2,11 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
 // Modified by samschultzponsys, 2026-11-17: Mark as spam closes the notification too.
+// Modified by samschultzponsys, 2026-12-16: a tapped notification shows its message's mailbox.
 
 import type { MessageAction, MessageRef } from '../../shared/types';
 import { api } from './api';
+import { parseLocation, type Route } from './routing';
 
 /**
  * Web Push on this device: registering the service worker (web/public/sw.js), subscribing and
@@ -82,6 +84,22 @@ export function notificationTarget(url: unknown, origin: string): string | null 
   } catch {
     return null;
   }
+}
+
+/**
+ * The view a tapped notification leads to: the message's mailbox, with the message open (26.12.29).
+ * Notifications sent before then point at `/?open=…`, which would keep the sidebar on the mailbox
+ * that happened to be open; those go to the message's own account and folder too.
+ */
+export function notificationRoute(url: unknown, origin: string): Route | null {
+  const target = notificationTarget(url, origin);
+  if (!target) return null;
+  const u = new URL(target, origin);
+  const route = parseLocation(u.pathname, u.search);
+  if (!route.accountId && route.open && !route.page && !route.calendar) {
+    return { ...route, accountId: route.open.accountId, folder: route.open.folder ?? 'INBOX' };
+  }
+  return route;
 }
 
 export function registerServiceWorker() {

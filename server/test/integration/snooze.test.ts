@@ -1,6 +1,7 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
+// Modified by samschultzponsys, 2026-12-16: notifications open their mailbox's inbox.
 
 import crypto from 'node:crypto';
 import { ImapFlow } from 'imapflow';
@@ -155,7 +156,7 @@ describe('snoozing', () => {
     expect(await until(() => aboutIt().length > 0)).toBe(true);
     await new Promise((r) => setTimeout(r, 1500)); // a duplicate "new message" notification would arrive by now
     expect(aboutIt()).toEqual([
-      expect.objectContaining({ title: 'Back from snooze', body: 'Erin: Pay the invoice', url: `/?open=${account.id}.${inbox[0]!.uidValidity}.${inbox[0]!.uid}` }),
+      expect.objectContaining({ title: 'Back from snooze', body: 'Erin: Pay the invoice', url: `/mail/${account.id}/INBOX?open=${account.id}.${inbox[0]!.uidValidity}.${inbox[0]!.uid}&of=INBOX` }),
     ]);
   });
 

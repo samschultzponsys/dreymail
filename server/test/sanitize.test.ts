@@ -1,6 +1,7 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-16: emoji written as two halves.
+// Modified by samschultzponsys, 2026-12-16: minimum widths give way on narrow screens.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -221,6 +222,11 @@ describe('css sanitizer', () => {
 
 describe('iframe document', () => {
   const palette = { background: '#111', text: '#eee', muted: '#888', link: '#09f', border: '#333' };
+  it('lets minimum widths give way on a narrow screen, so a wide ticket is not shrunk to tiny text', () => {
+    const doc = buildSrcdoc({ html: '<table style="min-width:600px"><tr><td>x</td></tr></table>', css: '', mode: 'light', palette });
+    expect(doc).toContain('html.dm-reflow body, html.dm-reflow body * { min-width: 0 !important; }');
+  });
+
   it('carries a strict CSP that allows no network requests at all', () => {
     const doc = buildSrcdoc({ html: '<p>x</p>', css: '', mode: 'dark', palette });
     expect(doc).toContain(`http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; `);

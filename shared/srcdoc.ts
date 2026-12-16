@@ -1,6 +1,7 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-21: wide messages wrap, then shrink to fit, on narrow screens.
+// Modified by samschultzponsys, 2026-12-16: a message's minimum widths give way too, so it isn't shrunk to tiny text.
 
 /**
  * Builds the document loaded into the sandboxed message iframe (via srcdoc).
@@ -66,6 +67,8 @@ table { max-width: 100%; }
 @media (max-width: 520px) { body { padding: 14px 12px; } }
 /* Wider than the screen (DreyMail 11.8): the viewer first lets fixed widths give way, so text
    wraps; only if it is still too wide does it shrink the message to fit. */
+/* Minimum widths too (26.12.29): a ticket's 600px minimum-width table used to leave it shrunk to tiny text. */
+html.dm-reflow body, html.dm-reflow body * { min-width: 0 !important; }
 html.dm-reflow body * { max-width: 100% !important; box-sizing: border-box; }
 html.dm-reflow td, html.dm-reflow th { overflow-wrap: break-word; white-space: normal !important; }
 html.dm-reflow pre, html.dm-reflow code { white-space: pre-wrap !important; }`;
