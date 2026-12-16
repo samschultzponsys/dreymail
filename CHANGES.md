@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-16 (v26.12.29): notifications open their mailbox; wide ticket mail readable on phones
 
 - **Fixed: some wide mail was shrunk to tiny text on phones.** A message wider than the screen gets
   its fixed widths relaxed so its text wraps, and is shrunk only if that isn't enough. Minimum widths
