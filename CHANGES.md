@@ -13,7 +13,7 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
-## Unreleased
+## 2026-12-16 (v26.12.31): the cleanup can let the AI sort, without rules, and suggest rules in order
 
 - **The cleanup can let the AI sort, without rules.** New in Assistant → Clean up: *Let the AI sort
   (no rules)*. The AI reads each message and moves it to the folder it belongs in, going through

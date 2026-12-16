@@ -307,7 +307,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       daily limit), new mail it was sorting; the mail cache and search index fill on at start (26.12.16).
 - [x] AI sort in the cleanup: no rules, the AI picks each message's folder in any folders (also
       ones already sorted into), can make folders, and then suggests rules in the order they should
-      be checked, the mailbox's own rules placed among them (unreleased).
+      be checked, the mailbox's own rules placed among them (26.12.31).
 - [x] Cleanup in the background with a card in the bottom corner (click to open); the assistant's
       mail server work on its own connection, so yours isn't queued behind it (26.12.15).
 - [x] Check limits: reads what the AI service allows for the key and model and suggests the daily
