@@ -35,6 +35,7 @@
 // Modified by samschultzponsys, 2026-12-14: offline only when the server doesn't answer at all (one slow request is just an error).
 // Modified by samschultzponsys, 2026-12-15: folder lists can be cancelled.
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
+// Modified by samschultzponsys, 2026-12-16: the assistant's slow requests run as background jobs.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AiSortActivity, AiSortOptions, AiSortStatus, AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, MailSuggestActivity, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -58,7 +59,8 @@ export interface RolesView {
   defaultRole: string;
 }
 import type { MailboxGroupInput, MailboxGroupView, AccountFolders, AccountInput, AccountView, ActionResult, AdminUser, AuthMethods, ComposePayload, DomainName, DraftResult, FirebaseSettingsView, GoogleSettingsView, ListResponse, LoginSettingsInput, LoginSettingsView, Me, MessageAction, MessageDetail, MessageRef, MailTemplate, MergeStatus, TeamState, AssignedItem, MicrosoftSettingsView, OriginalMessage, Preferences, PushSubscriptionInput, ScheduledSend, SendResult, Signature, SignatureInput, StorageReport, VersionInfo } from '../../shared/types';
-import { GATEWAY_STATUS, OfflineError, confirmOffline, setOffline } from './offline';
+import { GATEWAY_STATUS, OfflineError, confirmOffline, noteAnswer, setOffline } from './offline';
+import { inBackground } from './jobs';
 
 export class ApiError extends Error {
   constructor(
@@ -157,6 +159,7 @@ export async function request<T>(method: string, url: string, body?: unknown, si
     }
     throw new ApiError(res.status === 504 ? 'That took too long: the server in front of DreyMail gave up waiting. Try again.' : `The server in front of DreyMail answered ${res.status}. Try again.`, res.status);
   }
+  noteAnswer();
   setOffline(false);
   if (!res.ok) {
     let msg = res.statusText;
@@ -255,9 +258,9 @@ export const api = {
     request<AiConnectionView[]>(id ? 'PUT' : 'POST', id ? `/api/assistant/connections/${encodeURIComponent(id)}` : '/api/assistant/connections', c),
   deleteAiConnection: (id: string) => request<AiConnectionView[]>('DELETE', `/api/assistant/connections/${encodeURIComponent(id)}`),
   aiConnectionMailboxes: (id: string, accountIds: string[]) => request<AiConnectionView[]>('PUT', `/api/assistant/connections/${encodeURIComponent(id)}/mailboxes`, { accountIds }),
-  aiModels: (t: { id?: string; preset: string; baseUrl: string; apiKey: string }) => request<{ models: string[] }>('POST', '/api/assistant/connections/models', t),
-  aiLimits: (t: { id?: string; preset: string; baseUrl: string; apiKey: string; model: string }) => request<AiLimitReport>('POST', '/api/assistant/connections/limits', t),
-  aiTest: (t: { id?: string; preset: string; baseUrl: string; apiKey: string; model: string }) => request<{ ok: boolean }>('POST', '/api/assistant/connections/test', t),
+  aiModels: (t: { id?: string; preset: string; baseUrl: string; apiKey: string }) => inBackground<{ models: string[] }>('POST', '/api/assistant/connections/models', t, 'Listing AI models'),
+  aiLimits: (t: { id?: string; preset: string; baseUrl: string; apiKey: string; model: string }) => inBackground<AiLimitReport>('POST', '/api/assistant/connections/limits', t, 'Checking AI limits'),
+  aiTest: (t: { id?: string; preset: string; baseUrl: string; apiKey: string; model: string }) => inBackground<{ ok: boolean }>('POST', '/api/assistant/connections/test', t, 'Testing the AI connection'),
   assistantMailbox: (accountId: string) => request<{ settings: MailboxAssistantSettings; rules: AssistantRule[] }>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}`),
   saveAssistantSettings: (accountId: string, s: Omit<MailboxAssistantSettings, 'accountId'>) =>
     request<MailboxAssistantSettings>('PUT', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/settings`, s),
@@ -266,18 +269,18 @@ export const api = {
   deleteAssistantRule: (accountId: string, id: string) => request<AssistantRule[]>('DELETE', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/rules/${encodeURIComponent(id)}`),
   orderAssistantRules: (accountId: string, ids: string[]) => request<AssistantRule[]>('PUT', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/rules-order`, { ids }),
   assistantPreview: (accountId: string, limit: number, rule?: RuleInput) =>
-    request<{ decisions: AssistantDecision[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/preview`, { limit, ...(rule ? { rule } : {}) }),
+    inBackground<{ decisions: AssistantDecision[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/preview`, { limit, ...(rule ? { rule } : {}) }, 'Testing rules on recent mail', { accountId, tab: 'test' }),
   assistantApply: (accountId: string, d: AssistantDecision) =>
     request<{ ok: true }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/apply`, { ruleId: d.ruleId, folder: d.folder, uidValidity: d.uidValidity, uid: d.uid, subject: d.subject, from: d.from }),
   assistantReviewsDue: () => request<string[]>('GET', '/api/assistant/reviews-due'),
   assistantLearning: (accountId: string) => request<LearningStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning`),
   assistantStartLearning: (accountId: string, days: number) => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning`, { days }),
   assistantStopLearning: (accountId: string) => request<LearningStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/stop`),
-  assistantSuggest: (accountId: string) => request<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`),
+  assistantSuggest: (accountId: string) => inBackground<{ suggestions: RuleSuggestion[] }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/learning/suggest`, undefined, 'Suggesting rules from learning', { accountId, tab: 'learning' }),
   assistantMailSuggest: (accountId: string) => request<MailSuggestStatus>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`),
   assistantStartMailSuggest: (accountId: string, limit: number, focus: string, folders = false) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail`, { limit, focus, folders }),
   /** Which inbox messages a rule would take (26.12.24). */
-  assistantMatches: (accountId: string, rule: RuleInput) => request<RuleMatches>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/matches`, rule),
+  assistantMatches: (accountId: string, rule: RuleInput) => inBackground<RuleMatches>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/matches`, rule, 'Finding the mail a rule would take', { accountId, tab: 'rules' }),
   assistantCorrections: (accountId: string) => request<RuleCorrections[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/corrections`),
   assistantDismissCorrections: (accountId: string, ruleId: string) => request<RuleCorrections[]>('DELETE', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/corrections/${encodeURIComponent(ruleId)}`),
   assistantStopMailSuggest: (accountId: string) => request<MailSuggestStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/suggest-from-mail/stop`),
@@ -298,18 +301,18 @@ export const api = {
   aiSortContinue: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort`, { continue: true }),
   aiSortStop: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/stop`),
   aiSortClear: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/clear`),
-  aiSortSuggest: (accountId: string) => request<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/suggest`),
+  aiSortSuggest: (accountId: string) => inBackground<AiSortStatus>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/suggest`, undefined, 'Suggesting rules from the AI sort', { accountId, tab: 'cleanup' }),
   aiSortApplyOrder: (accountId: string, items: ({ existing: string } | { rule: RuleInput })[]) =>
     request<AssistantRule[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/aisort/order`, { items }),
-  assistantSenders: (accountId: string, limit: number) => request<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`),
-  assistantArchiveSender: (accountId: string, address: string) => request<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }),
-  assistantUnsubscribe: (accountId: string, oneClick: string) => request<{ ok: true }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/unsubscribe`, { oneClick }),
+  assistantSenders: (accountId: string, limit: number) => inBackground<SenderGroup[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders?limit=${limit}`, undefined, 'Grouping the inbox by sender', { accountId, tab: 'cleanup' }),
+  assistantArchiveSender: (accountId: string, address: string) => inBackground<{ archived: number }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/archive`, { address }, `Archiving mail from ${address}`, { accountId, tab: 'cleanup' }),
+  assistantUnsubscribe: (accountId: string, oneClick: string) => inBackground<{ ok: true }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/senders/unsubscribe`, { oneClick }, 'Unsubscribing', { accountId, tab: 'cleanup' }),
   // ---- AI features beyond sorting, and templates (26.12.24) ----
-  assistantAsk: (question: string, accountId?: string) => request<AskAnswer>('POST', '/api/assistant/ask', { question, ...(accountId ? { accountId } : {}) }),
-  assistantSummarize: (refs: MessageRef[]) => request<MailSummary>('POST', '/api/assistant/summarize', { refs }),
+  assistantAsk: (question: string, accountId?: string) => inBackground<AskAnswer>('POST', '/api/assistant/ask', { question, ...(accountId ? { accountId } : {}) }, 'Asking your mail', accountId ? { accountId, tab: 'ask' } : null),
+  assistantSummarize: (refs: MessageRef[]) => inBackground<MailSummary>('POST', '/api/assistant/summarize', { refs }, 'Summarizing'),
   assistantDigest: (accountId: string) => request<DigestSettings>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest`),
   assistantSetDigest: (accountId: string, hour: number, timeZone: string) => request<DigestSettings>('PUT', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest`, { hour, timeZone }),
-  assistantDigestNow: (accountId: string) => request<{ subject: string; text: string }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest/now`),
+  assistantDigestNow: (accountId: string) => inBackground<{ subject: string; text: string }>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/digest/now`, undefined, 'Writing the digest', { accountId, tab: 'setup' }),
   invoices: () => request<{ invoices: InvoiceRow[]; status: InvoiceScanStatus }>('GET', '/api/assistant/invoices'),
   invoiceScan: (accountId: string, folder: string, limit: number) => request<InvoiceScanStatus>('POST', '/api/assistant/invoices/scan', { accountId, folder, limit }),
   invoiceStatus: () => request<InvoiceScanStatus>('GET', '/api/assistant/invoices/status'),
@@ -320,7 +323,7 @@ export const api = {
   templates: () => request<MailTemplate[]>('GET', '/api/templates'),
   saveTemplate: (id: string | null, t: { name: string; subject: string; body: string; shared: boolean }) => request<MailTemplate[]>(id ? 'PUT' : 'POST', `/api/templates${id ? `/${encodeURIComponent(id)}` : ''}`, t),
   deleteTemplate: (id: string) => request<MailTemplate[]>('DELETE', `/api/templates/${encodeURIComponent(id)}`),
-  fillTemplate: (accountId: string, body: string, ref: MessageRef | null, note = '') => request<{ text: string }>('POST', '/api/templates/fill', { accountId, body, ref, note }),
+  fillTemplate: (accountId: string, body: string, ref: MessageRef | null, note = '') => inBackground<{ text: string }>('POST', '/api/templates/fill', { accountId, body, ref, note }, 'Filling in a template'),
   teamState: (accountId: string, messageId: string) => request<TeamState>('GET', `/api/team/${encodeURIComponent(accountId)}?messageId=${encodeURIComponent(messageId)}`),
   teamAssign: (accountId: string, body: { messageId: string; assignee: string | null; status: 'open' | 'done'; subject: string; sender: string; folder: string; uidValidity: string; uid: number }) =>
     request<TeamState>('PUT', `/api/team/${encodeURIComponent(accountId)}/assign`, body),
@@ -331,7 +334,7 @@ export const api = {
   setAliases: (accountId: string, addresses: string[]) => request<Record<string, string[]>>('PUT', `/api/aliases/${encodeURIComponent(accountId)}`, { addresses }),
   assistantReport: (accountId: string, days: number) => request<AssistantReport>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/report?days=${days}`),
   assistantHistory: (accountId: string) => request<HistoryEntry[]>('GET', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history`),
-  assistantUndo: (accountId: string, id: number) => request<HistoryEntry[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history/${id}/undo`),
+  assistantUndo: (accountId: string, id: number) => inBackground<HistoryEntry[]>('POST', `/api/assistant/mailbox/${encodeURIComponent(accountId)}/history/${id}/undo`, undefined, 'Undoing', { accountId, tab: 'history' }),
 
   setAccountIcon: (id: string, image: string) => request<AccountView>('PUT', `/api/accounts/${encodeURIComponent(id)}/icon`, { image }),
   deleteAccountIcon: (id: string) => request<AccountView>('DELETE', `/api/accounts/${encodeURIComponent(id)}/icon`),

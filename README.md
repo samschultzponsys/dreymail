@@ -147,7 +147,8 @@
      Modified by samschultzponsys, 2026-12-15: v26.12.28 (other Flatpak copies are found when the Flatpak lists no version).
      Modified by samschultzponsys, 2026-12-16: v26.12.29 (notifications open their mailbox; wide ticket mail readable on phones).
      Modified by samschultzponsys, 2026-12-16: v26.12.30 (unread counts change as soon as a message is read).
-     Modified by samschultzponsys, 2026-12-16: v26.12.31 (the cleanup's AI sort, no rules, any folders, and the rule order it suggests). -->
+     Modified by samschultzponsys, 2026-12-16: v26.12.31 (the cleanup's AI sort, no rules, any folders, and the rule order it suggests).
+     Modified by samschultzponsys, 2026-12-16: AI work in background jobs (no more disconnects); the calendar kept; people you invite often. -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -544,7 +545,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   following ends the series before that occurrence and starts a new one with the changes); a provider series with a rule the editor can't show (for example "the first weekday of
   the month") keeps its rule, and its single occurrences can still be changed.
 - **Guests and invitations:** add guests (with suggestions from the people you write to), mark
-  them optional, and see who accepted, might come, declined or hasn't answered. For Google and
+  them optional, tick **people you invite often** (set in Settings → General; people you invite
+  and write to most are recommended underneath), and see who accepted, might come, declined or hasn't answered. For Google and
   Outlook calendars, Google and Outlook send the invitations, updates and cancellations. For
   DreyMail's own and CalDAV calendars, DreyMail emails standard invitations (iTIP, with the time
   zone) from the mailbox you pick under *Invite from*; changes send updates, removed guests and
@@ -561,6 +563,10 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   you organize it, DreyMail asks before saving: *Send update* emails them the new time, *Don't
   send* moves it quietly, *Cancel* puts it back. Outlook always tells the guests itself, so for
   Outlook calendars it's *Move and send update* or *Cancel*.
+- **Quick to open, even with slow providers:** events read from Google, Outlook or CalDAV are kept
+  on the server and answered at once while they're read again in the background; the app shows
+  what it has while a new range loads and reads the next and previous range ahead. With mail kept
+  on this device, the calendar is kept there too.
 - **The event window stays open** until you save or close it; a click beside it doesn't throw
   away what you typed.
 - **Microsoft 365 group calendars:** under an Outlook mailbox in the calendar list, *Allow* signs
@@ -905,16 +911,20 @@ rules.
   progress and Stop. Each message the AI decides counts toward the connection's daily limit; a run
   that stops at the limit (or when you press Stop) goes on from where it stopped with **Continue
   cleanup**, so a big inbox gets done over a few days. Brief trouble at the AI service (busy, rate
-  limited) is waited out and retried. **Run in background** (or closing the assistant) lets you go
-  on using DreyMail meanwhile: the cleanup runs on the server, even with DreyMail closed, on a mail
+  limited) is waited out and retried. Close the assistant any time to go on using DreyMail
+  meanwhile: the cleanup runs on the server, even with DreyMail closed, on a mail
   server connection of its own, and a small card in the bottom corner shows its progress (click it
   to come back). It goes on by itself after a server restart or update, and one paused at the daily
   limit goes on the next day (*Don't go on tomorrow* ends that).
 - **Long jobs keep going in the background.** Every long job gets the same small card in the bottom
-  corner while it runs and once it has ended: cleanups, the AI sort, **Suggest rules from your mail** (*Keep going
-  in the background* closes the assistant; the card says when the suggestions are ready, and a click
-  brings you back to them), reading invoices, and a mail merge sending. Each shows its progress and
-  has Stop; it runs on the server, so you can close its window, keep working or close DreyMail.
+  corner while it runs and once it has ended: cleanups, the AI sort, **Suggest rules from your mail**
+  (the card says when the suggestions are ready, and a click brings you back to them), reading
+  invoices, and a mail merge sending. Each shows its progress and has Stop; it runs on the server,
+  so you can close its window, keep working or close DreyMail. There is no button for it: closing
+  the window is enough. Anything else the AI takes more than a moment for (a preview, the senders
+  list, asking your mail, a summary) also runs on the server and gets a card while it works, and
+  its result is waiting when you open the window again. Your browser's connections to DreyMail stay
+  free meanwhile, so the rest of the app keeps answering.
 - **Senders:** your inbox grouped by sender, biggest first, with no AI involved. For each sender:
   - **Archive all** (undo in History).
   - **Always archive** (adds a rule that needs no AI).

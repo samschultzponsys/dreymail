@@ -35,6 +35,7 @@
 // Modified by samschultzponsys, 2026-11-30: Show original (message source, SPF/DKIM/DMARC summary).
 // Modified by samschultzponsys, 2026-12-02: Me.maxUploadBytes (the composer checks attachment sizes).
 // Modified by samschultzponsys, 2026-12-15: reply templates, assignments, views and other additions.
+// Modified by samschultzponsys, 2026-12-16: frequently invited people for events.
 
 // Types shared between the server API and the web client.
 
@@ -518,6 +519,8 @@ export interface Preferences {
   suggestAccounts: string[];
   /** Also suggest people from the company directory where allowed (DreyMail 10.3). */
   suggestDirectory?: boolean;
+  /** People to invite to events often (26.12.32): "Name <a@b>" or "a@b"; checkboxes in the event editor. */
+  frequentInvitees?: string[];
   /** Whether the composer shows the Cc and Bcc lines by itself: for all, per group, per mailbox (DreyMail). */
   addressLines: AddressLines;
   /** Folders whose subfolders are folded away in the sidebar, per mailbox (DreyMail; follows the user to every device). */

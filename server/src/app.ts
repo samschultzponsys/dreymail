@@ -39,6 +39,7 @@
 // Modified by samschultzponsys, 2026-12-15: the assistant flags mail for follow-up.
 // Modified by samschultzponsys, 2026-12-15: asking your mail, digests, invoices, templates, teams on a shared mailbox; remind me if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort, going on after a restart.
+// Modified by samschultzponsys, 2026-12-16: background jobs for requests that take a while.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -94,6 +95,7 @@ import { AiClient, type FetchLike as AiFetch } from './ai/providers.js';
 import { AssistantStore } from './ai/store.js';
 import { registerAssistantRoutes } from './routes/assistant.js';
 import { AiSorter } from './ai/aiSort.js';
+import { Jobs, registerJobRoutes } from './jobs.js';
 import { registerExtraRoutes } from './routes/extras.js';
 import { AiFeatures } from './ai/features.js';
 import { Templates } from './templates.js';
@@ -680,6 +682,8 @@ export async function buildApp(
       return (await mail.listMessages(userId, lists.flat(), null, limit, { text, unread: false, filters: decodeFilters(undefined) })).messages;
     },
   });
+  // Requests that take a while, run as background jobs (26.12.32).
+  registerJobRoutes(app, new Jobs());
   registerExtraRoutes(app, {
     store,
     ai: assistantStore,

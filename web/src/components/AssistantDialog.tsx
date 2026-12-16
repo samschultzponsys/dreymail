@@ -1,13 +1,14 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-12-16: the Clean up tab can let the AI sort, without rules, in any folders.
+// Modified by samschultzponsys, 2026-12-16: results being worked out are still there when the window is opened again.
 
 // The AI mailbox assistant for one mailbox: the notice (first time), setup (on/off, AI connection,
 // how much the AI sees), rules built point-and-click, a test against recent mail, and the history
 // of what it did, with undo.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageCircleQuestion, Receipt, AlertTriangle, Archive, ArrowDown, ArrowUp, Ban, Check, Eraser, FlaskConical, GraduationCap, History, ListChecks, MailX, Minimize2, Pencil, Plus, Settings2, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react';
+import { MessageCircleQuestion, Receipt, AlertTriangle, Archive, ArrowDown, ArrowUp, Ban, Check, Eraser, FlaskConical, GraduationCap, History, ListChecks, MailX, Pencil, Plus, Settings2, Sparkles, Square, Trash2, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 import { ACCURACY_LEVELS } from '../../../shared/aiProviders';
 import { RULE_ACTION_LABELS, hiddenRules, type AssistantDecision, type RuleCorrections, type RuleMatches, type AssistantRule, type RuleAction, type RuleInput, type RuleSuggestion, type SenderGroup, LEARNING_PERIODS } from '../../../shared/assistant';
@@ -15,6 +16,7 @@ import type { AccountFolders, AccountView } from '../../../shared/types';
 import { api, fetchJson } from '../api';
 import { AiGuideLink, ConnectionForm, useAiConnections } from './AiConnections';
 import { AiSortPanel } from './AiSortPanel';
+import { useKept, useKeptRun } from '../jobs';
 import { MailboxIcon } from './MailboxIcon';
 import { useAccounts } from '../hooks';
 import { AskPanel, DigestSetting, InvoicesPanel } from './AssistantExtras';
@@ -477,20 +479,8 @@ function LearningTab({ accountId, hasConnection, folders, onRules }: { accountId
   const qc = useQueryClient();
   const learning = useQuery({ queryKey: ['ai', 'learning', accountId], queryFn: () => api.assistantLearning(accountId) });
   const [days, setDays] = useState(14);
-  const [suggestions, setSuggestions] = useState<RuleSuggestion[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [suggestions, setSuggestions] = useKept<RuleSuggestion[] | null>(`learning-suggestions:${accountId}`, null);
+  const { busy, error, run } = useKeptRun(`learning:${accountId}`);
   const set = (l: Awaited<ReturnType<typeof api.assistantLearning>>) => {
     qc.setQueryData(['ai', 'learning', accountId], l);
     void qc.invalidateQueries({ queryKey: ['ai', 'reviews'] });
@@ -642,9 +632,6 @@ function MailSuggest({ accountId, hasConnection, folders, onRules, onBackground 
         </label>
         {s?.running ? (
           <>
-            <button className="btn primary" onClick={onBackground} title="Close this window; it goes on, with its progress in the bottom corner, and you can come back to the suggestions">
-              Keep going in the background
-            </button>
             <button className="btn" onClick={() => void api.assistantStopMailSuggest(accountId).then((r) => qc.setQueryData(key, r))}>
               <Square size={14} /> Stop
             </button>
@@ -720,11 +707,11 @@ function CleanupTab({
     queryFn: () => api.assistantScan(accountId),
     refetchInterval: (q) => (q.state.data?.running ? 1500 : false),
   });
-  const [senders, setSenders] = useState<SenderGroup[] | null>(null);
+  const [senders, setSenders] = useKept<SenderGroup[] | null>(`senders:${accountId}`, null);
   /** Senders ticked for unsubscribing in one go (26.12.24). */
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useKept<string | null>(`cleanup-busy:${accountId}`, null);
+  const [note, setNote] = useKept<{ ok: boolean; text: string } | null>(`cleanup-note:${accountId}`, null);
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
     setNote(null);
@@ -763,9 +750,6 @@ function CleanupTab({
           </select>
           {s?.running ? (
             <>
-            <button className="btn primary" onClick={onBackground} title="Close this window; the cleanup goes on and shows its progress in the bottom corner">
-              <Minimize2 size={14} /> Run in background
-            </button>
             <button className="btn" onClick={() => void run('stop', async () => (qc.setQueryData(['ai', 'scan', accountId], await api.assistantStopScan(accountId)), void qc.invalidateQueries({ queryKey: ['ai', 'scans'] })))}>
               <Square size={14} /> Stop
             </button>
@@ -794,7 +778,7 @@ function CleanupTab({
               {s.done} of {s.total} checked · {s.acted} sorted{s.errors ? ` · ${s.errors} problem${s.errors === 1 ? '' : 's'}` : ''}
               {s.lastError && <span className="error-text"> · {s.lastError}</span>}
             </div>
-            {s.running && <div className="hint">Run in background (or just close this window) to go on using DreyMail: the cleanup keeps running on the server, even with DreyMail closed (and goes on by itself after a server restart or update), and its progress shows in the bottom corner. Click it to come back here.</div>}
+            {s.running && <div className="hint">Close this window any time to go on using DreyMail: the cleanup keeps running on the server, even with DreyMail closed (and goes on by itself after a server restart or update), and its progress shows in the bottom corner. Click it to come back here.</div>}
             {!s.running && s.stoppedAtLimit && (
               <div className="hint">
                 {s.continuesTomorrow
@@ -1051,23 +1035,13 @@ export function AssistantDialog({ account, folders, onClose, initialTab = 'setup
   const history = useQuery({ queryKey: ['ai', 'history', account.id], queryFn: () => api.assistantHistory(account.id), enabled: false });
   const [tab, setTab] = useState<Tab>(initialTab);
   const [editing, setEditing] = useState<{ id: string | null; rule: RuleInput } | null>(null);
-  const [preview, setPreview] = useState<{ title: string; items: AssistantDecision[] } | null>(null);
+  // Kept when the window closes (26.12.32): what's being worked out runs on the server, and is
+  // here when the assistant is opened again.
+  const [preview, setPreview] = useKept<{ title: string; items: AssistantDecision[] } | null>(`preview:${account.id}`, null);
   const [limit, setLimit] = useState(25);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useKeptRun(`assistant:${account.id}`);
   const [addingConn, setAddingConn] = useState(false);
 
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
   const setRules = (rules: AssistantRule[]) => {
     qc.setQueryData(['ai', 'mailbox', account.id], (old: typeof data.data) => (old ? { ...old, rules } : old));
   };

@@ -50,6 +50,7 @@
 // Modified by samschultzponsys, 2026-12-15: command palette, attachments page, views, and going places from other components.
 // Modified by samschultzponsys, 2026-12-15: the bottom-corner card follows every long job (suggestions, invoices, mail merge).
 // Modified by samschultzponsys, 2026-12-16: a tapped notification switches to its message's mailbox.
+// Modified by samschultzponsys, 2026-12-16: the assistant opens on any of its tabs from a background job's card.
 
 import { GO_EVENT } from './goto';
 import { CommandPalette, type Command } from './components/CommandPalette';
@@ -305,7 +306,7 @@ export function App() {
   // Where the search at the top sends you (DreyMail 12.1): a contact, a task, an event, a settings tab.
   const [pageFocus, setPageFocus] = useState<{ n: number; contact?: { id: string; search: string }; task?: { listId: string; taskId: string }; event?: CalendarEvent } | null>(null);
   const [settingsTab, setSettingsTab] = useState<string | null>(null);
-  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'learning' | 'cleanup' | 'ask' | 'rules' | 'invoices' } | null>(null);
+  const [assistantFor, setAssistantFor] = useState<{ id: string; tab?: 'setup' | 'test' | 'history' | 'learning' | 'cleanup' | 'ask' | 'rules' | 'invoices' } | null>(null);
   /** Mailbox to open straight into when Accounts opens (right-click on its name). */
   const [editAccountId, setEditAccountId] = useState<string | null>(null);
   /** Group to open straight into when Accounts opens (right-click on its name). */

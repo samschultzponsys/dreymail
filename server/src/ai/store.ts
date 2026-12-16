@@ -650,6 +650,10 @@ export class AssistantStore {
     this.db.prepare('DELETE FROM ai_sort_log WHERE user_id = ? AND account_id = ?').run(userId, accountId);
   }
 
+  aiSortLogCount(userId: string, accountId: string): number {
+    return (this.db.prepare('SELECT COUNT(*) AS n FROM ai_sort_log WHERE user_id = ? AND account_id = ?').get(userId, accountId) as { n: number }).n;
+  }
+
   aiSortLog(userId: string, accountId: string): { sender: string; subject: string; from: string; to: string; reason: string }[] {
     return (this.db.prepare('SELECT sender, subject, from_folder, to_folder, reason FROM ai_sort_log WHERE user_id = ? AND account_id = ? ORDER BY id').all(userId, accountId) as Record<string, string>[]).map((r) => ({
       sender: r.sender!,

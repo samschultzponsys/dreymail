@@ -133,6 +133,45 @@ export class AddressBook {
   }
 
   /**
+   * People to recommend inviting to an event (26.12.32): the guests of your events, most often
+   * invited first, then the people you write to most. Rooms, your own addresses and automated
+   * senders are left out.
+   */
+  recommendedInvitees(userId: string, limit = 8): Suggestion[] {
+    const own = this.own(userId);
+    const score = new Map<string, { name: string; address: string; n: number }>();
+    const add = (address: string, name: string, n: number) => {
+      const a = address.trim().toLowerCase();
+      if (!a.includes('@') || own.has(a) || NOISE.test(a)) return;
+      const cur = score.get(a);
+      if (cur) {
+        cur.n += n;
+        if (!cur.name && name) cur.name = name;
+      } else score.set(a, { address: a, name: name ?? '', n });
+    };
+    const events = this.db
+      .prepare("SELECT e.attendees FROM calendar_events e JOIN calendars c ON c.id = e.calendar_id WHERE c.owner_id = ? AND e.attendees NOT IN ('', '[]') ORDER BY e.updated_at DESC LIMIT 500")
+      .all(userId) as { attendees: string }[];
+    for (const r of events) {
+      let list: { email?: string; name?: string; resource?: boolean }[] = [];
+      try {
+        list = JSON.parse(r.attendees) as typeof list;
+      } catch {
+        continue;
+      }
+      for (const g of Array.isArray(list) ? list : []) if (g?.email && !g.resource) add(g.email, g.name ?? '', 10);
+    }
+    const written = this.db
+      .prepare('SELECT address, MAX(name) AS name, SUM(sent) AS sent FROM address_book WHERE user_id = ? AND sent > 0 GROUP BY address ORDER BY SUM(sent) DESC, MAX(last_seen) DESC LIMIT 40')
+      .all(userId) as { address: string; name: string | null; sent: number }[];
+    for (const r of written) add(r.address, r.name ?? '', Math.min(r.sent, 9));
+    return [...score.values()]
+      .sort((a, b) => b.n - a.n)
+      .slice(0, limit)
+      .map(({ name, address }) => ({ name, address }));
+  }
+
+  /**
    * Whether a folder's existing mail was counted already. Each folder's mail is counted once, from
    * the cache once it has filled; after that only new mail is, so nothing is counted twice (also
    * when the cache is cleared and fills again).

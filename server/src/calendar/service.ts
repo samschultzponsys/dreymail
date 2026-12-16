@@ -3,7 +3,8 @@
 
 // Brings provider calendars next to DreyMail's own: the calendar list of each Google / Outlook
 // mailbox and CalDAV connection is mirrored into the calendars table (so each keeps its checkbox
-// and color), while events are read live for the range on screen (cached for a minute) and changes
+// and color), while events are read live for the range on screen (kept a minute, and since 26.12.32
+// answered from what's kept while read again in the background) and changes
 // go straight to the provider. Also answers invitations found in mail.
 // Shared mailboxes (10.5) bring no calendars of their own.
 
@@ -55,6 +56,10 @@ function zoneOfStart(inv: FoundInvite): string | undefined {
   return validTimeZone(tz) ? tz : windowsZone(tz);
 }
 const EVENTS_FOR = 60_000;
+/** Older than EVENTS_FOR but younger than this: answered at once while read again. */
+const EVENTS_KEPT = 6 * 3_600_000;
+/** Ranges kept at most (all users). */
+const EVENTS_MAX = 500;
 
 /**
  * What to say about an Outlook mailbox's group calendars (26.12.1): why the permission was refused
@@ -79,6 +84,10 @@ export class CalendarService {
   /** Per source (mailbox id or CalDAV connection id): why it can't be read right now. */
   private readonly errors = new Map<string, { message: string; reconnect: boolean }>();
   private readonly cache = new Map<string, { at: number; events: RemoteEvent[] }>();
+  /** Ranges being read from the provider (calendar|from|to). */
+  private readonly loading = new Map<string, Promise<RemoteEvent[] | null>>();
+  /** Bumped when a calendar changes, so a read started before doesn't keep old events. */
+  private readonly generation = new Map<string, number>();
   readonly local: LocalEvents;
 
   constructor(
@@ -179,9 +188,14 @@ export class CalendarService {
     if (!force && Date.now() - (this.lastSync.get(userId) ?? 0) < SYNC_EVERY) return;
     let job = this.syncing.get(userId);
     if (!job) {
-      job = this.doSync(userId).finally(() => this.syncing.delete(userId));
+      job = this.doSync(userId)
+        .catch(() => undefined)
+        .finally(() => this.syncing.delete(userId));
       this.syncing.set(userId, job);
     }
+    // The calendars known already are answered at once while the lists are read again (26.12.32);
+    // only a refresh, or the very first read, waits for the providers.
+    if (!force && (this.lastSync.has(userId) || this.db.prepare("SELECT 1 FROM calendars WHERE owner_id = ? AND source != 'local' LIMIT 1").get(userId))) return;
     return job;
   }
 
@@ -260,23 +274,66 @@ export class CalendarService {
     return (await this.eventsOrNull(userId, cal, from, to)) ?? [];
   }
 
-  /** Like events(), but null when the provider couldn't be read. */
+  /**
+   * Like events(), but null when the provider couldn't be read. Kept a minute; after that (26.12.32)
+   * what's kept is answered at once, for up to six hours, while it's read again in the background,
+   * so a slow Google, Outlook or CalDAV server no longer holds the calendar up. A wider range kept
+   * already answers a narrower one, and the same range asked twice is read once.
+   */
   async eventsOrNull(userId: string, cal: CalendarRow, from: number, to: number): Promise<RemoteEvent[] | null> {
     const key = `${cal.id}|${from}|${to}`;
-    const hit = this.cache.get(key);
-    if (hit && Date.now() - hit.at < EVENTS_FOR) return hit.events;
+    const hit = this.cache.get(key) ?? this.covering(cal.id, from, to);
+    const age = hit ? Date.now() - hit.at : Infinity;
+    if (hit && age < EVENTS_FOR) return hit.events;
     const p = this.provider(userId, cal.source, cal.source_id);
     if (!p || !cal.remote_id) return [];
-    try {
-      const events = await p.events(cal.remote_id, from, to);
-      this.errors.delete(cal.source_id!);
-      if (this.cache.size > 500) this.cache.clear();
-      this.cache.set(key, { at: Date.now(), events });
-      return events;
-    } catch (err) {
-      this.remember(cal.source_id!, err);
-      return null;
+    let job = this.loading.get(key);
+    if (!job) {
+      const gen = this.generation.get(cal.id) ?? 0;
+      job = p
+        .events(cal.remote_id, from, to)
+        .then((events) => {
+          this.errors.delete(cal.source_id!);
+          // Changed while it was being read: what was read may be out of date.
+          if ((this.generation.get(cal.id) ?? 0) === gen) this.keepEvents(key, events);
+          return events;
+        })
+        .catch((err: unknown) => {
+          this.remember(cal.source_id!, err);
+          return null;
+        })
+        .finally(() => {
+          if (this.loading.get(key) === job) this.loading.delete(key);
+        });
+      this.loading.set(key, job);
     }
+    if (hit && age < EVENTS_KEPT) return hit.events;
+    return job;
+  }
+
+  /** A fresh enough kept range of this calendar that holds [from, to): its events in that range. */
+  private covering(calId: string, from: number, to: number): { at: number; events: RemoteEvent[] } | undefined {
+    let best: { at: number; events: RemoteEvent[] } | undefined;
+    for (const [k, v] of this.cache) {
+      const [id, f, t] = k.split('|');
+      if (id !== calId || Number(f) > from || Number(t) < to || (best && best.at >= v.at)) continue;
+      best = v;
+    }
+    if (!best) return undefined;
+    return { at: best.at, events: best.events.filter((e) => Date.parse(e.start) < to && Date.parse(e.end) >= from) };
+  }
+
+  private keepEvents(key: string, events: RemoteEvent[]) {
+    this.cache.delete(key);
+    if (this.cache.size >= EVENTS_MAX) {
+      // The oldest fifth goes (a Map keeps the order things were put in).
+      let n = Math.ceil(EVENTS_MAX / 5);
+      for (const k of this.cache.keys()) {
+        if (n-- <= 0) break;
+        this.cache.delete(k);
+      }
+    }
+    this.cache.set(key, { at: Date.now(), events });
   }
 
   /** The user's mailbox addresses (lowercase): who "you" are as an organizer. */
@@ -488,6 +545,12 @@ export class CalendarService {
 
   private forget(calId: string) {
     for (const k of this.cache.keys()) if (k.startsWith(`${calId}|`)) this.cache.delete(k);
+    for (const k of this.loading.keys()) if (k.startsWith(`${calId}|`)) this.loading.delete(k);
+    this.generation.set(calId, (this.generation.get(calId) ?? 0) + 1);
+  }
+
+  private forgetAll() {
+    for (const id of new Set([...this.cache.keys(), ...this.loading.keys()].map((k) => k.split('|')[0]!))) this.forget(id);
   }
 
   private need(userId: string, cal: CalendarRow): CalendarProvider {
@@ -711,7 +774,7 @@ export class CalendarService {
       const found = await prov?.findInvite?.(uid).catch(() => null);
       if (found && prov?.moveEvent) {
         await prov.moveEvent(found.eventId, e.start.ms, e.end);
-        for (const k of this.cache.keys()) this.cache.delete(k);
+        this.forgetAll();
         return { moved: true };
       }
     }

@@ -13,6 +13,45 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## Unreleased
+
+- **No more "disconnected" while the AI works.** A browser opens only about six connections to one
+  server at a time; long AI requests (suggestions, previews, the senders list, asking your mail)
+  held them, so DreyMail's quick "can the server be reached?" check waited in line, timed out and
+  the app said it was disconnected until a retry. Requests that can take a while now run on the
+  server as background jobs: the app starts one and checks on it with short requests, so the
+  connections stay free. The check also no longer calls DreyMail unreachable when other answers
+  came in while it waited, and waits 10 s instead of 6. Files: `server/src/jobs.ts` (new),
+  `server/src/app.ts`, `web/src/jobs.ts` (new), `web/src/api.ts`, `web/src/offline.ts`,
+  `server/test/jobs.test.ts` (new).
+- **Long AI tasks go on in the background by themselves.** Close the assistant (or the window of
+  asking your mail) at any time: what it was working on keeps going on the server, its card shows
+  in the bottom corner (a click opens it again), and the result is there when you come back. The
+  *Keep going in the background* and *Run in background* buttons are gone: closing is enough. The AI
+  sort's status reads its log with a count instead of loading it. Files:
+  `web/src/components/AssistantDialog.tsx`, `web/src/components/AssistantExtras.tsx`,
+  `web/src/components/AiSortPanel.tsx`, `web/src/components/AiActivity.tsx`, `web/src/App.tsx`,
+  `server/src/ai/store.ts`, `server/src/ai/aiSort.ts`.
+- **The calendar no longer hangs on a slow Google, Outlook or CalDAV server.** The server keeps the
+  events it read: after a minute it answers with what it has at once (for up to six hours) and reads
+  them again in the background; a month already read also answers a week or day inside it, and the
+  same range asked for twice is read once. The calendar list no longer waits for the providers'
+  lists (read again every 5 minutes) except the first time and on *Refresh*. In the app, each
+  range is kept half an hour, the events already there show while a new range loads, the next and
+  previous range are read ahead, and with mail kept on this device the calendar list and the last 6
+  ranges are kept there too, so the calendar opens at once. Files: `server/src/calendar/service.ts`,
+  `web/src/components/CalendarDialog.tsx`, `web/src/calendarKept.ts` (new), `web/src/listSnapshot.ts`,
+  `server/test/calendar-sync.test.ts`, `web/test/calendarKept.test.ts` (new),
+  `web/test/listSnapshot.test.ts`.
+- **People you invite often.** Settings → General → *People you invite often*: the people you add
+  there show as checkboxes under *Invite* in the event editor; tick one to invite them. Underneath,
+  *Recommended* lists the people you invite and write to most (also offered in Settings to add with
+  one click). Files: `web/src/components/FrequentInvitees.tsx` (new),
+  `web/src/components/EventEditor.tsx`, `web/src/components/SettingsDialog.tsx`, `web/src/styles.css`,
+  `shared/types.ts` (`frequentInvitees` preference), `server/src/routes/api.ts`
+  (`GET /api/invitees/recommended`), `server/src/addressBook.ts`, `server/test/addressBook.test.ts`,
+  `web/test/frequentInvitees.test.ts` (new).
+
 ## 2026-12-16 (v26.12.31): the cleanup can let the AI sort, without rules, and suggest rules in order
 
 - **The cleanup can let the AI sort, without rules.** New in Assistant → Clean up: *Let the AI sort

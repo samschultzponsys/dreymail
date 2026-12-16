@@ -16,6 +16,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [ ] Mail merge: a schedule for the sends, and a per-person attachment column.
 - [ ] Remind me if no reply: a list of the messages waiting, to cancel one.
 - [ ] Long-press a message on a phone for the same menu as right-click.
+- [ ] People you invite often: groups (one tick for a whole team).
 - [ ] AI sort: a test run on a few messages that shows where each would go before anything moves.
 - [ ] Hold new mail for every app, not only DreyMail: a Gmail filter (or Outlook rule) that skips
       the inbox, with the assistant moving each message into the inbox once sorted.
@@ -193,6 +194,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       send delay presets up to 5 minutes and a custom delay up to 10 (7.7).
 - [x] Today stands out in every calendar view: tinted, outlined, a **Today** tag and a bolder
       "now" line (26.12.23).
+- [x] Calendar kept on the server and in the app: answered at once while read again, ranges read
+      ahead, kept on the device with mail; people you invite often as checkboxes, with
+      recommendations (unreleased).
 - [x] Calendar: DreyMail's own calendars with colors and show/hide checkboxes, grouped by mailbox,
       shared with other users (view or edit), repeating events, month/week/day/agenda views (3.8).
 - [x] Google, Outlook and CalDAV calendars next to DreyMail's own, read and written live; answering
@@ -265,6 +269,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       channel per account (own sound), tinted and colored icons, and an in-app updater (1.9, 2.0).
 
 ### AI mailbox assistant
+- [x] No "disconnected" while the AI works: requests that take a while run as server jobs the app
+      checks on, so the browser's connections stay free; closing a window leaves its work running
+      in the background with a corner card, no button needed (unreleased).
 - [x] Rule actions that send and write: forward, AI reply drafts (saved in Drafts), one-click
       unsubscribe, Outlook categories through Microsoft Graph (9.8).
 - [x] Plain-language rules with exact conditions, run on new mail, test, history with undo; AI

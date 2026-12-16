@@ -6,7 +6,7 @@
 // from what it did, in the order they should be checked, with your own rules placed among them.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Minimize2, Play, RotateCcw, Sparkles, Square, Wand2 } from 'lucide-react';
+import { Play, RotateCcw, Sparkles, Square, Wand2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ACCURACY_LEVELS } from '../../../shared/aiProviders';
 import type { AiSortStatus, AssistantRule, OrderedRule, RuleAction, RuleInput } from '../../../shared/assistant';
@@ -214,9 +214,6 @@ export function AiSortPanel({
       <div className="row-buttons" style={{ marginTop: 10 }}>
         {s?.running ? (
           <>
-            <button className="btn primary" onClick={onBackground} title="Close this window; the AI sort goes on and shows its progress in the bottom corner">
-              <Minimize2 size={14} /> Run in background
-            </button>
             <button className="btn" disabled={busy} onClick={() => void run(async () => show(await api.aiSortStop(accountId)))}>
               <Square size={14} /> Stop
             </button>
@@ -248,7 +245,7 @@ export function AiSortPanel({
             {s.lastError && <span className="error-text"> · {s.lastError}</span>}
           </div>
           {s.created.length > 0 && <div className="hint">New folders: {s.created.join(', ')}</div>}
-          {s.running && <div className="hint">It keeps running on the server with this window closed (and goes on by itself after a restart); its progress shows in the bottom corner.</div>}
+          {s.running && <div className="hint">Close this window any time: it keeps running on the server (and goes on by itself after a restart), with its progress in the bottom corner.</div>}
           {!s.running && s.stoppedAtLimit && (
             <div className="hint">
               {s.continuesTomorrow ? 'Paused at the daily limit: it goes on by itself tomorrow. ' : 'Stopped at the daily limit. '}

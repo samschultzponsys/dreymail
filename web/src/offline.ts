@@ -1,5 +1,6 @@
 // DreyMail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: not offline while DreyMail answers other requests (busy, not down).
 
 // Offline (26.12.18): whether the DreyMail server can be reached right now. Every request says
 // so: one that can't reach the server (no connection, or the reverse proxy in front of it
@@ -58,12 +59,23 @@ let probing: Promise<boolean> | null = null;
  */
 export function confirmOffline(): Promise<boolean> {
   if (offline) return Promise.resolve(true);
-  probing ??= fetch('/auth/methods', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6000) })
+  const asked = Date.now();
+  probing ??= fetch('/auth/methods', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) })
     .then((r) => GATEWAY_STATUS(r.status) && !(r.headers.get('content-type') ?? '').includes('json'))
     .catch(() => true)
+    // The check itself can wait behind the browser's few connections to a busy DreyMail (26.12.32):
+    // any answer from DreyMail meanwhile means it's there.
+    .then((down) => down && lastAnswer < asked)
     .finally(() => {
       probing = null;
     });
   return probing;
+}
+
+let lastAnswer = 0;
+
+/** DreyMail answered a request (any answer of its own). */
+export function noteAnswer() {
+  lastAnswer = Date.now();
 }
 

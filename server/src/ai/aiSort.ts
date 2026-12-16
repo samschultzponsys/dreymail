@@ -262,7 +262,7 @@ export class AiSorter {
       options: s.options,
       suggestions: s.suggestions,
       suggestError: s.suggestError,
-      logged: this.deps.ai.aiSortLog(userId, accountId).length,
+      logged: this.deps.ai.aiSortLogCount(userId, accountId),
     };
   }
 
@@ -566,7 +566,7 @@ export class AiSorter {
         if (!job.stop) {
           job.phase = 'suggesting';
           save();
-          if (this.deps.ai.aiSortLog(userId, accountId).length >= 3) await this.suggestNow(userId, accountId, state, connection).catch(() => undefined);
+          if (this.deps.ai.aiSortLogCount(userId, accountId) >= 3) await this.suggestNow(userId, accountId, state, connection).catch(() => undefined);
         }
       } catch (err) {
         state.errors++;
@@ -588,7 +588,7 @@ export class AiSorter {
     if (job?.phase) throw new AiError('The AI sort is still running');
     const state = this.saved(userId, accountId);
     if (!state) throw new AiError('Run an AI sort first');
-    if (this.deps.ai.aiSortLog(userId, accountId).length < 3) throw new AiError('The AI sort moved too little mail to suggest rules from');
+    if (this.deps.ai.aiSortLogCount(userId, accountId) < 3) throw new AiError('The AI sort moved too little mail to suggest rules from');
     const holder = { state, stop: false, phase: 'suggesting' as AiSortStatus['phase'] };
     this.jobs.set(this.key(userId, accountId), holder);
     try {

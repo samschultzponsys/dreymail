@@ -45,6 +45,7 @@
 // Modified by samschultzponsys, 2026-12-14: This device: Keep recent mail on this device (lists and messages; on by default in the app).
 // Modified by samschultzponsys, 2026-12-15: This device: the action wheel.
 // Modified by samschultzponsys, 2026-12-15: reply templates; AI usage per feature; other addresses to send from.
+// Modified by samschultzponsys, 2026-12-16: people you invite often.
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -61,6 +62,7 @@ import { SignaturesSettings } from './SignaturesSettings';
 import { AndroidAdmin, GoogleAdmin, OutlookAdmin, RolesAdmin, SignInAdmin, UsersAdmin } from './AdminSettings';
 import { StorageAdmin } from './StorageAdmin';
 import { WritingSettings } from './WritingSettings';
+import { FrequentInviteesSettings } from './FrequentInvitees';
 import { ProfilePicture } from './UserPicture';
 import { AiConnections } from './AiConnections';
 import { TemplatesSettings, UsagePanel } from './AssistantExtras';
@@ -314,6 +316,7 @@ export function SettingsDialog({ me, onClose, initialTab = null }: { me: Me; onC
             </label>
           )}
           {tab === 'general' && <WritingSettings prefs={v} save={(p) => void save(p)} accounts={myAccounts.data ?? []} />}
+          {tab === 'general' && <FrequentInviteesSettings prefs={v} save={(p) => void save(p)} accounts={myAccounts.data ?? []} />}
           {tab === 'general' && (
             <SendDelay value={v.undoSendSeconds ?? 10} onChange={(n) => void save({ ...v, undoSendSeconds: n })} />
           )}

@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { MessageSummary } from '../../shared/types.js';
 import { AddressBook } from '../src/addressBook.js';
+import { LocalEvents } from '../src/calendar/localEvents.js';
 import { Keyring } from '../src/crypto.js';
 import { Store } from '../src/db.js';
 
@@ -89,5 +90,18 @@ describe('address suggestions', () => {
     book.sent(userId, work.id, [who('gone@example.com')]);
     store.deleteAccount(userId, work.id);
     expect(book.search(userId, 'gone', null)).toEqual([]);
+  });
+
+  it('recommends people to invite: guests of your events most, then people you write to (26.12.32)', () => {
+    const { store, book, userId, work } = setup();
+    const cal = crypto.randomUUID();
+    store.db.prepare('INSERT INTO calendars (id, owner_id, name, color, account_id, created_at) VALUES (?, ?, ?, ?, NULL, ?)').run(cal, userId, 'Personal', '#22d3ee', Date.now());
+    const events = new LocalEvents(store);
+    const ev = (attendees: { email: string; name: string; resource?: boolean }[]) =>
+      events.insert({ calendarId: cal, title: 'Meet', start: '2026-12-20T10:00:00Z', end: '2026-12-20T11:00:00Z', allDay: false, location: '', notes: '', recurrence: 'none', until: null, reminder: null, attendees: attendees.map((a) => ({ ...a, status: 'needs-action' as const })) } as never, userId, { email: 'sam@work.example', name: 'Sam' });
+    ev([{ email: 'ann@example.com', name: 'Ann' }, { email: 'room1@example.com', name: 'Room 1', resource: true }]);
+    ev([{ email: 'ann@example.com', name: 'Ann' }, { email: 'bob@example.com', name: 'Bob' }, { email: 'sam@work.example', name: 'Sam' }]);
+    book.sent(userId, work.id, [{ name: 'Cy', address: 'cy@example.com' }, { name: 'Cy', address: 'cy@example.com' }, { name: '', address: 'noreply@example.com' }]);
+    expect(book.recommendedInvitees(userId).map((p) => p.address)).toEqual(['ann@example.com', 'bob@example.com', 'cy@example.com']);
   });
 });

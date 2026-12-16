@@ -66,7 +66,8 @@
    Modified by samschultzponsys, 2026-12-15: phones: the reader's toolbar at the bottom, menus as sheets above it, no bar of big buttons; the action wheel.
    Modified by samschultzponsys, 2026-12-15: no second gap for the phone's bars in the Android app; dialog titles clear of the close button.
    Modified by samschultzponsys, 2026-12-15: today stands out in every calendar view.
-   Modified by samschultzponsys, 2026-12-15: styles for the assistant's additions, templates, assignments, the command palette and the attachments page. */
+   Modified by samschultzponsys, 2026-12-15: styles for the assistant's additions, templates, assignments, the command palette and the attachments page.
+   Modified by samschultzponsys, 2026-12-16: frequently invited people. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -1828,3 +1829,16 @@ body.resizing iframe { pointer-events: none; }
 
 /* In the Android app (26.12.22): the app keeps the page clear of the phone's bars itself. */
 html.android-app { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --safe-right: 0px; }
+
+/* Frequently invited people (26.12.32): checkboxes in the event editor; the list in Settings. */
+.ev-invitees { display: flex; flex-direction: column; gap: 4px; }
+.ev-invitee-boxes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.ev-invitee-boxes .check { font-size: 13px; min-height: 28px; min-width: 0; }
+.ev-invitee-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.invitees-settings { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.invitees-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.invitees-chips .chip { max-width: 100%; }
+.invitees-chips button.chip { cursor: pointer; }
+.invitees-chips .chip .icon-btn { width: 18px; height: 18px; }
+.invitee-add { display: flex; gap: 8px; align-items: center; }
+.invitee-add .ev-guests-field { flex: 1; min-width: 0; }

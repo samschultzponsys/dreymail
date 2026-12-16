@@ -120,6 +120,26 @@ describe('mail kept on this device', () => {
     expect(other.getQueryData(key)).toBeUndefined();
   });
 
+  it('keeps the calendar list and the last ranges of events, and restores them (26.12.32)', async () => {
+    const s = await import('../src/listSnapshot');
+    const { b, kept } = memoryBackend();
+    s.setBackendForTests(b);
+    s.setInstantList(true);
+    s.setSnapshotUser('u1');
+    const qc = new QueryClient();
+    qc.getQueryCache().subscribe((e) => e.type === 'updated' && s.noteQuery(e.query));
+    qc.setQueryData(['calendars'], [{ id: 'c1', name: 'Personal' }]);
+    for (let i = 0; i < s.MAX_EVENT_RANGES + 2; i++) qc.setQueryData(['events', i * 10, i * 10 + 5], [{ id: `e${i}` }]);
+    await s.flush();
+    expect(kept.has('app:calendars')).toBe(true);
+    expect([...kept.keys()].filter((k) => k.startsWith('cal:'))).toHaveLength(s.MAX_EVENT_RANGES);
+    const fresh = new QueryClient();
+    s.restoreMessages(fresh);
+    expect(fresh.getQueryData(['calendars'])).toEqual([{ id: 'c1', name: 'Personal' }]);
+    const last = (s.MAX_EVENT_RANGES + 1) * 10;
+    expect(fresh.getQueryData(['events', last, last + 5])).toEqual([{ id: `e${s.MAX_EVENT_RANGES + 1}` }]);
+  });
+
   it('keeps only the newest lists and messages', async () => {
     const s = await import('../src/listSnapshot');
     const { b, kept } = memoryBackend();

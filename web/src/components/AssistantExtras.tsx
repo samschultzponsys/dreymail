@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-16: an answer being worked out is still there when the window is opened again.
 
 // The AI beyond sorting (26.12.24): ask your mail, invoices, the daily digest setting, AI usage
 // per feature, a summary of a message or conversation, and reply templates.
@@ -10,28 +11,25 @@ import { useState } from 'react';
 import { AI_FEATURE_LABELS, type AiFeature, type AskAnswer, type InvoiceRow, type MailSummary } from '../../../shared/assistant';
 import type { AccountView, MailTemplate, MessageRef } from '../../../shared/types';
 import { api } from '../api';
+import { useKept, useKeptRun } from '../jobs';
 import { goTo, messageUrl } from '../goto';
 
 const errText = (err: unknown) => (err as Error).message;
 
 /** Ask a question of your mail; the answer lists the messages it came from. */
 export function AskPanel({ accountId, onOpen }: { accountId?: string; onOpen?: () => void }) {
-  const [question, setQuestion] = useState('');
+  // Kept when the window closes (26.12.32): the question runs on the server, and the answer is
+  // here when it's opened again.
+  const place = `ask:${accountId ?? 'all'}`;
+  const [question, setQuestion] = useKept(`${place}:question`, '');
   const [everywhere, setEverywhere] = useState(!accountId);
-  const [answer, setAnswer] = useState<AskAnswer | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [answer, setAnswer] = useKept<AskAnswer | null>(`${place}:answer`, null);
+  const { busy, error, run } = useKeptRun(place);
   const ask = async () => {
     if (question.trim().length < 3) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setAnswer(await api.assistantAsk(question.trim(), everywhere ? undefined : accountId));
-    } catch (err) {
-      setError(errText(err));
-    } finally {
-      setBusy(false);
-    }
+    const asked = question.trim();
+    const where = everywhere ? undefined : accountId;
+    await run(async () => setAnswer(await api.assistantAsk(asked, where)));
   };
   return (
     <div className="stack">

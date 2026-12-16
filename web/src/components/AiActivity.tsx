@@ -1,6 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
-// Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort has a card too.
+// Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort has a card too; so does every background job.
 
 // What is running in the background (26.12.15; every long job since 26.12.25): a small card in the
 // bottom corner for each job, with its progress, while it runs and once it has ended: a mailbox's
@@ -10,10 +10,11 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Sparkles, Square, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AiSortActivity, InvoiceScanStatus, MailSuggestActivity, ScanStatus } from '../../../shared/assistant';
 import type { AccountView, MergeStatus } from '../../../shared/types';
-import { api } from '../api';
+import { api, request } from '../api';
+import { JOBS_EVENT } from '../jobs';
 
 type Scan = ScanStatus & { accountId: string };
 
@@ -76,6 +77,24 @@ export function mergeText(s: MergeStatus): { title: string; detail: string; tone
   return { title: s.stopped ? 'Mail merge stopped' : 'Mail merge sent', detail, tone: s.failed.length ? 'warn' : 'done', pct };
 }
 
+/** A request run as a background job (26.12.32), as the server lists it. */
+interface JobView {
+  id: string;
+  label: string;
+  where: { accountId?: string; tab?: string } | null;
+  running: boolean;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+/** Jobs worth a card: running for over a second, or finished after taking 4 seconds or more. */
+export function jobCardShown(j: JobView, now = Date.now()): boolean {
+  if (j.running) return now - Date.parse(j.startedAt) > 1000;
+  if (!j.finishedAt) return false;
+  return Date.parse(j.finishedAt) - Date.parse(j.startedAt) >= 4000 && now - Date.parse(j.finishedAt) < 10 * 60_000;
+}
+
 interface Card {
   key: string;
   /** When it ended ('' while running): closing a card hides that ending only. */
@@ -101,7 +120,7 @@ export function AiActivity({
   /** May use the AI assistant (its jobs are asked about only then). */
   ai: boolean;
   accounts: AccountView[];
-  onOpen: (accountId: string, tab: 'cleanup' | 'invoices') => void;
+  onOpen: (accountId: string, tab: 'setup' | 'test' | 'history' | 'learning' | 'cleanup' | 'ask' | 'rules' | 'invoices') => void;
 }) {
   const qc = useQueryClient();
   const busy = (data: unknown) => (Array.isArray(data) ? data.some((s: { running?: boolean }) => s.running) : !!(data as { running?: boolean } | null)?.running);
@@ -111,6 +130,12 @@ export function AiActivity({
   const aiSorts = useQuery({ queryKey: ['ai', 'aisorts'], queryFn: api.aiSorts, enabled: ai, refetchInterval: every });
   const suggests = useQuery({ queryKey: ['ai', 'suggests'], queryFn: api.assistantSuggests, enabled: ai, refetchInterval: every });
   const invoices = useQuery({ queryKey: ['ai', 'invoice-status'], queryFn: api.invoiceStatus, enabled: ai, refetchInterval: every });
+  const jobs = useQuery({ queryKey: ['jobs'], queryFn: () => request<JobView[]>('GET', '/api/jobs'), refetchInterval: every });
+  useEffect(() => {
+    const again = () => void qc.invalidateQueries({ queryKey: ['jobs'] });
+    window.addEventListener(JOBS_EVENT, again);
+    return () => window.removeEventListener(JOBS_EVENT, again);
+  }, [qc]);
   const merge = useQuery({ queryKey: ['merge', 'activity'], queryFn: async () => (await api.mergeStatus()).status, refetchInterval: every });
   const [seen, setSeen] = useState<Record<string, string>>(() => {
     try {
@@ -167,6 +192,20 @@ export function AiActivity({
       open: () => onOpen(s.accountId, 'cleanup'),
       openTitle: "Open the assistant's Clean up",
       stop: () => void api.aiSortStop(s.accountId).then(() => qc.invalidateQueries({ queryKey: ['ai', 'aisorts'] })),
+    });
+  }
+  for (const j of jobs.data ?? []) {
+    if (!jobCardShown(j)) continue;
+    const where = j.where;
+    cards.push({
+      key: `job:${j.id}`,
+      finishedAt: j.finishedAt,
+      running: j.running,
+      title: j.running ? `${j.label}…` : j.error ? `${j.label}: failed` : `${j.label}: done`,
+      detail: j.running ? 'Working on the server; you can go on using DreyMail' : j.error ?? (where?.accountId ? 'Click to see the result' : 'Finished'),
+      tone: j.running ? 'busy' : j.error ? 'warn' : 'done',
+      pct: j.running ? 50 : 100,
+      ...(where?.accountId ? { open: () => onOpen(where.accountId!, (where.tab ?? 'setup') as Parameters<typeof onOpen>[1]), openTitle: 'Open where it was started' } : {}),
     });
   }
   const inv = invoices.data;

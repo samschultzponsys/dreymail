@@ -12,19 +12,40 @@
 // Modified by samschultzponsys, 2026-12-01: a dragged event with guests asks whether to send them the update; drag in the month view and all-day row; why group calendars are missing.
 // Modified by samschultzponsys, 2026-12-02: a drag sends only the new time; a failed move says so.
 // Modified by samschultzponsys, 2026-12-15: today stands out: a "Today" tag, a tinted, outlined cell and column.
+// Modified by samschultzponsys, 2026-12-16: events kept longer, shown from what's kept while a range loads, the next and previous ranges read ahead.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Link2, MapPin, Menu, Pencil, Plus, RefreshCw, Repeat, Trash2, Video, X } from 'lucide-react';
-import { useMemo, useRef, useState, Fragment } from 'react';
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { occurrences, type CalendarEvent, type CalendarSourceView, type CalendarView, type EventOccurrence } from '../../../shared/calendar';
 import type { AccountView } from '../../../shared/types';
 import { fetchJson } from '../api';
+import { keptEvents } from '../calendarKept';
 import { ACCOUNT_COLORS } from '../util';
 import { EventEditor } from './EventEditor';
 
 type Mode = 'month' | 'week' | 'day' | 'agenda';
 const DAY = 86_400_000;
 const AGENDA_DAYS = 30;
+
+/** The days a view shows: [first, after the last). */
+function rangeOf(mode: Mode, cursor: Date): [Date, Date] {
+  if (mode === 'month') {
+    const start = startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
+    return [start, addDays(start, 42)];
+  }
+  if (mode === 'week') return [startOfWeek(cursor), addDays(startOfWeek(cursor), 7)];
+  if (mode === 'day') return [cursor, addDays(cursor, 1)];
+  return [cursor, addDays(cursor, AGENDA_DAYS)];
+}
+
+/** The cursor one step back or forward. */
+function stepped(mode: Mode, c: Date, dir: number): Date {
+  return mode === 'month' ? new Date(c.getFullYear(), c.getMonth() + dir, 1) : addDays(c, dir * (mode === 'week' ? 7 : mode === 'day' ? 1 : AGENDA_DAYS));
+}
+
+/** A range's events: fresh for a minute, kept half an hour after the calendar closes (26.12.32). */
+const eventsQuery = (from: Date, to: Date) => ({ queryKey: ['events', from.getTime(), to.getTime()], staleTime: 60_000, gcTime: 30 * 60_000 });
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Local calendar day as YYYY-MM-DD. */
@@ -68,30 +89,32 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
   /** An event dropped at a new time: shown there while asking about the guests and saving. */
   const [moving, setMoving] = useState<{ o: EventOccurrence; start: number; ask: boolean } | null>(null);
 
-  const cals = useQuery({ queryKey: ['calendars'], queryFn: () => calendarsApi.list() });
+  const cals = useQuery({ queryKey: ['calendars'], queryFn: () => calendarsApi.list(), staleTime: 60_000 });
   const sources = useQuery({ queryKey: ['calendar-sources'], queryFn: calendarsApi.sources, enabled: !!cals.data });
   const [connecting, setConnecting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const calMap = useMemo(() => new Map((cals.data ?? []).map((c) => [c.id, c])), [cals.data]);
 
   // The days shown.
-  const [from, to] = useMemo(() => {
-    if (mode === 'month') {
-      const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-      const start = startOfWeek(first);
-      return [start, addDays(start, 42)];
-    }
-    if (mode === 'week') return [startOfWeek(cursor), addDays(startOfWeek(cursor), 7)];
-    if (mode === 'day') return [cursor, addDays(cursor, 1)];
-    return [cursor, addDays(cursor, AGENDA_DAYS)];
-  }, [mode, cursor]);
+  const [from, to] = useMemo(() => rangeOf(mode, cursor), [mode, cursor]);
   // All-day events sit on UTC midnights, so ask for a day more on each side.
   const evQ = useQuery({
-    queryKey: ['events', from.getTime(), to.getTime()],
+    ...eventsQuery(from, to),
     // Provider problems are found while reading events: refresh the connection list afterwards.
     queryFn: () => calendarsApi.events(from.getTime() - DAY, to.getTime() + DAY).finally(() => void qc.invalidateQueries({ queryKey: ['calendar-sources'] })),
     enabled: !!cals.data,
+    // 26.12.32: while a range loads, the events already here for those days show.
+    placeholderData: () => keptEvents(qc.getQueriesData<CalendarEvent[]>({ queryKey: ['events'] }), from.getTime() - DAY, to.getTime() + DAY),
   });
+  // ...and the ranges before and after are read ahead, so stepping through is instant.
+  const loaded = !!evQ.data && !evQ.isPlaceholderData;
+  useEffect(() => {
+    if (!loaded) return;
+    for (const dir of [1, -1]) {
+      const [f, t] = rangeOf(mode, stepped(mode, cursor, dir));
+      void qc.prefetchQuery({ ...eventsQuery(f, t), queryFn: () => calendarsApi.events(f.getTime() - DAY, t.getTime() + DAY) });
+    }
+  }, [loaded, mode, cursor, qc]);
 
   /** Occurrences per local day key, all-day events first, then by start. */
   const byDay = useMemo(() => {
@@ -234,10 +257,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
   };
   const toggle = (c: CalendarView) => void fetchJson<CalendarView[]>('PUT', `/api/calendars/${encodeURIComponent(c.id)}/visible`, { visible: !c.visible }).then(setCals, (e: Error) => setError(e.message));
 
-  const step = (dir: number) =>
-    setCursor((c) =>
-      mode === 'month' ? new Date(c.getFullYear(), c.getMonth() + dir, 1) : addDays(c, dir * (mode === 'week' ? 7 : mode === 'day' ? 1 : AGENDA_DAYS)),
-    );
+  const step = (dir: number) => setCursor((c) => stepped(mode, c, dir));
   const title =
     mode === 'month'
       ? cursor.toLocaleDateString([], { month: 'long', year: 'numeric' })

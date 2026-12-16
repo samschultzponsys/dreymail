@@ -326,6 +326,55 @@ describe('provider calendars in the calendar', () => {
   });
 });
 
+describe('provider events kept on the server (26.12.32)', () => {
+  it('answers from what is kept while reading again, uses a wider range kept, and reads a range once', async () => {
+    let reads = 0;
+    let slow: (() => void) | null = null;
+    let title = 'Dentist';
+    const api = fakeApi({
+      'GET /calendar/v3/users/me/calendarList': () => ({ items: [{ id: 'p', summary: 'Sam', accessRole: 'owner', selected: true }] }),
+    });
+    const http: Http = async (url, init) => {
+      if (!url.includes('/events')) return api.http(url, init);
+      reads++;
+      if (slow) await new Promise<void>((r) => (slow = r));
+      return { ok: true, status: 200, text: async () => JSON.stringify({ items: [{ id: 'e1', summary: title, start: { dateTime: '2026-11-18T15:00:00Z' }, end: { dateTime: '2026-11-18T16:00:00Z' } }] }), headers: { get: () => null } };
+    };
+    const store = new Store(':memory:', new Keyring(secret).credentialKey);
+    const svc = new CalendarService({
+      store,
+      google: { accessToken: async () => 'tok' } as never,
+      microsoft: {} as never,
+      mail: {} as never,
+      compose: {} as never,
+      http,
+      blockPrivateHosts: false,
+      maxMessageBytes: 1e6,
+    });
+    const cal = { id: 'c1', source: 'google', source_id: 'acc', remote_id: 'p' } as unknown as CalendarRow;
+    const from = Date.parse('2026-11-01T00:00:00Z');
+    const to = Date.parse('2026-12-01T00:00:00Z');
+    expect((await svc.events('u', cal, from, to)).map((e) => e.title)).toEqual(['Dentist']);
+    // A week inside the month: answered from the month kept.
+    expect((await svc.events('u', cal, Date.parse('2026-11-15T00:00:00Z'), Date.parse('2026-11-22T00:00:00Z'))).map((e) => e.title)).toEqual(['Dentist']);
+    expect((await svc.events('u', cal, Date.parse('2026-11-22T00:00:00Z'), Date.parse('2026-11-29T00:00:00Z'))).map((e) => e.title)).toEqual([]);
+    expect(reads).toBe(1);
+    // Over a minute later: the kept events come at once, the provider is asked once in the background.
+    const kept = (svc as unknown as { cache: Map<string, { at: number }> }).cache;
+    for (const v of kept.values()) v.at -= 120_000;
+    title = 'Dentist (moved)';
+    slow = () => undefined;
+    const [a, b] = await Promise.all([svc.events('u', cal, from, to), svc.events('u', cal, from, to)]);
+    expect([a[0]!.title, b[0]!.title]).toEqual(['Dentist', 'Dentist']);
+    expect(reads).toBe(2);
+    (slow as unknown as () => void)();
+    await new Promise((r) => setTimeout(r, 0));
+    slow = null;
+    expect((await svc.events('u', cal, from, to))[0]!.title).toBe('Dentist (moved)');
+    expect(reads).toBe(2);
+  });
+});
+
 // ---- invitations ---------------------------------------------------------------------------------
 
 const INVITE = (method: string) =>

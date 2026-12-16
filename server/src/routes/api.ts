@@ -38,6 +38,7 @@
 // Modified by samschultzponsys, 2026-12-02: attachment size errors name the limit, also for one file over it; /api/me tells the composer the limit.
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the AI assistant has sorted it.
 // Modified by samschultzponsys, 2026-12-15: replies from another of the mailbox's addresses; views of folders by name across mailboxes; the attachments page; remind if no reply; mail merge.
+// Modified by samschultzponsys, 2026-12-16: frequently invited people, and people recommended to invite.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -166,6 +167,7 @@ export const prefsSchema = z.object({
   suggestScope: z.enum(['all', 'mailbox', 'group', 'chosen']).default('all'),
   suggestAccounts: z.array(z.string().max(64)).max(200).default([]),
   suggestDirectory: z.boolean().optional(),
+  frequentInvitees: z.array(z.string().trim().min(3).max(400)).max(50).optional(),
   addressLines: z
     .object({
       all: z.object({ cc: z.boolean(), bcc: z.boolean() }),
@@ -1406,6 +1408,9 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
     }
     return out;
   });
+
+  /** People to recommend inviting to an event (26.12.32): those invited most, then those written to most. */
+  app.get('/api/invitees/recommended', async (req) => deps.addressBook?.recommendedInvitees(uid(req)) ?? []);
 
   /** Per mailbox: whether the company directory can be searched (the user allowed it) (DreyMail 10.3). */
   app.get('/api/directory', async (req) => {

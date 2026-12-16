@@ -28,9 +28,10 @@ import {
   type ShowAs,
 } from '../../../shared/calendar';
 import type { AccountView } from '../../../shared/types';
-import { isAddress, splitAddresses } from '../addresses';
+import { splitAddresses } from '../addresses';
 import { fetchJson } from '../api';
 import { AddressField } from './AddressField';
+import { FrequentInviteesPicker, guestOf } from './FrequentInvitees';
 import { SchedulingAssistant } from './SchedulingAssistant';
 
 const DAY = 86_400_000;
@@ -57,14 +58,6 @@ const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth'];
 const UNITS: Record<Exclude<Recurrence, 'none'>, [string, string]> = { daily: ['day', 'days'], weekly: ['week', 'weeks'], monthly: ['month', 'months'], yearly: ['year', 'years'] };
 const STATUS_LABEL: Record<Attendee['status'], string> = { accepted: 'Accepted', tentative: 'Maybe', declined: 'Declined', 'needs-action': 'No answer yet' };
 const PROVIDER = { google: 'Google', microsoft: 'Outlook', caldav: 'CalDAV', local: 'DreyMail' } as const;
-
-/** "Name <a@b>" or "a@b" as a guest. */
-function guestOf(entry: string): Attendee | null {
-  if (!isAddress(entry)) return null;
-  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(entry);
-  const email = (m ? m[2]! : entry).trim().toLowerCase();
-  return { email, name: m ? m[1]!.trim() : '', status: 'needs-action' };
-}
 
 type Saved = { warning?: string };
 
@@ -622,6 +615,8 @@ function EventForm({
               <div className="ev-guests-field">
                 <AddressField label="Invite" value={typed} onChange={setTyped} from={sendFrom || accounts[0]?.id || ''} />
               </div>
+              {/* People invited often, and recommended ones (26.12.32): tick to invite. */}
+              <FrequentInviteesPicker guests={guests} onToggle={(g, on) => setGuests((list) => (on ? (list.some((x) => x.email === g.email) ? list : [...list, g]) : list.filter((x) => x.email !== g.email)))} />
               {!allDay && validStart && (
                 <RoomPicker
                   accounts={accounts}

@@ -11,6 +11,8 @@
 // when signing out or switching it off.
 // Since 26.12.18 also who you are, your mailboxes and their folders, so the app opens with the mail
 // kept here while the server can't be reached (offline.ts).
+// Since 26.12.32 also the calendar list and the last few ranges of events you looked at (up to 6),
+// so the calendar opens with them while the server reads the providers again.
 
 import type { Query, QueryClient } from '@tanstack/react-query';
 import type { AccountFolders, AccountView, ListResponse, Me, MessageDetail } from '../../shared/types';
@@ -25,6 +27,9 @@ const MAX_AGE_MS = 7 * 86_400_000;
 const MAX_CHARS = 250_000;
 export const MAX_LISTS = 12;
 export const MAX_MESSAGES = 100;
+export const MAX_EVENT_RANGES = 6;
+/** A range of events may be bigger than a list page. */
+const MAX_EVENT_CHARS = 1_000_000;
 /** Changes are written this long after the last one (several arrive together). */
 const WRITE_DELAY_MS = 800;
 
@@ -149,12 +154,12 @@ export function clearSnapshot() {
     .catch(() => undefined);
 }
 
-function keep(k: string, at: number, data: unknown, user = userId) {
+function keep(k: string, at: number, data: unknown, user = userId, maxChars = MAX_CHARS) {
   if (!user || !instantListOn()) return;
   const was = mem.get(k);
   if (was && was.user === user && was.at === at) return;
   try {
-    if (JSON.stringify(data).length > MAX_CHARS) return;
+    if (JSON.stringify(data).length > maxChars) return;
   } catch {
     return;
   }
@@ -166,7 +171,7 @@ function keep(k: string, at: number, data: unknown, user = userId) {
 /** The newest MAX_LISTS lists and MAX_MESSAGES messages stay; the rest go. */
 function trim(): string[] {
   const gone: string[] = [];
-  for (const [prefix, max] of [['list:', MAX_LISTS], ['msg:', MAX_MESSAGES]] as const) {
+  for (const [prefix, max] of [['list:', MAX_LISTS], ['msg:', MAX_MESSAGES], ['cal:', MAX_EVENT_RANGES]] as const) {
     const all = [...mem.values()].filter((e) => e.k.startsWith(prefix)).sort((a, b) => b.at - a.at);
     for (const e of all.slice(max)) {
       mem.delete(e.k);
@@ -225,6 +230,12 @@ export function restoreMessages(qc: QueryClient) {
       if (qc.getQueryData(queryKey) === undefined) qc.setQueryData(queryKey, e.data, { updatedAt: e.at });
       continue;
     }
+    // The calendar (26.12.32): its list and the ranges of events kept.
+    if (e.user === userId && Date.now() - e.at <= MAX_AGE_MS && (e.k === 'app:calendars' || e.k.startsWith('cal:'))) {
+      const queryKey = e.k === 'app:calendars' ? ['calendars'] : (JSON.parse(e.k.slice(4)) as unknown[]);
+      if (qc.getQueryData(queryKey) === undefined) qc.setQueryData(queryKey, e.data, { updatedAt: e.at });
+      continue;
+    }
     if (!e.k.startsWith('msg:') || e.user !== userId || Date.now() - e.at > MAX_AGE_MS) continue;
     const queryKey = ['message', e.k.slice(4), 'auto'];
     if (qc.getQueryData(queryKey) === undefined) qc.setQueryData(queryKey, e.data, { updatedAt: e.at });
@@ -251,6 +262,10 @@ export function noteQuery(query: Query) {
     keep('app:accounts', dataUpdatedAt, data as AccountView[]);
   } else if (key[0] === 'folders' && typeof key[1] === 'string' && key.length === 2) {
     keep(`app:folders:${key[1]}`, dataUpdatedAt, data as AccountFolders);
+  } else if (key[0] === 'calendars' && key.length === 1) {
+    keep('app:calendars', dataUpdatedAt, data);
+  } else if (key[0] === 'events' && key.length === 3 && typeof key[1] === 'number' && typeof key[2] === 'number') {
+    keep(`cal:${JSON.stringify(key)}`, dataUpdatedAt, data, userId, MAX_EVENT_CHARS);
   }
 }
 
