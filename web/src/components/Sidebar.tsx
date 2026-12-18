@@ -34,6 +34,7 @@
 // Modified by samschultzponsys, 2026-11-18: Contacts and Tasks buttons under Calendar.
 // Modified by samschultzponsys, 2026-11-24: the server's version is checked every 5 minutes and on focus (13.8).
 // Modified by samschultzponsys, 2026-12-15: Files (attachments) and Assigned page buttons.
+// Modified by samschultzponsys, 2026-12-18: the folder bar is at least 280 px wide (and starts there); the page buttons show icons only when their names don't fit.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -559,7 +560,7 @@ export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, 
 
   return (
     <aside className={`pane sidebar ${rail ? 'rail' : ''}`}>
-      {onResize && !rail && <PaneResizer label="Resize the folder bar" min={180} max={(room) => Math.min(440, room - 600)} onResize={onResize} />}
+      {onResize && !rail && <PaneResizer label="Resize the folder bar" min={280} max={(room) => Math.min(440, room - 600)} onResize={onResize} />}
       <div className="brand">
         {current ? (
           // The open mailbox's icon and name, following what is selected (DreyMail 11.3).
@@ -608,7 +609,7 @@ export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, 
         </button>
       )}
       {onPage && (
-        <div className="page-btns">
+        <div className={`page-btns ${showAssigned ? 'four' : ''}`}>
           <button className={`btn page-btn ${pageActive === 'contacts' ? 'active' : ''}`} onClick={() => onPage('contacts')} title="Contacts" aria-current={pageActive === 'contacts' ? 'page' : undefined}>
             <Contact size={16} />
             <span className="name">Contacts</span>

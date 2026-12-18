@@ -67,7 +67,8 @@
    Modified by samschultzponsys, 2026-12-15: no second gap for the phone's bars in the Android app; dialog titles clear of the close button.
    Modified by samschultzponsys, 2026-12-15: today stands out in every calendar view.
    Modified by samschultzponsys, 2026-12-15: styles for the assistant's additions, templates, assignments, the command palette and the attachments page.
-   Modified by samschultzponsys, 2026-12-16: frequently invited people. */
+   Modified by samschultzponsys, 2026-12-16: frequently invited people.
+   Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -965,7 +966,7 @@ img.account-mark { object-fit: cover; }
 .chip.on { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
 /* The assistant's background work (26.12.15): bottom left, over the mail list on PCs (clear of the folder bar). */
 .ai-activity { position: fixed; z-index: 37; left: calc(12px + var(--safe-left)); bottom: calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 6px; width: min(340px, calc(100vw - 24px)); pointer-events: none; }
-@media (min-width: 1025px) { .ai-activity { left: calc(min(var(--side-w, 240px), 440px) + 12px); } }
+@media (min-width: 1025px) { .ai-activity { left: calc(clamp(280px, var(--side-w, 280px), 440px) + 12px); } }
 /* Phones and tablets: clear of the Compose button in the bottom right. */
 @media (max-width: 1024px) { .ai-activity { width: min(340px, calc(100vw - 24px - 72px)); } }
 .ai-activity-item { pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 0; background: var(--surface); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent-fill); border-radius: 10px; box-shadow: var(--shadow-lg); }
@@ -1468,11 +1469,11 @@ body.resizing { cursor: col-resize; user-select: none; }
 body.resizing iframe { pointer-events: none; }
 /* PCs: folder bar and list widths from the variables (the reading pane keeps at least 320 px). */
 @media (min-width: 1025px) {
-  .app { --side-col: min(var(--side-w, 240px), 440px); --list-col: minmax(320px, 400px); grid-template-columns: var(--side-col) var(--list-col) 1fr; }
+  .app { --side-col: clamp(280px, var(--side-w, 280px), 440px); --list-col: minmax(320px, 400px); grid-template-columns: var(--side-col) var(--list-col) 1fr; }
   .app.list-sized { --list-col: min(var(--list-w), calc(100% - var(--side-col) - 320px)); }
 }
 @media (min-width: 1025px) and (max-width: 1100px) {
-  .app { --side-col: min(var(--side-w, 220px), 440px); --list-col: minmax(280px, 340px); }
+  .app { --side-col: clamp(280px, var(--side-w, 280px), 440px); --list-col: minmax(280px, 340px); }
   .app.list-sized { --list-col: min(var(--list-w), calc(100% - var(--side-col) - 320px)); }
 }
 @media (min-width: 1025px) {
@@ -1601,8 +1602,12 @@ body.resizing iframe { pointer-events: none; }
 .suggest-tag { margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
 
 /* Contacts and Tasks pages (DreyMail 10.4); the buttons under Calendar. */
-.page-btns { display: flex; gap: 6px; margin: -6px 12px 12px; }
-.page-btn { flex: 1; height: 32px; justify-content: center; gap: 6px; border-radius: var(--radius); font-size: 13px; }
+.page-btns { display: flex; gap: 6px; margin: -6px 12px 12px; container-type: inline-size; }
+.page-btn { flex: 1; min-width: 0; height: 32px; padding: 0 8px; justify-content: center; gap: 6px; border-radius: var(--radius); font-size: 13px; }
+/* 26.12.34: no room for the names (a narrow folder bar, bigger text, a fourth button): icons only,
+   the name shows on hover. They never spill out of the folder bar. */
+@container (max-width: 250px) { .page-btns:not(.four) .page-btn .name { display: none; } }
+@container (max-width: 340px) { .page-btns.four .page-btn .name { display: none; } }
 .page-btn svg { color: var(--accent); }
 /* Search in the folder bar (DreyMail 12.1): at the top (everything) and per mailbox. */
 .global-search { position: relative; margin: -4px 12px 10px; }

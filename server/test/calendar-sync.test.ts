@@ -326,13 +326,14 @@ describe('provider calendars in the calendar', () => {
   });
 });
 
-describe('which Outlook calendars make Teams meetings (26.12.33)', () => {
-  it('those that say so, and the main calendar of one that names no meeting kind', () => {
+describe('which Outlook calendars make Teams meetings (26.12.33, 26.12.34)', () => {
+  it('every calendar you can write to, unless it says it is a personal account', () => {
     expect(teamsCalendar({ allowedOnlineMeetingProviders: ['teamsForBusiness'] })).toBe(true);
     expect(teamsCalendar({ allowedOnlineMeetingProviders: [], isDefaultCalendar: true })).toBe(true);
     expect(teamsCalendar({ allowedOnlineMeetingProviders: ['unknown'], isDefaultCalendar: true })).toBe(true);
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: ['skypeForBusiness'], isDefaultCalendar: true })).toBe(true);
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: [], isDefaultCalendar: false })).toBe(true);
     expect(teamsCalendar({ isDefaultCalendar: true, canEdit: false })).toBe(false);
-    expect(teamsCalendar({ allowedOnlineMeetingProviders: [], isDefaultCalendar: false })).toBe(false);
     expect(teamsCalendar({ allowedOnlineMeetingProviders: ['skypeForConsumer'], isDefaultCalendar: true })).toBe(false);
   });
 });

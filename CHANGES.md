@@ -13,6 +13,21 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-18 (v26.12.34): Teams for every Outlook work calendar; the folder bar's buttons fit
+
+- **Every Outlook calendar of a work or school account offers Add a Teams meeting.** 26.12.33 still
+  left it out when Microsoft reported the retired Skype for Business as the calendar's meeting kind
+  (older Microsoft 365 organizations do), or for a calendar other than the main one. Now any
+  Outlook calendar you can write to offers Teams unless it says it belongs to a personal Microsoft
+  account (outlook.com, hotmail, live, which are also left out by address). If Outlook refuses
+  after all, saving says why. An event made already gets its meeting by opening it and ticking the
+  box. Files: `server/src/calendar/remote.ts`, `server/test/calendar-sync.test.ts`.
+- **The Contacts, Tasks and Files buttons no longer spill out of the folder bar.** The folder bar
+  is now at least 280 px wide, and starts there (it was 240 px and could be dragged down to
+  180 px, too narrow for the three names); a narrower width saved before is widened. When the names
+  still don't fit (a fourth button, Assigned, or bigger text), the buttons show icons only, with
+  the name on hover. Files: `web/src/components/Sidebar.tsx`, `web/src/styles.css`.
+
 ## 2026-12-18 (v26.12.33): the Teams meeting option shows when making an event
 
 - **Add a Teams meeting is offered for new events in any calendar.** New events start in the first

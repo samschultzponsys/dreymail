@@ -496,15 +496,17 @@ interface OutlookCalendarInfo {
 }
 
 /**
- * Whether Outlook makes Teams meetings for this calendar: it says so, or (26.12.33) it's the main
- * calendar of a work or school account that names no meeting kind at all ("unknown" or none, which
- * some Microsoft 365 organizations report although Teams works). Personal Microsoft accounts say
- * skypeForConsumer and get none. If Outlook refuses after all, saving says why.
+ * Whether Outlook makes Teams meetings for this calendar: it says so, or (26.12.33, widened in
+ * 26.12.34) it's a calendar you can write to that doesn't say it belongs to a personal Microsoft
+ * account. Some Microsoft 365 organizations report no meeting kind, "unknown" or the retired
+ * skypeForBusiness although Teams works. Personal Microsoft accounts say skypeForConsumer (and are
+ * also left out by their address, in the calendar service). If Outlook refuses after all, saving
+ * says why.
  */
 export function teamsCalendar(c: Pick<OutlookCalendarInfo, 'allowedOnlineMeetingProviders' | 'isDefaultCalendar' | 'canEdit'>): boolean {
-  const kinds = (c.allowedOnlineMeetingProviders ?? []).filter((k) => k !== 'unknown');
+  const kinds = c.allowedOnlineMeetingProviders ?? [];
   if (kinds.includes('teamsForBusiness')) return true;
-  return kinds.length === 0 && !!c.isDefaultCalendar && c.canEdit !== false;
+  return !kinds.includes('skypeForConsumer') && c.canEdit !== false;
 }
 
 export class OutlookCalendar implements CalendarProvider {

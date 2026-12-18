@@ -149,7 +149,8 @@
      Modified by samschultzponsys, 2026-12-16: v26.12.30 (unread counts change as soon as a message is read).
      Modified by samschultzponsys, 2026-12-16: v26.12.31 (the cleanup's AI sort, no rules, any folders, and the rule order it suggests).
      Modified by samschultzponsys, 2026-12-16: v26.12.32 (AI work in background jobs, no more disconnects; the calendar kept; people you invite often).
-     Modified by samschultzponsys, 2026-12-18: v26.12.33 (the Teams meeting option shows for new events in any calendar). -->
+     Modified by samschultzponsys, 2026-12-18: v26.12.33 (the Teams meeting option shows for new events in any calendar).
+     Modified by samschultzponsys, 2026-12-18: v26.12.34 (Teams for every Outlook work calendar; the folder bar's buttons fit). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -161,7 +162,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.33**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.34**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -553,7 +554,7 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   zone) from the mailbox you pick under *Invite from*; changes send updates, removed guests and
   deleted events get cancellations, and guests' answers that arrive in your mail are added to the
   event when you open them.
-- **Teams and Meet meetings:** for an Outlook calendar of a work or school Microsoft 365 account,
+- **Teams and Meet meetings:** for any Outlook calendar of a work or school Microsoft 365 account,
   *Add a Teams meeting* makes the Teams meeting with the event, and Outlook puts the join link in the
   invitation. A new event in another calendar (such as DreyMail's own) is offered it too: ticking
   it saves the event in your Outlook calendar. New events start in the calendar you used last. Google calendars offer *Add a Google Meet video call* the same way. Events with a
