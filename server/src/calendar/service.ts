@@ -88,6 +88,10 @@ export class CalendarService {
   private readonly loading = new Map<string, Promise<RemoteEvent[] | null>>();
   /** Bumped when a calendar changes, so a read started before doesn't keep old events. */
   private readonly generation = new Map<string, number>();
+  /** Calendars changed in the last minutes: read live, nothing answered from what's kept (26.12.35). */
+  private readonly changed = new Map<string, number>();
+  /** Events just made at Google or Outlook, per calendar, until they show up when read (26.12.35). */
+  private readonly expected = new Map<string, { id: string; start: number; end: number; until: number }[]>();
   readonly local: LocalEvents;
 
   constructor(
@@ -274,8 +278,8 @@ export class CalendarService {
   // ---- events --------------------------------------------------------------------------------------
 
   /** Events of a provider calendar in [from, to); errors are remembered for the calendar list. */
-  async events(userId: string, cal: CalendarRow, from: number, to: number): Promise<RemoteEvent[]> {
-    return (await this.eventsOrNull(userId, cal, from, to)) ?? [];
+  async events(userId: string, cal: CalendarRow, from: number, to: number, live = false): Promise<RemoteEvent[]> {
+    return (await this.eventsOrNull(userId, cal, from, to, live)) ?? [];
   }
 
   /**
@@ -284,9 +288,13 @@ export class CalendarService {
    * so a slow Google, Outlook or CalDAV server no longer holds the calendar up. A wider range kept
    * already answers a narrower one, and the same range asked twice is read once.
    */
-  async eventsOrNull(userId: string, cal: CalendarRow, from: number, to: number): Promise<RemoteEvent[] | null> {
+  async eventsOrNull(userId: string, cal: CalendarRow, from: number, to: number, live = false): Promise<RemoteEvent[] | null> {
     const key = `${cal.id}|${from}|${to}`;
-    const hit = this.cache.get(key) ?? this.covering(cal.id, from, to);
+    // Just changed (26.12.35): Google and Outlook may take a few seconds to list a change, so
+    // what was read then isn't kept as if it were up to date.
+    // Refresh pressed (live): read from the provider too.
+    const justChanged = live || (this.changed.get(cal.id) ?? 0) > Date.now();
+    const hit = justChanged ? undefined : (this.cache.get(key) ?? this.covering(cal.id, from, to));
     const age = hit ? Date.now() - hit.at : Infinity;
     if (hit && age < EVENTS_FOR) return hit.events;
     const p = this.provider(userId, cal.source, cal.source_id);
@@ -294,8 +302,7 @@ export class CalendarService {
     let job = this.loading.get(key);
     if (!job) {
       const gen = this.generation.get(cal.id) ?? 0;
-      job = p
-        .events(cal.remote_id, from, to)
+      job = this.readExpecting(p, cal, from, to)
         .then((events) => {
           this.errors.delete(cal.source_id!);
           // Changed while it was being read: what was read may be out of date.
@@ -313,6 +320,27 @@ export class CalendarService {
     }
     if (hit && age < EVENTS_KEPT) return hit.events;
     return job;
+  }
+
+  /**
+   * Reads a range; an event just made in it that the provider doesn't list yet is waited for, a
+   * few seconds at most (26.12.35: Outlook can take a moment, and the event seemed not to be saved).
+   */
+  private async readExpecting(p: CalendarProvider, cal: CalendarRow, from: number, to: number): Promise<RemoteEvent[]> {
+    let events = await p.events(cal.remote_id!, from, to);
+    for (const wait of [1000, 2000, 3000]) {
+      const now = Date.now();
+      const want = (this.expected.get(cal.id) ?? []).filter((e) => e.until > now && e.start < to && e.end > from);
+      const missing = want.filter((e) => !events.some((x) => x.remoteId === e.id || x.seriesId === e.id));
+      if (!missing.length) break;
+      await new Promise((r) => setTimeout(r, wait));
+      events = await p.events(cal.remote_id!, from, to);
+    }
+    const now = Date.now();
+    const left = (this.expected.get(cal.id) ?? []).filter((e) => e.until > now && !events.some((x) => x.remoteId === e.id || x.seriesId === e.id));
+    if (left.length) this.expected.set(cal.id, left);
+    else this.expected.delete(cal.id);
+    return events;
   }
 
   /** A fresh enough kept range of this calendar that holds [from, to): its events in that range. */
@@ -551,6 +579,7 @@ export class CalendarService {
     for (const k of this.cache.keys()) if (k.startsWith(`${calId}|`)) this.cache.delete(k);
     for (const k of this.loading.keys()) if (k.startsWith(`${calId}|`)) this.loading.delete(k);
     this.generation.set(calId, (this.generation.get(calId) ?? 0) + 1);
+    this.changed.set(calId, Date.now() + 2 * 60_000);
   }
 
   private forgetAll() {
@@ -570,6 +599,12 @@ export class CalendarService {
     const from = guests ? this.sender(userId, cal, f.sendFrom) : null;
     const id = await p.create(cal.remote_id!, from ? { ...f, organizer: { email: from.email, name: from.displayName } } : f);
     this.forget(cal.id);
+    // Google and Outlook: shown once they list it (CalDAV lists it at once, under another name).
+    if (cal.source !== 'caldav' && f.recurrence === 'none') {
+      const list = (this.expected.get(cal.id) ?? []).filter((e) => e.until > Date.now());
+      list.push({ id, start: Date.parse(f.start), end: Date.parse(f.end), until: Date.now() + 2 * 60_000 });
+      this.expected.set(cal.id, list);
+    }
     // CalDAV: DreyMail emails the guests (Google and Outlook do it themselves).
     if (from && p instanceof CalDavCalendar) {
       const raw = await p.raw(id).catch(() => null);

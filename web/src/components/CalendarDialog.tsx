@@ -12,7 +12,7 @@
 // Modified by samschultzponsys, 2026-12-01: a dragged event with guests asks whether to send them the update; drag in the month view and all-day row; why group calendars are missing.
 // Modified by samschultzponsys, 2026-12-02: a drag sends only the new time; a failed move says so.
 // Modified by samschultzponsys, 2026-12-15: today stands out: a "Today" tag, a tinted, outlined cell and column.
-// Modified by samschultzponsys, 2026-12-18: a new event starts in the calendar used last.
+// Modified by samschultzponsys, 2026-12-18: a new event starts in the calendar used last; a saved event is looked for again a little later.
 // Modified by samschultzponsys, 2026-12-16: events kept longer, shown from what's kept while a range loads, the next and previous ranges read ahead.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -74,7 +74,8 @@ const calendarsApi = {
   list: (refresh = false) => fetchJson<CalendarView[]>('GET', `/api/calendars${refresh ? '?refresh=1' : ''}`),
   sources: () => fetchJson<CalendarSourceView[]>('GET', '/api/calendar-sources'),
   people: () => fetchJson<{ id: string; name: string }[]>('GET', '/api/calendars/people'),
-  events: (from: number, to: number) => fetchJson<CalendarEvent[]>('GET', `/api/events?from=${encodeURIComponent(new Date(from).toISOString())}&to=${encodeURIComponent(new Date(to).toISOString())}`),
+  events: (from: number, to: number, live = false) =>
+    fetchJson<CalendarEvent[]>('GET', `/api/events?from=${encodeURIComponent(new Date(from).toISOString())}&to=${encodeURIComponent(new Date(to).toISOString())}${live ? '&live=1' : ''}`),
 };
 
 /** The calendar page; `onNav` opens the folder drawer (phones and tablets). */
@@ -141,6 +142,11 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['events'] });
+  };
+  /** After a change: now, and again a little later, for Google or Outlook slow to list it (26.12.35). */
+  const refreshAfterChange = () => {
+    refresh();
+    window.setTimeout(refresh, 8000);
   };
   /**
    * An event dragged to a new time (DreyMail 10.2). One occurrence of a repeating event moves on
@@ -225,7 +231,9 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
     setSyncing(true);
     try {
       qc.setQueryData(['calendars'], await calendarsApi.list(true));
-      refresh();
+      // The range on screen read live from Google, Outlook and CalDAV (26.12.35), the rest again later.
+      qc.setQueryData(eventsQuery(from, to).queryKey, await calendarsApi.events(from.getTime() - DAY, to.getTime() + DAY, true));
+      void qc.invalidateQueries({ queryKey: ['events'], predicate: (q) => q.queryKey[1] !== from.getTime() || q.queryKey[2] !== to.getTime() });
       void qc.invalidateQueries({ queryKey: ['calendar-sources'] });
     } catch (e) {
       setError((e as Error).message);
@@ -592,7 +600,7 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
           onSaved={(warning) => {
             setEditing(null);
             if (warning) setError(warning);
-            refresh();
+            refreshAfterChange();
           }}
         />
       )}

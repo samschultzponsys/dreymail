@@ -194,6 +194,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       send delay presets up to 5 minutes and a custom delay up to 10 (7.7).
 - [x] Today stands out in every calendar view: tinted, outlined, a **Today** tag and a bolder
       "now" line (26.12.23).
+- [x] A new Google or Outlook event shows right away: waited for until the provider lists it; a
+      changed calendar read live for two minutes; refresh reads live (26.12.35).
 - [x] Teams meetings for every Outlook calendar of a work account, also when Microsoft reports
       Skype for Business or no meeting kind (26.12.34).
 - [x] Add a Teams meeting offered for new events in any calendar (ticking it moves the event to the

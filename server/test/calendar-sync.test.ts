@@ -2,7 +2,7 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
 import crypto from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CalendarEvent, CalendarView } from '../../shared/calendar.js';
 import { buildApp, type App } from '../src/app.js';
 import { findInvite, inviteView } from '../src/calendar/invites.js';
@@ -323,6 +323,38 @@ describe('provider calendars in the calendar', () => {
 
     const sources = (await ctx.app.inject({ method: 'GET', url: '/api/calendar-sources', headers })).json();
     expect(sources).toEqual([{ id: gmail.id, kind: 'google', name: 'Gmail', accountId: gmail.id, error: null, reconnect: false }]);
+  });
+});
+
+describe('a change shows at once (26.12.35)', () => {
+  it('reads live after a change, and waits a moment for an event the provider does not list yet', async () => {
+    const listed: { id: string; summary: string; start: { dateTime: string }; end: { dateTime: string } }[] = [{ id: 'old', summary: 'Old', start: { dateTime: '2026-11-18T09:00:00Z' }, end: { dateTime: '2026-11-18T10:00:00Z' } }];
+    let reads = 0;
+    let listAfter = 0;
+    const http: Http = async (url, init) => {
+      if (init.method === 'POST') return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'new' }), headers: { get: () => null } };
+      reads++;
+      // Google lists the new event only from the second read after it was made.
+      const items = listAfter && reads >= listAfter ? [...listed, { id: 'new', summary: 'New', start: { dateTime: '2026-11-19T09:00:00Z' }, end: { dateTime: '2026-11-19T10:00:00Z' } }] : listed;
+      return { ok: true, status: 200, text: async () => JSON.stringify({ items }), headers: { get: () => null } };
+    };
+    const store = new Store(':memory:', new Keyring(secret).credentialKey);
+    const svc = new CalendarService({ store, google: { accessToken: async () => 'tok' } as never, microsoft: {} as never, mail: {} as never, compose: {} as never, http, blockPrivateHosts: false, maxMessageBytes: 1e6 });
+    const cal = { id: 'c1', source: 'google', source_id: 'acc', remote_id: 'p', writable: 1 } as unknown as CalendarRow;
+    const from = Date.parse('2026-11-01T00:00:00Z');
+    const to = Date.parse('2026-12-01T00:00:00Z');
+    expect((await svc.events('u', cal, from, to)).map((e) => e.title)).toEqual(['Old']);
+    listAfter = reads + 2;
+    await svc.create('u', cal, { title: 'New', start: '2026-11-19T09:00:00.000Z', end: '2026-11-19T10:00:00.000Z', allDay: false, location: '', notes: '', recurrence: 'none', until: null } as never);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const read = svc.events('u', cal, from, to);
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    expect((await read).map((e) => e.title)).toEqual(['Old', 'New']);
+    // Refresh pressed: read from Google again, even within the minute.
+    const before = reads;
+    await svc.events('u', cal, from, to, true);
+    expect(reads).toBe(before + 1);
   });
 });
 

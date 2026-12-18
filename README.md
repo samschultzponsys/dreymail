@@ -150,7 +150,8 @@
      Modified by samschultzponsys, 2026-12-16: v26.12.31 (the cleanup's AI sort, no rules, any folders, and the rule order it suggests).
      Modified by samschultzponsys, 2026-12-16: v26.12.32 (AI work in background jobs, no more disconnects; the calendar kept; people you invite often).
      Modified by samschultzponsys, 2026-12-18: v26.12.33 (the Teams meeting option shows for new events in any calendar).
-     Modified by samschultzponsys, 2026-12-18: v26.12.34 (Teams for every Outlook work calendar; the folder bar's buttons fit). -->
+     Modified by samschultzponsys, 2026-12-18: v26.12.34 (Teams for every Outlook work calendar; the folder bar's buttons fit).
+     Modified by samschultzponsys, 2026-12-18: v26.12.35 (a new Google or Outlook event shows right away). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -162,7 +163,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.34**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.35**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -567,7 +568,9 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   send* moves it quietly, *Cancel* puts it back. Outlook always tells the guests itself, so for
   Outlook calendars it's *Move and send update* or *Cancel*.
 - **Quick to open, even with slow providers:** events read from Google, Outlook or CalDAV are kept
-  on the server and answered at once while they're read again in the background; the app shows
+  on the server and answered at once while they're read again in the background (a calendar you
+  just changed, or one you press refresh on, is always read live, and a new event is waited for
+  until Google or Outlook lists it); the app shows
   what it has while a new range loads and reads the next and previous range ahead. With mail kept
   on this device, the calendar is kept there too.
 - **The event window stays open** until you save or close it; a click beside it doesn't throw

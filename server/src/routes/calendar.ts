@@ -302,7 +302,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
   };
 
   /** Events of the user's visible calendars that may happen between from and to (DreyMail repeats are expanded by the app). */
-  app.get<{ Querystring: { from?: string; to?: string } }>('/api/events', async (req, reply) => {
+  app.get<{ Querystring: { from?: string; to?: string; live?: string } }>('/api/events', async (req, reply) => {
     const userId = req.user!.id;
     const from = Date.parse(req.query.from ?? '');
     const to = Date.parse(req.query.to ?? '');
@@ -321,7 +321,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
         .filter((c) => c.source !== 'local')
         .map(async (c) => {
           const r = row(c.id)!;
-          return (await calendars.events(userId, r, from, to)).map((e) => fromRemote(userId, r, e, !!r.writable));
+          return (await calendars.events(userId, r, from, to, req.query.live === '1')).map((e) => fromRemote(userId, r, e, !!r.writable));
         }),
     );
     return out.concat(...remote);

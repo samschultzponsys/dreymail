@@ -13,6 +13,18 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-18 (v26.12.35): a new Google or Outlook event shows right away
+
+- **A new event in a Google or Outlook calendar shows in DreyMail right away.** Outlook (and
+  Google) can take a few seconds to list an event just made. DreyMail read the calendar again at
+  once, got it without the new event, and since 26.12.32 kept answering with that for a while, so
+  the event seemed not to be saved. Now an event just made is waited for when the calendar is read
+  (a few seconds at most). For two minutes after any change that calendar is read live, never from
+  what was kept. The app looks again 8 seconds after a save, and the refresh button reads the range
+  on screen live from the providers. Files: `server/src/calendar/service.ts`,
+  `server/src/routes/calendar.ts`, `web/src/components/CalendarDialog.tsx`,
+  `server/test/calendar-sync.test.ts`.
+
 ## 2026-12-18 (v26.12.34): Teams for every Outlook work calendar; the folder bar's buttons fit
 
 - **Every Outlook calendar of a work or school account offers Add a Teams meeting.** 26.12.33 still
