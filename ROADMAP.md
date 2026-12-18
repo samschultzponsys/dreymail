@@ -194,6 +194,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       send delay presets up to 5 minutes and a custom delay up to 10 (7.7).
 - [x] Today stands out in every calendar view: tinted, outlined, a **Today** tag and a bolder
       "now" line (26.12.23).
+- [x] Add a Teams meeting offered for new events in any calendar (ticking it moves the event to the
+      Outlook calendar); new events start in the calendar used last (26.12.33).
 - [x] Calendar kept on the server and in the app: answered at once while read again, ranges read
       ahead, kept on the device with mail; people you invite often as checkboxes, with
       recommendations (26.12.32).

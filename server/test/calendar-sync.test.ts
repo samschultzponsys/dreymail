@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CalendarEvent, CalendarView } from '../../shared/calendar.js';
 import { buildApp, type App } from '../src/app.js';
 import { findInvite, inviteView } from '../src/calendar/invites.js';
-import { GoogleCalendar, OutlookCalendar, RemoteCalendarError, type Http } from '../src/calendar/remote.js';
+import { GoogleCalendar, OutlookCalendar, RemoteCalendarError, teamsCalendar, type Http } from '../src/calendar/remote.js';
 import { CalendarService, type CalendarRow } from '../src/calendar/service.js';
 import { loadConfig } from '../src/config.js';
 import { Keyring } from '../src/crypto.js';
@@ -323,6 +323,17 @@ describe('provider calendars in the calendar', () => {
 
     const sources = (await ctx.app.inject({ method: 'GET', url: '/api/calendar-sources', headers })).json();
     expect(sources).toEqual([{ id: gmail.id, kind: 'google', name: 'Gmail', accountId: gmail.id, error: null, reconnect: false }]);
+  });
+});
+
+describe('which Outlook calendars make Teams meetings (26.12.33)', () => {
+  it('those that say so, and the main calendar of one that names no meeting kind', () => {
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: ['teamsForBusiness'] })).toBe(true);
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: [], isDefaultCalendar: true })).toBe(true);
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: ['unknown'], isDefaultCalendar: true })).toBe(true);
+    expect(teamsCalendar({ isDefaultCalendar: true, canEdit: false })).toBe(false);
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: [], isDefaultCalendar: false })).toBe(false);
+    expect(teamsCalendar({ allowedOnlineMeetingProviders: ['skypeForConsumer'], isDefaultCalendar: true })).toBe(false);
   });
 });
 

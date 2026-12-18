@@ -201,6 +201,9 @@ export class CalendarService {
 
   private async doSync(userId: string) {
     const sources = this.sources(userId);
+    const emails = new Map(this.deps.store.listAccounts(userId).map((a) => [a.id, a.email.toLowerCase()]));
+    const personalMicrosoft = (kind: string, accountId: string | null) =>
+      kind === 'microsoft' && /@(outlook|hotmail|live|msn|passport)\.[a-z.]+$/.test(emails.get(accountId ?? '') ?? '');
     // Calendars whose mailbox or connection is gone.
     const live = new Set(sources.map((s) => `${s.kind}:${s.id}`));
     for (const r of this.db.prepare("SELECT id, source, source_id FROM calendars WHERE owner_id = ? AND source != 'local'").all(userId) as { id: string; source: string; source_id: string }[])
@@ -221,7 +224,8 @@ export class CalendarService {
           for (const c of list) {
             seen.add(c.remoteId);
             const row = existing.find((e) => e.remote_id === c.remoteId);
-            const meetings = (c.meetings ?? []).join(',');
+            // Personal Microsoft accounts (outlook.com, hotmail, live) can't make Teams meetings (26.12.33).
+            const meetings = (c.meetings ?? []).filter((m) => !(m === 'teams' && personalMicrosoft(s.kind, s.accountId))).join(',');
             if (row) this.db.prepare('UPDATE calendars SET name = ?, writable = ?, account_id = ?, meetings = ? WHERE id = ?').run(c.name, c.writable ? 1 : 0, s.accountId, meetings, row.id);
             else {
               const id = crypto.randomUUID();

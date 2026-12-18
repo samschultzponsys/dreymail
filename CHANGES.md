@@ -13,6 +13,22 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-18 (v26.12.33): the Teams meeting option shows when making an event
+
+- **Add a Teams meeting is offered for new events in any calendar.** New events start in the first
+  calendar in the list, usually DreyMail's own *Personal*, and only an Outlook calendar can make a
+  Teams meeting, so the option didn't show. Now a new event in another calendar still offers *Add
+  a Teams meeting* (or *Add a Google Meet video call*), saying which calendar it will be saved in,
+  and ticking it moves the event to your Outlook (or Google) calendar. A new event also starts in
+  the calendar you last saved one in on this device. Files: `web/src/components/EventEditor.tsx`,
+  `web/src/components/CalendarDialog.tsx`.
+- **Outlook calendars that name no meeting kind still offer Teams.** Some Microsoft 365
+  organizations report no meeting kind for their calendars although Teams works. The main calendar
+  of a work or school account now offers Teams unless it says it can't; personal Microsoft
+  accounts (outlook.com, hotmail, live) don't. If Outlook refuses after all, saving says why.
+  Files: `server/src/calendar/remote.ts`, `server/src/calendar/service.ts`,
+  `server/test/calendar-sync.test.ts`.
+
 ## 2026-12-16 (v26.12.32): no more disconnects while the AI works, a calendar that opens at once, people you invite often
 
 - **No more "disconnected" while the AI works.** A browser opens only about six connections to one

@@ -61,6 +61,23 @@ const PROVIDER = { google: 'Google', microsoft: 'Outlook', caldav: 'CalDAV', loc
 
 type Saved = { warning?: string };
 
+const LAST_CALENDAR = 'dreymail.lastCalendar';
+function rememberCalendar(id: string) {
+  try {
+    localStorage.setItem(LAST_CALENDAR, id);
+  } catch {
+    /* private mode: the first calendar, as before */
+  }
+}
+/** The calendar a new event was last saved in on this device, if any. */
+export function lastCalendar(): string | null {
+  try {
+    return localStorage.getItem(LAST_CALENDAR);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The editor for a new event, an event, or an occurrence of a repeating one. `event` is what was
  * clicked (an occurrence carries occurrenceStart).
@@ -206,7 +223,11 @@ function EventForm({
   const [busy, setBusy] = useState(false);
 
   const selCal = calendars.find((c) => c.id === calendarId);
-  const meetingKind = selCal?.meetings?.[0];
+  // A Teams or Meet meeting needs an Outlook or Google calendar (26.12.33): a new event in another
+  // calendar is still offered one, and ticking it moves the event to the calendar that can make it.
+  const meetingCal = selCal?.meetings?.length ? selCal : isNew ? (writable.find((c) => c.visible && c.meetings?.length) ?? writable.find((c) => c.meetings?.length)) : undefined;
+  const meetingKind = meetingCal?.meetings?.[0];
+  const meetingElsewhere = !!meetingCal && meetingCal.id !== selCal?.id;
   /** The start as typed, in this computer's time. */
   const startLocal = allDay ? fromKey(startDate) : new Date(`${startDate}T${startTime}`);
   const validStart = !Number.isNaN(startLocal.getTime());
@@ -257,7 +278,7 @@ function EventForm({
       reminder,
       showAs,
       ...(people ? { attendees: people, sendFrom: people.length && mailsInvites ? sendFrom || null : null } : {}),
-      ...(meeting && meetingKind ? { meeting: meetingKind } : {}),
+      ...(meeting && meetingKind && !meetingElsewhere ? { meeting: meetingKind } : {}),
     };
     let url = '/api/events';
     let method: 'POST' | 'PUT' = 'POST';
@@ -279,6 +300,8 @@ function EventForm({
     setBusy(true);
     try {
       const r = await fetchJson<Saved>(method, url, body);
+      // The next new event starts in the calendar used last (26.12.33).
+      if (isNew) rememberCalendar(calendarId);
       onSaved(r?.warning);
     } catch (err) {
       setError((err as Error).message);
@@ -601,7 +624,16 @@ function EventForm({
 
         {meetingKind && !base.joinUrl && organizer && (
           <label className="check">
-            <input type="checkbox" checked={meeting} onChange={(e) => setMeeting(e.target.checked)} /> <Video size={14} /> {meetingKind === 'teams' ? 'Add a Teams meeting' : 'Add a Google Meet video call'}
+            <input
+              type="checkbox"
+              checked={meeting && !meetingElsewhere}
+              onChange={(e) => {
+                if (e.target.checked && meetingElsewhere) setCalendarId(meetingCal!.id);
+                setMeeting(e.target.checked);
+              }}
+            />{' '}
+            <Video size={14} /> {meetingKind === 'teams' ? 'Add a Teams meeting' : 'Add a Google Meet video call'}
+            {meetingElsewhere && <span className="muted"> (saves it in {meetingCal!.name}, your {meetingKind === 'teams' ? 'Outlook' : 'Google'} calendar)</span>}
           </label>
         )}
 

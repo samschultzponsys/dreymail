@@ -12,6 +12,7 @@
 // Modified by samschultzponsys, 2026-12-01: a dragged event with guests asks whether to send them the update; drag in the month view and all-day row; why group calendars are missing.
 // Modified by samschultzponsys, 2026-12-02: a drag sends only the new time; a failed move says so.
 // Modified by samschultzponsys, 2026-12-15: today stands out: a "Today" tag, a tinted, outlined cell and column.
+// Modified by samschultzponsys, 2026-12-18: a new event starts in the calendar used last.
 // Modified by samschultzponsys, 2026-12-16: events kept longer, shown from what's kept while a range loads, the next and previous ranges read ahead.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ import type { AccountView } from '../../../shared/types';
 import { fetchJson } from '../api';
 import { keptEvents } from '../calendarKept';
 import { ACCOUNT_COLORS } from '../util';
-import { EventEditor } from './EventEditor';
+import { EventEditor, lastCalendar } from './EventEditor';
 
 type Mode = 'month' | 'week' | 'day' | 'agenda';
 const DAY = 86_400_000;
@@ -267,7 +268,9 @@ export function CalendarDialog({ accounts, onNav, focus }: { accounts: AccountVi
 
   const writable = (cals.data ?? []).filter((c) => c.access !== 'view');
   const newEvent = (day: Date, hour?: number) => {
-    const cal = writable.find((c) => c.visible) ?? writable[0];
+    // The calendar used last for a new event, if it's still there and shown (26.12.33).
+    const last = lastCalendar();
+    const cal = writable.find((c) => c.id === last && c.visible) ?? writable.find((c) => c.visible) ?? writable[0];
     if (!cal) return setError('None of your calendars can take new events. Make a calendar first.');
     const start = hour === undefined ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.min(new Date().getHours() + 1, 23)) : new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour);
     setEditing({ event: { calendarId: cal.id, start: start.toISOString(), end: new Date(start.getTime() + 3_600_000).toISOString(), allDay: false, recurrence: 'none', until: null, title: '', location: '', notes: '' } });

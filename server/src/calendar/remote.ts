@@ -485,6 +485,28 @@ export function notesHtml(notes: string): string {
   return `<div>${linked.replace(/\r?\n/g, '<br>')}</div>`;
 }
 
+interface OutlookCalendarInfo {
+  id: string;
+  name: string;
+  hexColor?: string;
+  color?: string;
+  canEdit?: boolean;
+  isDefaultCalendar?: boolean;
+  allowedOnlineMeetingProviders?: string[];
+}
+
+/**
+ * Whether Outlook makes Teams meetings for this calendar: it says so, or (26.12.33) it's the main
+ * calendar of a work or school account that names no meeting kind at all ("unknown" or none, which
+ * some Microsoft 365 organizations report although Teams works). Personal Microsoft accounts say
+ * skypeForConsumer and get none. If Outlook refuses after all, saving says why.
+ */
+export function teamsCalendar(c: Pick<OutlookCalendarInfo, 'allowedOnlineMeetingProviders' | 'isDefaultCalendar' | 'canEdit'>): boolean {
+  const kinds = (c.allowedOnlineMeetingProviders ?? []).filter((k) => k !== 'unknown');
+  if (kinds.includes('teamsForBusiness')) return true;
+  return kinds.length === 0 && !!c.isDefaultCalendar && c.canEdit !== false;
+}
+
 export class OutlookCalendar implements CalendarProvider {
   private readonly base = 'https://graph.microsoft.com/v1.0';
   constructor(
@@ -530,7 +552,7 @@ export class OutlookCalendar implements CalendarProvider {
   }
 
   async listCalendars(): Promise<RemoteCalendar[]> {
-    const list = await this.all<{ id: string; name: string; hexColor?: string; color?: string; canEdit?: boolean; isDefaultCalendar?: boolean; allowedOnlineMeetingProviders?: string[] }>(
+    const list = await this.all<OutlookCalendarInfo>(
       '/me/calendars?$top=100&$select=id,name,hexColor,color,canEdit,isDefaultCalendar,allowedOnlineMeetingProviders',
     );
     const own = list.map((c) => ({
@@ -539,7 +561,7 @@ export class OutlookCalendar implements CalendarProvider {
       color: /^#[0-9a-f]{6}$/i.test(c.hexColor ?? '') ? c.hexColor! : GRAPH_COLORS[c.color ?? ''] ?? '#0078d4',
       writable: c.canEdit !== false,
       visibleByDefault: !!c.isDefaultCalendar || c.canEdit !== false,
-      ...(c.allowedOnlineMeetingProviders?.includes('teamsForBusiness') ? { meetings: ['teams' as const] } : {}),
+      ...(teamsCalendar(c) ? { meetings: ['teams' as const] } : {}),
     }));
     return [...own, ...(await this.groupCalendars())];
   }
