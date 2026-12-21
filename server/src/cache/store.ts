@@ -779,7 +779,7 @@ export class MailCache {
    */
   search(f: CachedFolder, terms: (string | readonly string[])[], beforeUid: number | null, limit: number, unreadOnly = false): CachedMessage[] {
     if (!terms.length) return [];
-    // Each entry: a term, or terms of which any one will do (queryGroups).
+    // Each entry: a term, or terms of which any one will do.
     const groups = terms.map((t) => (typeof t === 'string' ? [t] : [...t])).filter((g) => g.length > 0);
     if (!groups.length) return [];
     const sub = groups.map((g) => `SELECT uid FROM terms WHERE folder_id = ? AND term IN (${g.map(() => '?').join(', ')})`).join(' INTERSECT ');
