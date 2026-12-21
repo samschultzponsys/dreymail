@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-21: fetched ahead on the server's background connection; another list's ask replaces the earlier one.
 
 /**
  * Messages likely opened next (DreyMail 14.0): the server fetches their content into its cache
@@ -51,6 +52,20 @@ export function rowRefs(row: ConversationRow): MessageRef[] {
  */
 const MESSAGE_FRESH_MS = 5 * 60_000;
 let fetching = 0;
+/** Messages being fetched ahead right now (refKey). */
+const aheadNow = new Set<string>();
+
+/**
+ * A message being opened while it is still fetched ahead (26.12.40): that fetch waits its turn on
+ * the server's background connection, so it is dropped and the message asked for as opened.
+ */
+export function openNow(qc: QueryClient, ref: MessageRef) {
+  const k = refKey(ref);
+  if (!aheadNow.has(k)) return;
+  aheadNow.delete(k);
+  const key = ['message', k, 'auto'];
+  void qc.cancelQueries({ queryKey: key, exact: true }).then(() => qc.refetchQueries({ queryKey: key, exact: true }));
+}
 const waiting: { qc: QueryClient; ref: MessageRef }[] = [];
 
 function saveData(): boolean {
@@ -64,9 +79,12 @@ function next() {
     const state = qc.getQueryState(key);
     if (state && (state.fetchStatus === 'fetching' || (state.data && Date.now() - state.dataUpdatedAt < MESSAGE_FRESH_MS))) continue;
     fetching++;
+    const k = refKey(ref);
+    aheadNow.add(k);
     void qc
-      .prefetchQuery({ queryKey: key, queryFn: () => api.message(ref, 'auto'), staleTime: MESSAGE_FRESH_MS, retry: false })
+      .prefetchQuery({ queryKey: key, queryFn: () => api.message(ref, 'auto', true), staleTime: MESSAGE_FRESH_MS, retry: false })
       .finally(() => {
+        aheadNow.delete(k);
         fetching--;
         next();
       });
@@ -75,10 +93,11 @@ function next() {
 
 export function prefetchMessages(qc: QueryClient, refs: MessageRef[]) {
   if (!refs.length || saveData()) return;
-  const seen = new Set(waiting.map((w) => refKey(w.ref)));
-  // The newest ask first: what was asked earlier (an older list) matters less now.
-  waiting.unshift(...refs.filter((r) => !seen.has(refKey(r))).map((ref) => ({ qc, ref })));
-  waiting.length = Math.min(waiting.length, 20);
+  // The newest ask replaces what was asked earlier (26.12.40): after switching folders or mailboxes,
+  // the list left behind isn't fetched any more ahead of the one on screen.
+  const unique = new Map(refs.map((ref) => [refKey(ref), ref]));
+  waiting.length = 0;
+  waiting.push(...[...unique.values()].slice(0, 20).map((ref) => ({ qc, ref })));
   const idle = (fn: () => void) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(fn, { timeout: 1500 }) : window.setTimeout(fn, 300));
   idle(next);
 }

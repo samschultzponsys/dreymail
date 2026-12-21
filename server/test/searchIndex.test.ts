@@ -124,6 +124,14 @@ describe('any part of the subject, names and addresses (26.12.37)', () => {
     expect(uids('franko lunch')).toEqual([]);
   });
 
+  it('reads the headers ahead of a search, a slice at a time, then says it is done (26.12.40)', () => {
+    const { cache, f } = franko(':memory:', keys());
+    expect(cache.warmHeads('u1', 1)).toBe(1);
+    expect(cache.warmHeads('u1', 10)).toBe(1);
+    expect(cache.warmHeads('u1', 10)).toBe(0);
+    expect(cache.searchText(f, 'ighting', null, 10).map((m) => m.summary.uid)).toEqual([1]);
+  });
+
   it('finds any part of the subject, a name or an address, and content words from the index (26.12.37)', () => {
     const { cache, f } = franko(':memory:', keys());
     cache.indexBody(f, 2, 'Meet at the Eaton building.');

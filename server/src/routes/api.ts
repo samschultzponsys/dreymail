@@ -40,6 +40,7 @@
 // Modified by samschultzponsys, 2026-12-15: replies from another of the mailbox's addresses; views of folders by name across mailboxes; the attachments page; remind if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-16: frequently invited people, and people recommended to invite.
 // Modified by samschultzponsys, 2026-12-21: phoneAlwaysNotify preference.
+// Modified by samschultzponsys, 2026-12-21: messages fetched ahead (ahead=1) on the background connection.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -1057,11 +1058,13 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
     try {
       // remote=1: the user asked to load images; remote=0: keep them blocked (e.g. for quoting);
       // absent: the server decides from the user's sender-domain allowlist.
-      const q = refSchema.extend({ remote: z.enum(['0', '1']).optional() }).parse(req.query);
+      // ahead=1 (26.12.40): fetched ahead by the app, not opened: on the background connection.
+      const q = refSchema.extend({ remote: z.enum(['0', '1']).optional(), ahead: z.enum(['0', '1']).optional() }).parse(req.query);
       requireAccount(uid(req), q.accountId);
       const timing: Record<string, number> = {};
       const started = performance.now();
-      const detail = await mail.getMessage(uid(req), q, {
+      const run = <T,>(fn: () => Promise<T>) => (q.ahead === '1' ? mail.ahead(fn) : fn());
+      const detail = await run(() => mail.getMessage(uid(req), q, {
         timing,
         allowRemote: q.remote === undefined ? undefined : q.remote === '1',
         imageDomains: q.remote === undefined ? store.listImageDomains(uid(req)) : [],
@@ -1069,7 +1072,7 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
         imageCache,
         fetchImage,
         maxBytes: config.maxMessageBytes,
-      });
+      }));
       const until = snoozedUntil(uid(req))(q);
       if (until) detail.snoozedUntil = until;
       const f = detail.flagged ? deps.followups?.lookup(uid(req))(q.accountId, detail.messageId) : undefined;

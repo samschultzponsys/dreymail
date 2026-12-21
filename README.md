@@ -155,7 +155,8 @@
      Modified by samschultzponsys, 2026-12-21: v26.12.36 (search finds the start of a sender's name; phone notifications not held back by an unattended window).
      Modified by samschultzponsys, 2026-12-21: v26.12.37 (search finds any part of a subject, name or email address).
      Modified by samschultzponsys, 2026-12-21: v26.12.38 (a device in use no longer silences notifications on your other devices).
-     Modified by samschultzponsys, 2026-12-21: v26.12.39 (Android: always notify and keep notifications, on by default). -->
+     Modified by samschultzponsys, 2026-12-21: v26.12.39 (Android: always notify and keep notifications, on by default).
+     Modified by samschultzponsys, 2026-12-21: v26.12.40 (faster searches across mailboxes, calendar changes at once, opening mail never behind mail fetched ahead). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -167,7 +168,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.39**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.40**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -572,9 +573,11 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   send* moves it quietly, *Cancel* puts it back. Outlook always tells the guests itself, so for
   Outlook calendars it's *Move and send update* or *Cancel*.
 - **Quick to open, even with slow providers:** events read from Google, Outlook or CalDAV are kept
-  on the server and answered at once while they're read again in the background (a calendar you
-  just changed, or one you press refresh on, is always read live, and a new event is waited for
-  until Google or Outlook lists it); the app shows
+  on the server and answered at once while they're read again in the background (refresh reads
+  live). An event you make, change or delete in DreyMail shows at once: DreyMail reads it back by
+  its id, which Google and Outlook answer straight away, instead of waiting for their lists to
+  catch up. While the calendar is open it asks again every 30 seconds and when you come back to it,
+  so changes made in Outlook or Google show within about a minute. The app shows
   what it has while a new range loads and reads the next and previous range ahead. With mail kept
   on this device, the calendar is kept there too.
 - **The event window stays open** until you save or close it; a click beside it doesn't throw

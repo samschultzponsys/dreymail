@@ -794,6 +794,31 @@ export class MailCache {
   }
 
   /**
+   * Reads up to `maxRows` cached messages' subject, names and addresses of the user's folders into
+   * memory ahead of a search (26.12.40), newest folders' mail first. Returns how many were read:
+   * 0 once all are (or the memory for them is full).
+   */
+  warmHeads(userId: string, maxRows: number): number {
+    if (this.heads.size >= 190_000) return 0;
+    const folders = (this.db.prepare('SELECT * FROM folders WHERE user_id = ? ORDER BY id').all(userId) as unknown as FolderRow[]).map(toFolder);
+    let read = 0;
+    for (const f of folders) {
+      const prefix = `${f.id}\u0000${f.uidValidity}\u0000`;
+      const rows = this.db.prepare('SELECT uid, sort_time, flags, size, data FROM messages WHERE folder_id = ? AND uid >= ? ORDER BY uid DESC').iterate(f.id, f.lowUid) as Iterable<MessageRow>;
+      for (const r of rows) {
+        if (this.heads.has(prefix + r.uid)) continue;
+        try {
+          this.heads.set(prefix + r.uid, fold(headerText(this.decode(f, r).summary)));
+        } catch {
+          this.heads.set(prefix + r.uid, '');
+        }
+        if (++read >= maxRows || this.heads.size >= 190_000) return read;
+      }
+    }
+    return read;
+  }
+
+  /**
    * A word search of a folder's copy (26.12.37): every piece of `q` (see queryPieces) found anywhere
    * inside the subject, a name or an address, or its words found in the index (headers and content).
    * Newest first, below `beforeUid`, as search() returns them.
@@ -811,23 +836,26 @@ export class MailCache {
     const heads = () => {
       if (headsOf) return headsOf;
       headsOf = new Map();
-      const rows = this.db.prepare('SELECT uid FROM messages WHERE folder_id = ? AND uid < ? AND uid >= ?').all(f.id, below, f.lowUid) as { uid: number }[];
-      const read = this.db.prepare('SELECT uid, sort_time, flags, size, data FROM messages WHERE folder_id = ? AND uid = ?');
-      if (this.heads.size + rows.length > 200_000) this.heads.clear();
-      for (const { uid } of rows) {
-        const k = `${f.id}\u0000${f.uidValidity}\u0000${uid}`;
-        let h = this.heads.get(k);
-        if (h === undefined) {
-          const r = read.get(f.id, uid) as MessageRow | undefined;
-          if (!r) continue;
+      const prefix = `${f.id}\u0000${f.uidValidity}\u0000`;
+      const uids = (this.db.prepare('SELECT uid FROM messages WHERE folder_id = ? AND uid < ? AND uid >= ?').all(f.id, below, f.lowUid) as { uid: number }[]).map((r) => r.uid);
+      if (this.heads.size + uids.length > 200_000) this.heads.clear();
+      const unknown = uids.filter((uid) => !this.heads.has(prefix + uid));
+      // The ones not read before, in one pass (26.12.40; one query per message was most of the time).
+      if (unknown.length) {
+        const want = new Set(unknown);
+        const all = this.db.prepare('SELECT uid, sort_time, flags, size, data FROM messages WHERE folder_id = ? AND uid < ? AND uid >= ?').iterate(f.id, below, f.lowUid) as Iterable<MessageRow>;
+        for (const r of all) {
+          if (!want.has(r.uid)) continue;
           try {
-            h = fold(headerText(this.decode(f, r).summary));
+            this.heads.set(prefix + r.uid, fold(headerText(this.decode(f, r).summary)));
           } catch {
-            continue;
+            /* unreadable: not searched by its headers */
           }
-          this.heads.set(k, h);
         }
-        headsOf.set(uid, h);
+      }
+      for (const uid of uids) {
+        const h = this.heads.get(prefix + uid);
+        if (h !== undefined) headsOf.set(uid, h);
       }
       return headsOf;
     };

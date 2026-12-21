@@ -36,6 +36,7 @@
 // Modified by samschultzponsys, 2026-12-15: folder lists can be cancelled.
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 // Modified by samschultzponsys, 2026-12-16: the assistant's slow requests run as background jobs.
+// Modified by samschultzponsys, 2026-12-21: messages fetched ahead say so (ahead=1).
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AiSortActivity, AiSortOptions, AiSortStatus, AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, MailSuggestActivity, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -372,8 +373,9 @@ export const api = {
     return request<ListResponse>('GET', `/api/messages?${p.toString()}`, undefined, signal);
   },
   /** auto: the server applies the sender-domain allowlist; load / block: override it. */
-  message: (r: MessageRef, remote: RemoteMode) =>
-    request<MessageDetail>('GET', `/api/message?${refQuery(r)}${remote === 'auto' ? '' : `&remote=${remote === 'load' ? 1 : 0}`}`),
+  /** ahead (26.12.40): fetched ahead, not opened; the server keeps its connection for opening free. */
+  message: (r: MessageRef, remote: RemoteMode, ahead = false) =>
+    request<MessageDetail>('GET', `/api/message?${refQuery(r)}${remote === 'auto' ? '' : `&remote=${remote === 'load' ? 1 : 0}`}${ahead ? '&ahead=1' : ''}`),
   /** Messages likely opened next: the server fetches their content ahead (DreyMail 14.0). */
   /** How long starting took, until the mail list showed (Settings → Server → Speed, DreyMail 14.5). */
   reportStartup: (ms: number) =>

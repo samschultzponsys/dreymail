@@ -294,15 +294,17 @@ describe('provider calendars in the calendar', () => {
     expect(ev).toMatchObject({ title: 'Dentist', calendarId: cals[1]!.id });
     expect(ev.id).toContain('~');
 
+    // The last change sent (26.12.40: the event is read back by its id after a change).
+    const lastWrite = () => api.seen.filter((r) => r.method !== 'GET').at(-1);
     const put = await ctx.app.inject({ method: 'PUT', url: `/api/events/${ev.id}`, headers, payload: { ...ev, title: 'Dentist (moved)', timeZone: 'America/New_York' } });
     expect(put.statusCode).toBe(200);
-    expect(api.seen.at(-1)).toMatchObject({ method: 'PATCH', body: { summary: 'Dentist (moved)' } });
+    expect(lastWrite()).toMatchObject({ method: 'PATCH', body: { summary: 'Dentist (moved)' } });
     // Dragged (26.12.3): only the new time goes to Google.
     const moved = await ctx.app.inject({ method: 'PUT', url: `/api/events/${ev.id}`, headers, payload: { ...ev, start: '2026-11-18T17:00:00.000Z', end: '2026-11-18T18:00:00.000Z', timeZone: 'America/New_York', move: true, notify: false } });
     expect(moved.statusCode).toBe(200);
-    expect(api.seen.at(-1)).toMatchObject({ method: 'PATCH', body: { start: { dateTime: '2026-11-18T17:00:00.000Z' }, end: { dateTime: '2026-11-18T18:00:00.000Z' } } });
-    expect(api.seen.at(-1)!.body.summary).toBeUndefined();
-    expect(api.seen.at(-1)!.url.searchParams.get('sendUpdates')).toBe('none');
+    expect(lastWrite()).toMatchObject({ method: 'PATCH', body: { start: { dateTime: '2026-11-18T17:00:00.000Z' }, end: { dateTime: '2026-11-18T18:00:00.000Z' } } });
+    expect(lastWrite()!.body.summary).toBeUndefined();
+    expect(lastWrite()!.url.searchParams.get('sendUpdates')).toBe('none');
     // Not into another calendar, and not someone else's.
     expect((await ctx.app.inject({ method: 'PUT', url: `/api/events/${ev.id}`, headers, payload: { ...ev, calendarId: cals[0]!.id } })).statusCode).toBe(400);
     expect((await ctx.app.inject({ method: 'POST', url: '/api/events', headers, payload: { ...ev, calendarId: cals[2]!.id } })).statusCode).toBe(403);
@@ -326,17 +328,19 @@ describe('provider calendars in the calendar', () => {
   });
 });
 
-describe('a change shows at once (26.12.35)', () => {
-  it('reads live after a change, and waits a moment for an event the provider does not list yet', async () => {
-    const listed: { id: string; summary: string; start: { dateTime: string }; end: { dateTime: string } }[] = [{ id: 'old', summary: 'Old', start: { dateTime: '2026-11-18T09:00:00Z' }, end: { dateTime: '2026-11-18T10:00:00Z' } }];
+describe('a change shows at once (26.12.35, 26.12.40)', () => {
+  it('shows a new, changed or deleted event at once, without waiting for the provider to list it', async () => {
+    const listed = [{ id: 'old', summary: 'Old', start: { dateTime: '2026-11-18T09:00:00Z' }, end: { dateTime: '2026-11-18T10:00:00Z' } }];
     let reads = 0;
-    let listAfter = 0;
+    let newTitle = 'New';
     const http: Http = async (url, init) => {
-      if (init.method === 'POST') return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'new' }), headers: { get: () => null } };
+      const ok = (body: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(body), headers: { get: () => null } });
+      if (init.method === 'POST') return ok({ id: 'new' });
+      if (init.method === 'PATCH' || init.method === 'DELETE') return ok({});
+      // Asked by its id, Google has it at once; its list doesn't show it yet.
+      if (/\/events\/new(\?|$)/.test(url)) return ok({ id: 'new', summary: newTitle, start: { dateTime: '2026-11-19T09:00:00Z' }, end: { dateTime: '2026-11-19T10:00:00Z' } });
       reads++;
-      // Google lists the new event only from the second read after it was made.
-      const items = listAfter && reads >= listAfter ? [...listed, { id: 'new', summary: 'New', start: { dateTime: '2026-11-19T09:00:00Z' }, end: { dateTime: '2026-11-19T10:00:00Z' } }] : listed;
-      return { ok: true, status: 200, text: async () => JSON.stringify({ items }), headers: { get: () => null } };
+      return ok({ items: listed });
     };
     const store = new Store(':memory:', new Keyring(secret).credentialKey);
     const svc = new CalendarService({ store, google: { accessToken: async () => 'tok' } as never, microsoft: {} as never, mail: {} as never, compose: {} as never, http, blockPrivateHosts: false, maxMessageBytes: 1e6 });
@@ -344,14 +348,18 @@ describe('a change shows at once (26.12.35)', () => {
     const from = Date.parse('2026-11-01T00:00:00Z');
     const to = Date.parse('2026-12-01T00:00:00Z');
     expect((await svc.events('u', cal, from, to)).map((e) => e.title)).toEqual(['Old']);
-    listAfter = reads + 2;
-    await svc.create('u', cal, { title: 'New', start: '2026-11-19T09:00:00.000Z', end: '2026-11-19T10:00:00.000Z', allDay: false, location: '', notes: '', recurrence: 'none', until: null } as never);
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    const read = svc.events('u', cal, from, to);
-    await vi.advanceTimersByTimeAsync(1000);
-    vi.useRealTimers();
-    expect((await read).map((e) => e.title)).toEqual(['Old', 'New']);
-    // Refresh pressed: read from Google again, even within the minute.
+    const fields = { title: 'New', start: '2026-11-19T09:00:00.000Z', end: '2026-11-19T10:00:00.000Z', allDay: false, location: '', notes: '', recurrence: 'none', until: null } as never;
+    await svc.create('u', cal, fields);
+    const t = Date.now();
+    expect((await svc.events('u', cal, from, to)).map((e) => e.title)).toEqual(['Old', 'New']);
+    expect(Date.now() - t).toBeLessThan(500); // nothing waited for
+    newTitle = 'New (renamed)';
+    await svc.update('u', cal, 'new', { ...(fields as object), title: 'New (renamed)' } as never, false);
+    expect((await svc.events('u', cal, from, to)).map((e) => e.title)).toEqual(['Old', 'New (renamed)']);
+    await svc.remove('u', cal, 'old');
+    expect((await svc.events('u', cal, from, to)).map((e) => e.title)).toEqual(['New (renamed)']);
+    // Refresh pressed: read from Google again (once the reads started in the background are done).
+    await new Promise((r) => setTimeout(r, 20));
     const before = reads;
     await svc.events('u', cal, from, to, true);
     expect(reads).toBe(before + 1);

@@ -22,7 +22,9 @@
 // Modified by samschultzponsys, 2026-12-14: no error over a message kept on this device while offline.
 // Modified by samschultzponsys, 2026-12-15: phones: the toolbar at the bottom, no second row of big buttons; the action wheel.
 // Modified by samschultzponsys, 2026-12-15: Summarize (AI), Assign and team notes on a message.
+// Modified by samschultzponsys, 2026-12-21: a message opened while fetched ahead is asked for as opened.
 
+import { openNow } from '../warm';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
 import { GmailLabels } from './GmailLabels';
@@ -641,6 +643,11 @@ function MessageCard({
     retry,
   });
   const d = q.data;
+  // Still being fetched ahead (on the server's background connection): asked for as opened instead (26.12.40).
+  useEffect(() => {
+    if (expanded && !remote) openNow(qcCard, msgRef);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per message opened
+  }, [expanded, remote, refKey(msgRef)]);
 
   useEffect(() => {
     if (onGone && q.error instanceof ApiError && (q.error.stale || q.error.status === 404)) onGone(q.error.stale);

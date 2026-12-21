@@ -14,6 +14,7 @@
 // Modified by samschultzponsys, 2026-12-15: today stands out: a "Today" tag, a tinted, outlined cell and column.
 // Modified by samschultzponsys, 2026-12-18: a new event starts in the calendar used last; a saved event is looked for again a little later.
 // Modified by samschultzponsys, 2026-12-16: events kept longer, shown from what's kept while a range loads, the next and previous ranges read ahead.
+// Modified by samschultzponsys, 2026-12-21: events asked again every 30 s while open, and on coming back.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Link2, MapPin, Menu, Pencil, Plus, RefreshCw, Repeat, Trash2, Video, X } from 'lucide-react';
@@ -46,7 +47,9 @@ function stepped(mode: Mode, c: Date, dir: number): Date {
 }
 
 /** A range's events: fresh for a minute, kept half an hour after the calendar closes (26.12.32). */
-const eventsQuery = (from: Date, to: Date) => ({ queryKey: ['events', from.getTime(), to.getTime()], staleTime: 60_000, gcTime: 30 * 60_000 });
+// Asked again every 30 s while the calendar is open, and on coming back to it (26.12.40), so changes
+// made in Outlook or Google show within about a minute; before, only after a few.
+const eventsQuery = (from: Date, to: Date) => ({ queryKey: ['events', from.getTime(), to.getTime()], staleTime: 30_000, gcTime: 30 * 60_000, refetchInterval: 30_000, refetchOnWindowFocus: true });
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Local calendar day as YYYY-MM-DD. */

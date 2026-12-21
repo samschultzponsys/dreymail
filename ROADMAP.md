@@ -158,6 +158,11 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Search from the index finds the start of a word in the subject, names and addresses, and the
       parts of joined-up names ("franko" finds FrankoLighting) (26.12.36); any part of the subject,
       a name or an email address, without growing the index (26.12.37).
+- [x] Faster searches on the mail server: found messages and their conversations from the copy,
+      headers read ahead for the first search; opening mail never queued behind mail fetched
+      ahead (26.12.40).
+- [x] Calendar: a change made in DreyMail shows at once (read back by id); open calendars ask
+      again every 30 s (26.12.40).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders

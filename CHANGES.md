@@ -13,6 +13,35 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.40): faster searches across mailboxes, calendar changes at once, opening mail sooner
+
+- **Faster: searches the mail server answers (folders not fully in DreyMail's copy, e.g. a big
+  All Mail).** Found messages the copy already has come from it; only the others are fetched from
+  the mail server, and those from the copy need no preview fetched either. The rest of the found
+  messages' conversations comes from the copy only: before, every searched folder and its Sent
+  were also searched on the mail server for them, after the search itself. Files:
+  `server/src/imap/mail.ts`, `server/test/searchFromCopy.test.ts`.
+- **Faster: the first search.** The subject, names and addresses of cached mail are read into
+  memory a slice at a time once you list a folder (up to 200,000 messages), so the first search
+  doesn't do it (about 1 s for 50,000 messages); reading them is also one pass now. Files:
+  `server/src/cache/store.ts`, `server/src/imap/mail.ts`, `server/test/searchIndex.test.ts`.
+- **Calendar: an event made, changed or deleted in DreyMail shows at once, for Outlook too.**
+  Outlook can take a while to list a change, so since 26.12.35 every read of a changed calendar
+  waited for it, for two minutes, and a new event was waited for up to 6 seconds. Now DreyMail
+  reads the event back by its id (answered at once) and shows it, or hides a deleted one, over what
+  it keeps; the calendar is read again in the background. Repeating events still show once the
+  provider lists them. Events are trusted for 30 seconds (was a minute), and an open calendar asks
+  again every 30 seconds and when you come back to it, so changes made in Outlook itself show
+  within about a minute (was a few). Files: `server/src/calendar/service.ts`,
+  `web/src/components/CalendarDialog.tsx`, `server/test/calendar-sync.test.ts`.
+- **Faster: opening a message after switching mailboxes or folders.** The app fetches the top of a
+  list and the messages around the open one ahead; on the server those used the same connection
+  as opening a message, so a click could wait behind them, and the list just left was still
+  being fetched. Now messages fetched ahead use the background connection, a new list's ask
+  replaces the earlier one, and a message opened while it is still being fetched ahead is asked
+  for as opened. Files: `server/src/imap/mail.ts`, `server/src/routes/api.ts`, `web/src/api.ts`,
+  `web/src/warm.ts`, `web/src/components/Reader.tsx`, `server/test/searchFromCopy.test.ts`.
+
 ## 2026-12-21 (v26.12.39): Android: always notify, and keep notifications until dismissed
 
 - **New setting, on by default: Android app: always notify, and keep notifications until I dismiss

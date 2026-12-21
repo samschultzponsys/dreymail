@@ -29,7 +29,10 @@
 // Modified by samschultzponsys, 2026-12-15: one folder list fetch at a time per mailbox even while it changes; a changed list waits 2 s at most.
 // Modified by samschultzponsys, 2026-12-16: an action counts its folder at once, so unread counts change without waiting for the whole folder list.
 // Modified by samschultzponsys, 2026-12-21: any part of a subject, name or address found from the copy.
+// Modified by samschultzponsys, 2026-12-21: searches on the mail server take found messages from the copy; their conversations from the copy only.
+// Modified by samschultzponsys, 2026-12-21: messages fetched ahead use the background connection; opening one never waits behind them.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { queryTerms } from '../cache/searchTerms.js';
 import type { SmimeInfo } from '../mail/smime.js';
 import { OpenedMemo, type OpenedMessage } from '../mail/openedMemo.js';
@@ -107,6 +110,13 @@ interface RawMessage {
 }
 
 /** Someone waiting for a message of a folder to be fetched for reading (DreyMail 14.2). */
+/**
+ * Set while a message is fetched ahead for the app (26.12.40): it goes on the background ('sync')
+ * connection, so the 'read' one stays free for the message the user opens.
+ */
+const ahead = new AsyncLocalStorage<boolean>();
+const readLane = (): Lane => (ahead.getStore() ? 'sync' : 'read');
+
 interface ReadWaiter {
   uid: number;
   known: KnownMessage | null;
@@ -626,9 +636,24 @@ export class MailService {
         const uids = (await searchWithFallback(client, searchAttempts(filter, cursor))).sort((a, b) => a - b);
         const page = uids.slice(-limit);
         if (page.length === 0) return empty;
-        range = page.join(',');
-        useUid = true;
-        exhausted = uids.length <= limit;
+        // Found messages the copy already has come from it (26.12.40): only the others are fetched
+        // from the mail server, and those from the copy need no preview fetched either.
+        const f = this.cachedFolder(userId, source.accountId, source.folder, uidValidity);
+        const known = new Map<number, FetchedItem>();
+        if (f) {
+          this.fromCache(userId, source.accountId, source.folder, undefined, ({ cache }) => {
+            for (const uid of page) {
+              const m = cache.message(f, uid);
+              if (m) known.set(uid, cachedItem(source, uidValidity, m));
+            }
+          });
+        }
+        const missing = page.filter((u) => !known.has(u));
+        const fetched = missing.length ? await client.fetchAll(missing.join(','), listFetch(client), { uid: true }) : [];
+        const items = [...known.values(), ...fetched.map((msg) => fetchedItem(source, uidValidity, msg))]
+          .filter((it) => !cursor || it.uid < cursor.beforeUid)
+          .sort((a, b) => b.uid - a.uid);
+        return { source, uidValidity, items, exhausted: uids.length <= limit, reset };
       } else {
         let top = mailbox.exists;
         if (cursor && cursor.beforeUid < mailbox.uidNext) {
@@ -655,6 +680,30 @@ export class MailService {
         .map((msg) => fetchedItem(source, uidValidity, msg));
       return { source, uidValidity, items, exhausted, reset };
     }, lane);
+  }
+
+  private readonly warming = new Set<string>();
+
+  /**
+   * Gets the user's copies ready for searching (26.12.40): their messages' subject, names and
+   * addresses read into memory a slice at a time while the app is being used, so the first search
+   * doesn't wait for that. Started by listing a folder; once per user at a time.
+   */
+  private warmSearch(userId: string) {
+    const cached = this.cached;
+    if (!cached || this.warming.has(userId)) return;
+    this.warming.add(userId);
+    const tick = () => {
+      let more = 0;
+      try {
+        more = cached.cache.warmHeads(userId, 400);
+      } catch {
+        more = 0;
+      }
+      if (more > 0) setTimeout(tick, 25).unref();
+      else setTimeout(() => this.warming.delete(userId), 60_000).unref(); // looked again a minute later at most
+    };
+    setTimeout(tick, 1000).unref();
   }
 
   /** A word search from the search index alone (see listMessages' `quick`): never asks a mail server. */
@@ -830,7 +879,7 @@ export class MailService {
    * (wherever they were sent from) and older messages in the listed folder. Best effort: the
    * listing never fails because of this. Drafts are not threaded.
    */
-  private async relatedItems(userId: string, picked: FetchedItem[]): Promise<FetchedItem[]> {
+  private async relatedItems(userId: string, picked: FetchedItem[], copyOnly = false): Promise<FetchedItem[]> {
     const bySource = new Map<string, FetchedItem[]>();
     for (const it of picked) {
       const k = sourceKey(it.source);
@@ -864,7 +913,7 @@ export class MailService {
             // moment, and the list then comes again from it, whole conversations included (DreyMail 14.3).
             if (f === folder && this.cached?.sync.isFilling(userId, accountId, f)) continue;
             const source = { accountId, folder: f };
-            const items = await this.findRelated(userId, source, [...terms.values()]).catch(() => [] as FetchedItem[]);
+            const items = await this.findRelated(userId, source, [...terms.values()], copyOnly).catch(() => [] as FetchedItem[]);
             for (const it of items) {
               const k = `${sourceKey(source)}\u0000${it.uid}`;
               if (!listed.has(k)) out.set(k, it);
@@ -933,11 +982,14 @@ export class MailService {
   }
 
   /** Messages of a folder matching conversation terms: from the cache if it has the folder, else by IMAP search. */
-  private async findRelated(userId: string, source: ListSource, terms: LookupTerm[]): Promise<FetchedItem[]> {
+  private async findRelated(userId: string, source: ListSource, terms: LookupTerm[], copyOnly = false): Promise<FetchedItem[]> {
     const fromCache = this.fromCache(userId, source.accountId, source.folder, null, ({ cache, sync }) => {
       const f = sync.ready(userId, source.accountId, source.folder);
       return f ? cache.related(f, terms, MAX_RELATED).map((m) => cachedItem(source, f.uidValidity, m)) : null;
     });
+    // A search's results (26.12.40): the rest of their conversations from the copy only. Asking the
+    // mail server too meant a header search of every searched folder and its Sent, after the search.
+    if (!fromCache && copyOnly) return [];
     return fromCache ?? this.findByTerms(userId, source, terms);
   }
 
@@ -999,6 +1051,7 @@ export class MailService {
     const from: string[] = [];
     const errors: MessageListResponse['errors'] = [];
     if (opts.quick) return this.quickSearch(userId, sources, previous, limit, filter);
+    if (!needsSearch(filter)) this.warmSearch(userId);
     await this.prepareCached(userId, sources, filter, !!opts.fresh);
     const current = indexable(filter) ? await this.unchangedFolders(userId, sources) : new Set<string>();
     step('prepare');
@@ -1060,7 +1113,7 @@ export class MailService {
       const k = sourceKey(s);
       if (!cursor[k] && previous[k]) cursor[k] = previous[k];
     }
-    const related = await this.relatedItems(userId, picked);
+    const related = await this.relatedItems(userId, picked, needsSearch(filter));
     step('related');
     const snippets = await this.snippets(userId, [...picked, ...related]);
     step('snippets');
@@ -1137,7 +1190,8 @@ export class MailService {
    * conversation opening, several at once) go together in the next IMAP command (DreyMail 14.2).
    */
   private fetchRawLive(userId: string, ref: MessageRef, maxBytes: number, known: KnownMessage | null = null): Promise<RawMessage> {
-    const key = `${userId}\u0000${ref.accountId}\u0000${ref.folder}\u0000${ref.uidValidity}`;
+    const lane = readLane();
+    const key = `${userId}\u0000${ref.accountId}\u0000${ref.folder}\u0000${ref.uidValidity}\u0000${lane}`;
     let queue = this.reads.get(key);
     if (!queue) this.reads.set(key, (queue = { waiting: [], running: false }));
     const q = queue;
@@ -1146,15 +1200,15 @@ export class MailService {
       if (q.running) return;
       q.running = true;
       // Requests of this same moment (one page of a conversation) join the first command too.
-      setImmediate(() => void this.drainReads(userId, ref, key, q));
+      setImmediate(() => void this.drainReads(userId, ref, key, q, lane));
     });
   }
 
-  private async drainReads(userId: string, ref: MessageRef, key: string, q: ReadQueue) {
+  private async drainReads(userId: string, ref: MessageRef, key: string, q: ReadQueue, lane: Lane) {
     while (q.waiting.length) {
       const batch = q.waiting.splice(0, READ_BATCH);
       try {
-        await this.readBatch(userId, ref, batch);
+        await this.readBatch(userId, ref, batch, lane);
       } catch (err) {
         for (const w of batch) w.reject(err);
       }
@@ -1164,7 +1218,7 @@ export class MailService {
   }
 
   /** One folder's waiting messages: sizes where unknown, then the messages, each handed over as it arrives. */
-  private async readBatch(userId: string, ref: MessageRef, batch: ReadWaiter[]) {
+  private async readBatch(userId: string, ref: MessageRef, batch: ReadWaiter[], lane: Lane) {
     await this.pool.withMailbox(userId, ref.accountId, ref.folder, async (client, mailbox) => {
       this.checkValidity(mailbox, ref);
       const sizes = new Map<number, number>();
@@ -1203,7 +1257,7 @@ export class MailService {
         }
       }
       for (const waiters of byUid.values()) for (const w of waiters) w.reject(new MessageGoneError('Message not found'));
-    }, 'read');
+    }, lane);
   }
 
   /**
@@ -1231,6 +1285,11 @@ export class MailService {
     }
     if (!byFolder.size || sync.budgetOf(userId, [...byFolder.values()][0]!.ref.accountId) <= 0) return;
     for (const { ref, uids } of byFolder.values()) await sync.fetchBodies(userId, ref.accountId, ref.folder, uids, 'sync');
+  }
+
+  /** Runs `fn` as a message fetched ahead (see `ahead`): on the background connection. */
+  ahead<T>(fn: () => Promise<T>): Promise<T> {
+    return ahead.run(true, fn);
   }
 
   async getMessage(
@@ -1338,7 +1397,7 @@ export class MailService {
       const meta = await client.fetchOne(String(ref.uid), { uid: true, flags: true, internalDate: true }, { uid: true });
       if (!meta) throw new MessageGoneError('Message not found');
       return { flags: meta.flags ?? new Set(), internalDate: toDate(meta.internalDate) };
-    }, 'read');
+    }, readLane());
   }
 
   async getAttachment(userId: string, ref: MessageRef, index: number, maxBytes: number) {
