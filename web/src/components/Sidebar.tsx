@@ -35,7 +35,9 @@
 // Modified by samschultzponsys, 2026-11-24: the server's version is checked every 5 minutes and on focus (13.8).
 // Modified by samschultzponsys, 2026-12-15: Files (attachments) and Assigned page buttons.
 // Modified by samschultzponsys, 2026-12-18: the folder bar is at least 280 px wide (and starts there); the page buttons show icons only when their names don't fit.
+// Modified by samschultzponsys, 2026-12-21: a folder's list asked for ahead while pointed at or pressed.
 
+import { usePrefetchList } from '../hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlarmClock,
@@ -176,6 +178,7 @@ interface Props {
 }
 
 export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, onMailboxSearch, onPin, groups = [], accounts, showUnified, userFullName, userAvatar, footerIdentity = 'both', folders, sel, onSelect, onCompose, onAccounts, onSettings, onLogout, userLabel, onCloseNav, searches, activeSearch, onSearch, onDeleteSearch, onAssistant, onEditAccount, onReorder, onEditGroup, onNewGroup, scheduledCount = 0, onScheduled, onCalendar, belowCompose, collapsedFolders = {}, onToggleFolder, calendarActive = false, pageActive = null, onPage, showAssigned = false }: Props) {
+  const ahead = usePrefetchList();
   // Server version (bottom left) and, for administrators, whether a newer image is out.
   // Checked often (DreyMail 13.8): every 5 minutes, on coming back to the window, and on reconnecting.
   const version = useQuery({ queryKey: ['version'], queryFn: api.version, staleTime: 60_000, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true });
@@ -506,6 +509,7 @@ export function Sidebar({ onResize, topFolders = [], onTopFolder, globalSearch, 
                                   disabled={!f.selectable}
                                   style={{ paddingLeft: rail ? undefined : 8 + foldRoom + depth * 14, opacity: f.selectable ? 1 : 0.6 }}
                                   onClick={() => onSelect({ accountId: acc.id, folder: f.path })}
+                                  {...(f.selectable && !active ? ahead({ accountId: acc.id, folder: f.path }) : {})}
                                   title={f.path}
                                 >
                                   {f.specialUse ? SPECIAL_ICON[f.specialUse] : <Folder size={16} />}

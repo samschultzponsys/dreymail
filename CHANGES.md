@@ -13,6 +13,20 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.41): compressed answers; a folder's list asked for ahead
+
+- **Faster: the server's answers are compressed.** Message lists, messages, folder lists and
+  search results are JSON, and went out uncompressed (only the web app's own files were
+  compressed); on a phone or a slow link that was much of the wait. Now JSON and text answers of
+  1 KB or more go out with brotli (quality 4, quick) or gzip, whichever the browser accepts,
+  typically a fifth of the size or less. Compressed by zlib off the main thread; nothing new to
+  install. Files: `server/src/net/compress.ts` (new), `server/src/app.ts`,
+  `server/test/compress.test.ts` (new), `README.md`.
+- **Faster: switching folders.** Resting the pointer on a folder in the sidebar (a moment, not
+  passing over it), or pressing it with a finger or the mouse, already asks for its list, so it is
+  often there by the time the click lands. Files: `web/src/hooks.ts`,
+  `web/src/components/Sidebar.tsx`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-21 (v26.12.40): faster searches across mailboxes, calendar changes at once, opening mail sooner
 
 - **Faster: searches the mail server answers (folders not fully in DreyMail's copy, e.g. a big

@@ -16,11 +16,12 @@
 // Modified by samschultzponsys, 2026-12-14: the list kept on this device is saved from the app's cache (listSnapshot.ts).
 // Modified by samschultzponsys, 2026-12-14: the app opens with who was signed in, and the lists kept on this device, while the server can't be reached.
 // Modified by samschultzponsys, 2026-12-15: a changed mailbox refreshes only the lists and folders that show it.
+// Modified by samschultzponsys, 2026-12-21: a folder's list asked for ahead from the sidebar (prefetchList).
 // Modified by samschultzponsys, 2026-12-21: presence names this browser's push subscription (only its own notification skipped).
 // Modified by samschultzponsys, 2026-12-21: presence needs recent use and is said again every 30 s (phone notifications weren't skipped for good).
 
-import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AccountFolders, ClientEvent, MessageAction, MessageRef, Preferences, ServerEvent } from '../../shared/types';
 import { api, type MailboxSel } from './api';
 import { desktopBridge } from './desktop';
@@ -116,6 +117,47 @@ export function useMessages(sel: MailboxSel, q: string, unread: boolean, enabled
     // INBOX changes arrive via IDLE; this also catches changes in other folders.
     refetchInterval: 120_000,
   });
+}
+
+/**
+ * A folder's list asked for ahead (26.12.41): while the pointer rests on it in the sidebar, or as a
+ * finger or button goes down on it, so the list is often there by the time the click lands. The
+ * same query useMessages runs for the folder (no search, all mail); nothing if it is fresh already.
+ */
+export function prefetchList(qc: QueryClient, sel: MailboxSel) {
+  const queryKey = ['messages', sel.accountId, sel.accountId ? sel.folder : '', '', false, ''] as const;
+  const state = qc.getQueryState(queryKey);
+  if (state && (state.fetchStatus === 'fetching' || (state.data && Date.now() - state.dataUpdatedAt < 20_000))) return;
+  void qc
+    .prefetchInfiniteQuery({
+      queryKey,
+      queryFn: () => fetchMessageList(qc, () => api.messages(sel, null, '', false, '', false)),
+      initialPageParam: null as string | null,
+      staleTime: 20_000,
+    })
+    .catch(() => undefined);
+}
+
+/** Handlers for a sidebar entry that ask for its list ahead (see prefetchList). */
+export function usePrefetchList() {
+  const qc = useQueryClient();
+  const timer = useRef<number | null>(null);
+  return useCallback(
+    (sel: MailboxSel) => ({
+      onPointerEnter: (e: ReactPointerEvent) => {
+        if (e.pointerType !== 'mouse') return;
+        if (timer.current) window.clearTimeout(timer.current);
+        // Resting on it, not passing over on the way elsewhere.
+        timer.current = window.setTimeout(() => prefetchList(qc, sel), 120);
+      },
+      onPointerLeave: () => {
+        if (timer.current) window.clearTimeout(timer.current);
+        timer.current = null;
+      },
+      onPointerDown: () => prefetchList(qc, sel),
+    }),
+    [qc],
+  );
 }
 
 /**

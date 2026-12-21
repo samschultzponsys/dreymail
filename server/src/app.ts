@@ -41,8 +41,10 @@
 // Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort, going on after a restart.
 // Modified by samschultzponsys, 2026-12-16: background jobs for requests that take a while.
 // Modified by samschultzponsys, 2026-12-21: notifications skipped only on the device in use.
+// Modified by samschultzponsys, 2026-12-21: API answers compressed (brotli or gzip).
 
 import { createHash } from 'node:crypto';
+import { compressAnswer } from './net/compress.js';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -541,14 +543,14 @@ export async function buildApp(
   });
   const indexFile = path.join(config.webDir, 'index.html');
   const appCsp = cspFor(fs.existsSync(indexFile) ? fs.readFileSync(indexFile, 'utf8') : null);
-  app.addHook('onSend', async (_req, reply, payload) => {
+  app.addHook('onSend', async (req, reply, payload) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'no-referrer');
     reply.header('x-frame-options', 'DENY');
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=(), interest-cohort=()');
     reply.header('cross-origin-opener-policy', 'same-origin');
     if (!reply.hasHeader('content-security-policy')) reply.header('content-security-policy', appCsp);
-    return payload;
+    return compressAnswer(req.headers['accept-encoding'], reply, payload);
   });
 
   app.get('/healthz', async () => ({ ok: true }));

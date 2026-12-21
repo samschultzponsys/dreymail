@@ -163,6 +163,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       ahead (26.12.40).
 - [x] Calendar: a change made in DreyMail shows at once (read back by id); open calendars ask
       again every 30 s (26.12.40).
+- [x] API answers compressed (brotli/gzip); a folder's list asked for ahead when pointed at or
+      pressed in the sidebar (26.12.41).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders
