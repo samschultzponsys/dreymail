@@ -13,6 +13,26 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.36): search finds the start of a name; phone notifications not held back
+
+- **Fix: searching for the start of a sender's name found nothing.** A folder whose copy is complete
+  is searched from DreyMail's word index, which matched whole words only, so "franko" missed mail
+  from FrankoLighting (the mail server's own search, used for other folders, matched it). Now the
+  subject, names and addresses also index the starts of their words (3 to 16 letters) and the parts
+  of joined-up names ("FrankoLighting" → "franko", "lighting"). Mail cached before is filled in in
+  the background, a batch at a time; until that is done searches ask the mail servers, as before.
+  Message content is still matched by whole words. Files: `server/src/cache/searchTerms.ts`,
+  `server/src/cache/store.ts`, `server/src/imap/mail.ts`, `server/src/app.ts`,
+  `server/test/searchIndex.test.ts`, `README.md`, `ROADMAP.md`.
+- **Fix: no phone notifications while a DreyMail window was left open elsewhere.** Notifications are
+  skipped while you are in front of the app, and a page said so only when it gained or lost focus or
+  visibility. A desktop window left focused on a computer nobody was at (a locked screen often
+  doesn't blur it), or an app put away without the page noticing, kept every phone notification
+  away until it next lost focus. Now a page counts as in front of you only when it was used in the
+  last two minutes, says so again every 30 seconds, and the server forgets it after 75 seconds
+  without hearing it. Files: `server/src/routes/ws.ts`, `web/src/hooks.ts`,
+  `server/test/push.test.ts`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-18 (v26.12.35): a new Google or Outlook event shows right away
 
 - **A new event in a Google or Outlook calendar shows in DreyMail right away.** Outlook (and

@@ -3,6 +3,7 @@
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
 // Modified by samschultzponsys, 2026-11-13: desktop-app sessions ask for new-mail notifications.
 // Modified by samschultzponsys, 2026-11-24: the hello carries the server's version (open pages notice an update).
+// Modified by samschultzponsys, 2026-12-21: being in front of the app expires unless the page keeps saying so.
 
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
@@ -48,6 +49,9 @@ export function isWsOriginAllowed(
   );
 }
 
+/** Whether a presence report made at `at` still counts (see PRESENCE_TTL_MS). */
+export const isFresh = (at: number | undefined, now = Date.now()) => at !== undefined && now - at < PRESENCE_TTL_MS;
+
 /** Parses a message from the browser; anything unexpected is ignored. */
 export function parseClientEvent(data: unknown): ClientEvent | null {
   try {
@@ -60,6 +64,14 @@ export function parseClientEvent(data: unknown): ClientEvent | null {
   }
   return null;
 }
+
+/**
+ * How long a page's "I'm in front of the user" lasts (26.12.36). The page says it again every 30
+ * seconds while someone is using it; a window left focused on a locked or unattended computer, or
+ * an Android app put away without the page noticing, stops saying it, and phone notifications come
+ * through again after this long. Before, one report lasted until the page sent another.
+ */
+export const PRESENCE_TTL_MS = 75_000;
 
 export interface LiveSessions {
   /** True if any of the user's browser sessions is visible and focused right now. */
@@ -80,7 +92,8 @@ export async function registerWebSocket(
   pool: ImapPool,
 ): Promise<LiveSessions> {
   const sockets = new Map<string, Set<WebSocket>>();
-  const active = new WeakSet<WebSocket>();
+  /** When each socket last said it is in front of the user. */
+  const active = new WeakMap<WebSocket, number>();
   const notifying = new WeakSet<WebSocket>();
 
   pool.onEvent = (userId: string, event: ServerEvent) => {
@@ -116,7 +129,7 @@ export async function registerWebSocket(
     });
     socket.on('message', (data) => {
       const ev = parseClientEvent(data);
-      if (ev?.active) active.add(socket);
+      if (ev?.active) active.set(socket, Date.now());
       else if (ev) active.delete(socket);
       // Desktop app: report new mail to it, once per socket.
       if (ev?.notifications && !notifying.has(socket)) {
@@ -127,6 +140,6 @@ export async function registerWebSocket(
   });
 
   return {
-    isUserActive: (userId) => [...(sockets.get(userId) ?? [])].some((ws) => ws.readyState === ws.OPEN && active.has(ws)),
+    isUserActive: (userId) => [...(sockets.get(userId) ?? [])].some((ws) => ws.readyState === ws.OPEN && isFresh(active.get(ws))),
   };
 }

@@ -8,10 +8,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { MessageSummary } from '../../shared/types.js';
 import { cacheShares } from '../src/cacheBudget.js';
-import { queryTerms, stem, termsOf } from '../src/cache/searchTerms.js';
+import { headerTerms, queryGroups, queryTerms, stem, termsOf } from '../src/cache/searchTerms.js';
 import { MailCache, type CachedFolder } from '../src/cache/store.js';
 import { CacheSync } from '../src/cache/sync.js';
 import { Keyring } from '../src/crypto.js';
@@ -89,6 +90,64 @@ describe('the index in the cache', () => {
       // Nothing readable in the file: not the words, not the subjects.
       const bytes = fs.readFileSync(file).toString('latin1') + (fs.existsSync(`${file}-wal`) ? fs.readFileSync(`${file}-wal`).toString('latin1') : '');
       for (const w of ['thermal', 'printer', 'adjustments', 'Feenker']) expect(bytes).not.toContain(w);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the start of a word in the headers (26.12.36)', () => {
+  it('makes terms for the starts of words and the parts of joined-up names', () => {
+    const t = headerTerms('FrankoLighting orders@frankolighting.com');
+    for (const x of ['>fra', '>franko', '>frankolightin', '>lig', '>lightin', 'franko', 'light']) expect(t.has(x)).toBe(true);
+    expect(t.has('>fr')).toBe(false); // too short to search on its own
+    expect(queryGroups('Franko order')).toEqual([['franko', '>franko'], ['order', '>order']]);
+    expect(queryGroups('a 7 thermalprinterpaperrolls')).toEqual([['7'], ['thermalprinterpaperroll']]);
+  });
+
+  function franko(file: string, k: ReturnType<typeof keys>) {
+    const cache = new MailCache(file, k);
+    const f = cache.resetFolder('u1', 'a1', 'INBOX', 'inbox', '7');
+    cache.updateFolder(f, { lowUid: 1, uidNext: 3, complete: true, syncedAt: Date.now() });
+    const s1 = { ...summary(f, 1, 'Your FrankoLighting Order Confirmation (#1616)'), from: [{ name: 'FrankoLighting', address: 'orders@frankolighting.com' }] };
+    const s2 = summary(f, 2, 'Lunch on Friday');
+    cache.putMessages(f, [s1, s2].map((s) => ({ summary: s, sortTime: Date.parse(s.date), internalDate: s.date })));
+    return { cache, f };
+  }
+
+  it('finds "franko" in FrankoLighting, and "lighting" too', () => {
+    const { cache, f } = franko(':memory:', keys());
+    expect(cache.search(f, queryGroups('franko'), null, 10).map((m) => m.summary.uid)).toEqual([1]);
+    expect(cache.search(f, queryGroups('lighting'), null, 10).map((m) => m.summary.uid)).toEqual([1]);
+    expect(cache.search(f, queryGroups('frankolighting confirm'), null, 10).map((m) => m.summary.uid)).toEqual([1]);
+    expect(cache.search(f, queryGroups('lun'), null, 10).map((m) => m.summary.uid)).toEqual([2]);
+    expect(cache.search(f, queryGroups('franko lunch'), null, 10)).toHaveLength(0);
+    expect(cache.headerTermsReady()).toBe(true);
+  });
+
+  it('fills the new terms in for mail cached before, and reports when it is done', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-heads-'));
+    try {
+      const file = path.join(dir, 'cache.db');
+      const k = keys();
+      franko(file, k).cache.close();
+      // As a cache from before 26.12.36: only whole-word terms.
+      const db = new DatabaseSync(file);
+      db.exec("DELETE FROM meta WHERE key = 'header_terms'; DELETE FROM terms;");
+      db.close();
+      const cache = new MailCache(file, k);
+      const f = cache.folder('u1', 'a1', 'INBOX')!;
+      expect(cache.headerTermsReady()).toBe(false);
+      expect(cache.search(f, queryGroups('franko'), null, 10)).toHaveLength(0);
+      expect(cache.backfillHeaderTerms(1)).toBe(false);
+      expect(cache.backfillHeaderTerms(1)).toBe(false);
+      expect(cache.backfillHeaderTerms(1)).toBe(true);
+      expect(cache.headerTermsReady()).toBe(true);
+      expect(cache.search(f, queryGroups('franko'), null, 10).map((m) => m.summary.uid)).toEqual([1]);
+      cache.close();
+      const again = new MailCache(file, k);
+      expect(again.headerTermsReady()).toBe(true);
+      again.close();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

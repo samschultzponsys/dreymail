@@ -11,7 +11,7 @@ import { DEFAULT_PREFERENCES, MAX_PUSH_SUBSCRIPTIONS, Store } from '../src/db.js
 import { buildNotification, type NewMail } from '../src/push/notify.js';
 import { PushService, PushSubscriptionError, validateSubscription } from '../src/push/service.js';
 import type { PushRequest } from '../src/push/webpush.js';
-import { parseClientEvent } from '../src/routes/ws.js';
+import { isFresh, parseClientEvent, PRESENCE_TTL_MS } from '../src/routes/ws.js';
 
 const account = { id: 'acc1', name: 'Work' };
 const mail = (uid: number, from: string, subject: string): NewMail => ({
@@ -402,6 +402,13 @@ describe('presence messages from the browser', () => {
     expect(parseClientEvent('{"type":"presence","active":"yes"}')).toBeNull();
     expect(parseClientEvent('{"type":"other"}')).toBeNull();
     expect(parseClientEvent('not json')).toBeNull();
+  });
+
+  it('counts being in front of the app only while the page keeps saying so (26.12.36)', () => {
+    const now = 1_000_000;
+    expect(isFresh(undefined, now)).toBe(false);
+    expect(isFresh(now - 30_000, now)).toBe(true);
+    expect(isFresh(now - PRESENCE_TTL_MS, now)).toBe(false);
     expect(parseClientEvent('null')).toBeNull();
   });
 });

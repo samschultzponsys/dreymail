@@ -40,6 +40,7 @@
 // Modified by samschultzponsys, 2026-12-15: asking your mail, digests, invoices, templates, teams on a shared mailbox; remind me if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort, going on after a restart.
 // Modified by samschultzponsys, 2026-12-16: background jobs for requests that take a while.
+// Modified by samschultzponsys, 2026-12-21: header search terms filled in for mail cached before 26.12.36.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -254,8 +255,21 @@ export async function buildApp(
     loopDelay.reset();
   }, 60_000);
   loopCheck.unref();
+  // Mail cached before 26.12.36 gets its header search terms (starts of words), a batch at a time.
+  const headerBackfill = cache
+    ? setInterval(() => {
+        try {
+          if (cache.backfillHeaderTerms(500)) clearInterval(headerBackfill!);
+        } catch (err) {
+          cacheLog('filling in header search terms failed', { error: (err as Error).message });
+          clearInterval(headerBackfill!);
+        }
+      }, 200)
+    : null;
+  headerBackfill?.unref();
   app.addHook('onClose', async () => {
     clearInterval(loopCheck);
+    if (headerBackfill) clearInterval(headerBackfill);
     loopDelay.disable();
   });
 

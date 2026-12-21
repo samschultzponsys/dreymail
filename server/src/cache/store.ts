@@ -9,6 +9,7 @@
 // Modified by samschultzponsys, 2026-11-24: space per account remembered a little while; arrival times for keeping the newest content.
 // Modified by samschultzponsys, 2026-11-25: message sizes, for fetching in batches of bounded size.
 // Modified by samschultzponsys, 2026-11-27: messages DreyMail moved or deleted also lower the folder's message count.
+// Modified by samschultzponsys, 2026-12-21: headers searchable by the start of a word or part of a joined-up name; existing copies filled in.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { MessageSummary } from '../../../shared/types.js';
 import { decryptBytes, encryptBytes } from '../crypto.js';
 import { matchesTerm, type LookupField, type LookupTerm } from '../imap/related.js';
-import { MAX_BODY_TERMS, termsOf } from './searchTerms.js';
+import { headerTerms, MAX_BODY_TERMS, termsOf } from './searchTerms.js';
 
 /**
  * Local copies of the newest messages of each folder (INBOX and Sent, and since DreyMail 8.1 a
@@ -38,6 +39,12 @@ import { MAX_BODY_TERMS, termsOf } from './searchTerms.js';
 // 2 (DreyMail): summaries carry the automatic inbox tab.
 // 3 (DreyMail 12.3): the search index (terms) and each message's indexing state.
 const SCHEMA_VERSION = '3';
+/**
+ * Version of the header terms (26.12.36: starts of words, parts of joined-up names). A cache made
+ * before has them filled in for its messages in the background (backfillHeaderTerms); until then
+ * searches ask the mail servers.
+ */
+const HEADER_TERMS = '2';
 
 /** Each mailbox's folder list with unread counts (DreyMail), so the sidebar shows at once. */
 const FOLDER_LISTS = `CREATE TABLE IF NOT EXISTS folder_lists (
@@ -225,8 +232,16 @@ function chunks<T>(list: T[], size = CHUNK): T[][] {
   return out;
 }
 
+/** The headers that are searchable by the start of a word (26.12.36): subject, names and addresses. */
+function headerText(s: Pick<MessageSummary, 'subject' | 'from' | 'to'>): string {
+  const people = [...(Array.isArray(s.from) ? s.from : []), ...(Array.isArray(s.to) ? s.to.slice(0, 10) : [])];
+  return [s.subject ?? '', ...people.flatMap((a) => [a?.name ?? '', a?.address ?? ''])].join(' ');
+}
+
 export class MailCache {
   private db!: DatabaseSync;
+  /** Every cached message has the current header terms (see HEADER_TERMS). */
+  private headerTermsDone = true;
 
   constructor(
     private readonly file: string,
@@ -256,6 +271,7 @@ export class MailCache {
       : new Map<string, string>();
     if (meta.get('schema') === SCHEMA_VERSION && meta.get('key') === this.keyCheck()) {
       this.db.exec(FOLDER_LISTS); // added later; created in place so cached mail is kept
+      this.headerTermsDone = meta.get('header_terms') === HEADER_TERMS;
       return;
     }
     // Another format or another secret key (nothing in here could be decrypted): start empty.
@@ -271,8 +287,9 @@ export class MailCache {
       for (const t of tables) this.db.exec(`DROP TABLE IF EXISTS "${t.name.replace(/"/g, '""')}"`);
       this.db.exec(SCHEMA);
       this.db.exec(FOLDER_LISTS);
-      this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?), (?, ?)').run('schema', SCHEMA_VERSION, 'key', this.keyCheck());
+      this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?), (?, ?), (?, ?)').run('schema', SCHEMA_VERSION, 'key', this.keyCheck(), 'header_terms', HEADER_TERMS);
       this.db.exec('COMMIT');
+      this.headerTermsDone = true;
     } catch (err) {
       this.db.exec('ROLLBACK');
       throw err;
@@ -469,6 +486,7 @@ export class MailCache {
         const people = [...(Array.isArray(s.from) ? s.from : []), ...(Array.isArray(s.to) ? s.to : [])];
         const head = [s.subject ?? '', ...people.flatMap((a) => [a?.name ?? '', a?.address ?? '']), s.snippet ?? ''].join(' ');
         for (const t of termsOf(head)) term.run(f.id, this.termHash(f, t), s.uid);
+        for (const t of headerTerms(headerText(s))) term.run(f.id, this.termHash(f, t), s.uid);
         if (s.messageId) key.run(f.id, s.uid, this.threadHash(f, 'message-id', s.messageId));
         if (s.inReplyTo) key.run(f.id, s.uid, this.threadHash(f, 'in-reply-to', s.inReplyTo));
         for (const r of s.references) key.run(f.id, s.uid, this.threadHash(f, 'references', r));
@@ -764,17 +782,73 @@ export class MailCache {
    * Cached messages that have every term, newest first (below `beforeUid`), as a list page would
    * return them. Only meaningful when the folder is all cached and indexed (see MailService).
    */
-  search(f: CachedFolder, terms: string[], beforeUid: number | null, limit: number, unreadOnly = false): CachedMessage[] {
+  search(f: CachedFolder, terms: (string | readonly string[])[], beforeUid: number | null, limit: number, unreadOnly = false): CachedMessage[] {
     if (!terms.length) return [];
-    const sub = terms.map(() => 'SELECT uid FROM terms WHERE folder_id = ? AND term = ?').join(' INTERSECT ');
+    // Each entry: a term, or terms of which any one will do (queryGroups).
+    const groups = terms.map((t) => (typeof t === 'string' ? [t] : [...t])).filter((g) => g.length > 0);
+    if (!groups.length) return [];
+    const sub = groups.map((g) => `SELECT uid FROM terms WHERE folder_id = ? AND term IN (${g.map(() => '?').join(', ')})`).join(' INTERSECT ');
     const rows = this.db
       .prepare(
         `SELECT uid, sort_time, flags, size, data FROM messages
          WHERE folder_id = ? AND uid < ? AND uid >= ? ${unreadOnly ? `AND (flags & ${SEEN}) = 0` : ''} AND uid IN (${sub})
          ORDER BY uid DESC LIMIT ?`,
       )
-      .all(f.id, beforeUid ?? Number.MAX_SAFE_INTEGER, f.lowUid, ...terms.flatMap((t) => [f.id, this.termHash(f, t)]), limit) as unknown as MessageRow[];
+      .all(f.id, beforeUid ?? Number.MAX_SAFE_INTEGER, f.lowUid, ...groups.flatMap((g) => [f.id, ...g.map((t) => this.termHash(f, t))]), limit) as unknown as MessageRow[];
     return rows.map((r) => this.decode(f, r));
+  }
+
+  /** Whether every cached message has the current header terms (searches can be answered from the index). */
+  headerTermsReady(): boolean {
+    return this.headerTermsDone;
+  }
+
+  /**
+   * Adds the current header terms to up to `batch` messages cached before they existed (26.12.36),
+   * in order of folder and UID. Returns true once every message has them. A message that can't be
+   * read is skipped (it is fetched again when its folder is next synced).
+   */
+  backfillHeaderTerms(batch = 500): boolean {
+    if (this.headerTermsDone) return true;
+    const at = (this.db.prepare("SELECT value FROM meta WHERE key = 'header_terms_at'").get() as { value: string } | undefined)?.value ?? '0:0';
+    const [fid, fuid] = at.split(':').map(Number) as [number, number];
+    const rows = this.db
+      .prepare('SELECT folder_id, uid, sort_time, flags, size, data FROM messages WHERE (folder_id, uid) > (?, ?) ORDER BY folder_id, uid LIMIT ?')
+      .all(fid, fuid, batch) as unknown as (MessageRow & { folder_id: number })[];
+    const setMeta = this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    if (!rows.length) {
+      this.tx(() => {
+        setMeta.run('header_terms', HEADER_TERMS);
+        this.db.prepare("DELETE FROM meta WHERE key = 'header_terms_at'").run();
+      });
+      this.headerTermsDone = true;
+      return true;
+    }
+    const folders = new Map<number, CachedFolder | null>();
+    const folderOf = (id: number) => {
+      if (!folders.has(id)) {
+        const r = this.db.prepare('SELECT * FROM folders WHERE id = ?').get(id) as FolderRow | undefined;
+        folders.set(id, r ? toFolder(r) : null);
+      }
+      return folders.get(id)!;
+    };
+    const term = this.db.prepare('INSERT OR IGNORE INTO terms (folder_id, term, uid) VALUES (?, ?, ?)');
+    this.tx(() => {
+      for (const r of rows) {
+        const f = folderOf(r.folder_id);
+        if (!f) continue;
+        let m: CachedMessage;
+        try {
+          m = this.decode(f, r);
+        } catch {
+          continue;
+        }
+        for (const t of headerTerms(headerText(m.summary))) term.run(f.id, this.termHash(f, t), r.uid);
+      }
+      const last = rows[rows.length - 1]!;
+      setMeta.run('header_terms_at', `${last.folder_id}:${last.uid}`);
+    });
+    return false;
   }
 
   /** Space an account takes (bytes): message summaries, stored content, and the index (estimated). */

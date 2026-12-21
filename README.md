@@ -151,7 +151,8 @@
      Modified by samschultzponsys, 2026-12-16: v26.12.32 (AI work in background jobs, no more disconnects; the calendar kept; people you invite often).
      Modified by samschultzponsys, 2026-12-18: v26.12.33 (the Teams meeting option shows for new events in any calendar).
      Modified by samschultzponsys, 2026-12-18: v26.12.34 (Teams for every Outlook work calendar; the folder bar's buttons fit).
-     Modified by samschultzponsys, 2026-12-18: v26.12.35 (a new Google or Outlook event shows right away). -->
+     Modified by samschultzponsys, 2026-12-18: v26.12.35 (a new Google or Outlook event shows right away).
+     Modified by samschultzponsys, 2026-12-21: v26.12.36 (search finds the start of a sender's name; phone notifications not held back by an unattended window). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -163,7 +164,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.35**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.36**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1267,8 +1268,9 @@ What you get:
 
 - One notification per new **unread** message in any account's INBOX (several messages that
   arrive together are summarised in one). Tapping it opens the message.
-- Nothing while the app is open and focused on any of your devices, since the list updates live
-  anyway.
+- Nothing while you are using the app on any of your devices (open, focused and used in the last
+  two minutes), since the list updates live anyway. A window left open and focused on a computer
+  nobody is at doesn't hold back the phone's notifications: after about a minute they come again.
 - Users choose whether notifications show **sender and subject**, **sender, subject and the start
   of the message** (up to about 1,000 characters of its text with its paragraphs, fetched when it
   arrives; expand the notification to read it), or only "New message" and the account name (Settings → This device, in the browser and the Android app). The payload is end-to-end encrypted to the device (RFC 8291), but it does pass
@@ -1485,7 +1487,9 @@ message count tells), is answered from the index at once; other folders are sear
 server as before, and changed ones are brought up to date in the background. Settings → Search
 and storage shows how many folders of each mailbox are searched instantly. Every word search
 first shows what the index finds, at once (newest mail is indexed first), with "still searching
-all your mail" until the full search's results replace it. Searches match whole words, with simple English endings ("printer" finds "printers").
+all your mail" until the full search's results replace it. Searches match whole words, with simple English endings ("printer" finds "printers"). In the
+subject, names and addresses the start of a word is enough, and so is a part of a joined-up name:
+"franko" and "lighting" both find mail from FrankoLighting.
 
 **Space.** Each user has `DREYMAIL_CACHE_USER_MB` (4096 by default; Settings → Server) for their
 copy, index and stored messages, split across their mailboxes evenly, or by the shares they choose

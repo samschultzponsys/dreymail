@@ -155,6 +155,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] "Add a mailbox to get started" screen (2.5).
 
 ### Providers and mail
+- [x] Search from the index finds the start of a word in the subject, names and addresses, and the
+      parts of joined-up names ("franko" finds FrankoLighting); older copies filled in (26.12.36).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders
@@ -232,6 +234,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       preview are part of the AI assistant (Test this rule, 3.1).
 
 ### Apps and notifications
+- [x] Phone notifications aren't held back all day by a DreyMail window left focused on an
+      unattended or locked computer: being in front of the app needs recent use and expires (26.12.36).
 - [x] Android: optional conversation notifications with the mailbox's icon on the left, above
       other apps (11.4); the icon on each side chosen: mailbox, group, color (11.5).
 - [x] Android Back stays within the mailbox you are in; at an inbox it leaves the app (11.6).

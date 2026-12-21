@@ -16,6 +16,7 @@
 // Modified by samschultzponsys, 2026-12-14: the list kept on this device is saved from the app's cache (listSnapshot.ts).
 // Modified by samschultzponsys, 2026-12-14: the app opens with who was signed in, and the lists kept on this device, while the server can't be reached.
 // Modified by samschultzponsys, 2026-12-15: a changed mailbox refreshes only the lists and folders that show it.
+// Modified by samschultzponsys, 2026-12-21: presence needs recent use and is said again every 30 s (phone notifications weren't skipped for good).
 
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -145,7 +146,14 @@ export function useMessageAction(onError: (msg: string) => void) {
 }
 
 /** In front of the user right now: phone notifications are held back while this is true. */
-const isActive = () => document.visibilityState === 'visible' && document.hasFocus();
+/**
+ * In front of the user (26.12.36): the page is visible and focused, and was used in the last two
+ * minutes. A window left focused on a computer nobody is at (or behind a locked screen, which
+ * often doesn't blur it) no longer holds back the phone's notifications.
+ */
+const IDLE_MS = 2 * 60_000;
+let lastInput = Date.now();
+const isActive = () => document.visibilityState === 'visible' && document.hasFocus() && Date.now() - lastInput < IDLE_MS;
 
 export type SnoozeEndedEvent = Extract<ServerEvent, { type: 'snoozeEnded' }>;
 
@@ -205,6 +213,16 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
     };
     const presenceEvents = ['visibilitychange', 'focus', 'blur'] as const;
     for (const ev of presenceEvents) window.addEventListener(ev, sendPresence);
+    // Use of the page (26.12.36): counts as being here; back from idle, the server hears it at once.
+    const inputEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
+    const onInput = () => {
+      const wasIdle = Date.now() - lastInput >= IDLE_MS;
+      lastInput = Date.now();
+      if (wasIdle) sendPresence();
+    };
+    for (const ev of inputEvents) window.addEventListener(ev, onInput, { passive: true, capture: true });
+    // Said again every 30 s: the server forgets it after 75 s (a paused or abandoned page stops saying it).
+    const heartbeat = window.setInterval(sendPresence, 30_000);
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`);
       ws.onopen = () => {
@@ -247,6 +265,8 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
     return () => {
       stopped = true;
       for (const ev of presenceEvents) window.removeEventListener(ev, sendPresence);
+      for (const ev of inputEvents) window.removeEventListener(ev, onInput, { capture: true });
+      window.clearInterval(heartbeat);
       if (retry) window.clearTimeout(retry);
       if (timer.current) window.clearTimeout(timer.current);
       timer.current = null;
