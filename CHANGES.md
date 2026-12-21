@@ -13,6 +13,17 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.39): Android: always notify, and keep notifications until dismissed
+
+- **New setting, on by default: Android app: always notify, and keep notifications until I dismiss
+  them** (Settings → Notifications). The phone gets every new-mail notification, also while the app
+  is open on it, and the notification stays when the mail is read on another device (it used to be
+  removed from the phone as soon as the mail was read anywhere). Turned off, it works as before:
+  none while the app is in use on the phone, and gone once the mail is read. Browsers are
+  unchanged. Files: `shared/types.ts`, `server/src/db.ts`, `server/src/routes/api.ts`,
+  `server/src/push/service.ts`, `web/src/components/SettingsDialog.tsx`,
+  `server/test/push.test.ts`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-21 (v26.12.38): a device in use no longer silences your other devices
 
 - **Fix: DreyMail open on one device held back notifications on all the others.** While any

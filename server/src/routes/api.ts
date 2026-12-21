@@ -39,6 +39,7 @@
 // Modified by samschultzponsys, 2026-12-14: new inbox mail held out of the list until the AI assistant has sorted it.
 // Modified by samschultzponsys, 2026-12-15: replies from another of the mailbox's addresses; views of folders by name across mailboxes; the attachments page; remind if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-16: frequently invited people, and people recommended to invite.
+// Modified by samschultzponsys, 2026-12-21: phoneAlwaysNotify preference.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -149,6 +150,7 @@ export const prefsSchema = z.object({
   swipeLeft: swipe,
   swipeRight: swipe,
   notificationContent: z.enum(['full', 'preview', 'minimal']).default('full'),
+  phoneAlwaysNotify: z.boolean().default(true),
   screenTransitions: z.enum(['off', 'slide', 'fast', 'medium', 'slow']).default('slide'),
   contactPhotos: z.boolean().default(true),
   unifiedInbox: z.boolean().default(true),

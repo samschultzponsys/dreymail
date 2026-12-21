@@ -154,7 +154,8 @@
      Modified by samschultzponsys, 2026-12-18: v26.12.35 (a new Google or Outlook event shows right away).
      Modified by samschultzponsys, 2026-12-21: v26.12.36 (search finds the start of a sender's name; phone notifications not held back by an unattended window).
      Modified by samschultzponsys, 2026-12-21: v26.12.37 (search finds any part of a subject, name or email address).
-     Modified by samschultzponsys, 2026-12-21: v26.12.38 (a device in use no longer silences notifications on your other devices). -->
+     Modified by samschultzponsys, 2026-12-21: v26.12.38 (a device in use no longer silences notifications on your other devices).
+     Modified by samschultzponsys, 2026-12-21: v26.12.39 (Android: always notify and keep notifications, on by default). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -166,7 +167,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.38**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.39**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1275,6 +1276,10 @@ What you get:
   Android app is open in front of you, a browser while that browser is (open, focused and used in
   the last two minutes). DreyMail open on other computers, browsers or another phone never holds
   back your phone's notifications.
+- **Android app: always notify** (Settings → Notifications, on by default): the phone gets every
+  new-mail notification, also while the app is open, and keeps it until you dismiss it, even when
+  you read the mail on another device. Turned off, the phone skips notifications while you use the
+  app there, and they go away once the mail is read anywhere.
 - Users choose whether notifications show **sender and subject**, **sender, subject and the start
   of the message** (up to about 1,000 characters of its text with its paragraphs, fetched when it
   arrives; expand the notification to read it), or only "New message" and the account name (Settings → This device, in the browser and the Android app). The payload is end-to-end encrypted to the device (RFC 8291), but it does pass

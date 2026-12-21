@@ -46,6 +46,7 @@
 // Modified by samschultzponsys, 2026-12-15: This device: the action wheel.
 // Modified by samschultzponsys, 2026-12-15: reply templates; AI usage per feature; other addresses to send from.
 // Modified by samschultzponsys, 2026-12-16: people you invite often.
+// Modified by samschultzponsys, 2026-12-21: Android: always notify and keep notifications (on by default).
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -653,8 +654,16 @@ function Notifications({ prefs, save }: { prefs: Preferences; save: (p: Preferen
         </div>
       )}
       <NotificationContentSelect prefs={prefs} save={save} />
+      <label className="check" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={prefs.phoneAlwaysNotify !== false} onChange={(e) => void save({ ...prefs, phoneAlwaysNotify: e.target.checked })} />
+        Android app: always notify, and keep notifications until I dismiss them
+      </label>
       <div className="hint">
-        You get a notification for new unread mail in your inboxes while DreyMail isn’t open in front of you. Notifications pass through
+        On: your phone gets every new-mail notification, also while the app is open, and it stays even when you read the mail on another
+        device. Off: none while you are using the app on the phone, and they go away once the mail is read anywhere.
+      </div>
+      <div className="hint">
+        Each device gets a notification for new unread mail in your inboxes unless you are using DreyMail on that device right now. Notifications pass through
         Apple’s or Google’s push service, encrypted so that only your device can read them.
       </div>
       {info && <div className="hint">{info}</div>}

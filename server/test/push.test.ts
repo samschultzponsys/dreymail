@@ -261,10 +261,16 @@ describe('sending new-mail notifications', () => {
     expect(sent.map((r) => r.subscription.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/desktop']);
   });
 
-  it('sends to the Android app unless the app itself is in use, whatever other devices do (26.12.38)', async () => {
-    for (const phoneInUse of [false, true]) {
+  it('sends to the Android app whatever other devices do; while the app is in use only with "always notify" off it skips (26.12.38)', async () => {
+    for (const [always, phoneInUse, expected] of [
+      [true, false, 1],
+      [true, true, 1],
+      [false, false, 1],
+      [false, true, 0],
+    ] as const) {
       const s = store();
       const user = s.upsertUser('iss', 'u', '', '');
+      s.setPreferences(user.id, { ...DEFAULT_PREFERENCES, phoneAlwaysNotify: always });
       const acc = s.createAccount(user.id, accountInput);
       s.addPushSubscription(user.id, sub('laptop'));
       const phones: string[] = [];
@@ -277,7 +283,28 @@ describe('sending new-mail notifications', () => {
         fcm: { send: async (_u, p) => (phones.push('title' in p ? p.title : 'clear'), 1) },
       });
       await push.notifyNewMail(user.id, acc.id, [mail(5, 'Alice', 'Hi')]);
-      expect(phones.length).toBe(phoneInUse ? 0 : 1);
+      expect(phones.length).toBe(expected);
+    }
+  });
+
+  it('keeps the phone\'s notification when the mail is read elsewhere, unless "always notify" is off (26.12.38)', async () => {
+    for (const always of [true, false]) {
+      const s = store();
+      const user = s.upsertUser('iss', 'u', '', '');
+      s.setPreferences(user.id, { ...DEFAULT_PREFERENCES, phoneAlwaysNotify: always });
+      const acc = s.createAccount(user.id, accountInput);
+      const phones: string[] = [];
+      const push = new PushService({
+        store: s,
+        transport: async () => 'sent',
+        activeDevices: () => ({ phone: false, endpoints: new Set<string>() }),
+        onNoSubscriptions: () => {},
+        fcm: { send: async (_u, p) => (phones.push('tags' in p ? 'clear' : 'notify'), 1) },
+        unreadInInbox: async () => new Set<number>(), // read on another device
+      });
+      await push.notifyNewMail(user.id, acc.id, [mail(5, 'Alice', 'Hi')]);
+      await push.clearRead(user.id, acc.id);
+      expect(phones).toEqual(always ? ['notify'] : ['notify', 'clear']);
     }
   });
 

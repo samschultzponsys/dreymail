@@ -478,6 +478,12 @@ export interface Preferences {
   swipeLeft: SwipeAction;
   swipeRight: SwipeAction;
   notificationContent: NotificationContent;
+  /**
+   * Android app (26.12.38, on by default): every new-mail notification reaches the phone, also while
+   * the app is open, and stays until dismissed there, even when the mail is read on another device.
+   * Off: skipped while the app is in use, and removed once the mail is read anywhere.
+   */
+  phoneAlwaysNotify: boolean;
   /** On phones, the squirrel runs across the screen when switching views. */
   screenTransitions: TransitionSpeed;
   /** Show senders' pictures (Gravatar, Libravatar, their domain's icon) instead of initials. */

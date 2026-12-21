@@ -42,6 +42,7 @@
 // Modified by samschultzponsys, 2026-12-14: the assistant's cleanups and unsorted new mail kept across restarts.
 // Modified by samschultzponsys, 2026-12-15: new tables for the assistant (corrections, invoices, usage per feature), templates, assignments and more.
 // Modified by samschultzponsys, 2026-12-16: tables for the cleanup's AI sort (where a run is, what it did).
+// Modified by samschultzponsys, 2026-12-21: phoneAlwaysNotify preference (on by default).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -813,6 +814,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   swipeLeft: 'delete',
   swipeRight: 'archive',
   notificationContent: 'full',
+  phoneAlwaysNotify: true,
   screenTransitions: 'slide',
   contactPhotos: true,
   unifiedInbox: true,

@@ -150,7 +150,8 @@ export class PushService {
     const badge = await this.opts.unreadCount?.(userId).catch(() => null);
     const delivered = await this.send(userId, typeof badge === 'number' ? { ...payload, badge } : payload, NOTIFICATION_TTL_S, {
       only: (endpoint) => !here.endpoints.has(endpoint),
-      phones: !here.phone,
+      // Android, "always notify" (on by default): also while the app is open there.
+      phones: user.preferences.phoneAlwaysNotify !== false || !here.phone,
     });
     if (delivered === 0) return;
     // A notification with the same tag replaces the one before, so this replaces its record too.
@@ -251,7 +252,9 @@ export class PushService {
     if (done.length === 0) return;
     const badge = await this.opts.unreadCount?.(userId).catch(() => null);
     const payload: ClearPayload = { type: 'clear', tags: done, ...(typeof badge === 'number' ? { badge } : {}) };
-    await this.send(userId, payload, NOTIFICATION_TTL_S, { urgency: 'normal', only: canClearSilently });
+    // Android, "always notify" (on by default): its notifications stay until dismissed on the phone.
+    const keepOnPhones = this.opts.store.getUser(userId)?.preferences.phoneAlwaysNotify !== false;
+    await this.send(userId, payload, NOTIFICATION_TTL_S, { urgency: 'normal', only: canClearSilently, phones: !keepOnPhones });
   }
 
   /** An event reminder, on every device (also while the app is open: it is time-critical) (DreyMail). */
