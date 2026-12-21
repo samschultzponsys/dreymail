@@ -13,6 +13,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.37): search finds any part of a subject, name or email address
+
+- **Search finds any part of the subject, a sender's or recipient's name, or an email address**
+  in folders searched from DreyMail's copy, as the mail servers' own searches do: "ighting",
+  "@frankolighting", "orders@frankolighting.com" or "#1616" now find the message. Each
+  space-separated piece of a search must be found, either inside those headers or (for the
+  message's content) as words in the index, so "eaton franko" finds mail from FrankoLighting that
+  mentions Eaton. The headers are read from the encrypted copy once and kept in memory (up to
+  200,000 messages) for the next search; nothing new is written to disk. This replaces 26.12.36's
+  extra index terms for the starts of words, which made filling the copy almost three times slower;
+  their background fill-in is gone too (terms already written are harmless and leave with their
+  messages). Files: `server/src/cache/searchTerms.ts`, `server/src/cache/store.ts`,
+  `server/src/imap/mail.ts`, `server/src/app.ts`, `server/test/searchIndex.test.ts`, `README.md`,
+  `ROADMAP.md`.
+- **Fix (tests): going offline could be missed when two answers came in the same millisecond.**
+  Whether DreyMail answered while its reachability was being checked compared times in
+  milliseconds; now answers are counted. Seen as a failing test on a fast CI machine. File:
+  `web/src/offline.ts`.
+
 ## 2026-12-21 (v26.12.36): search finds the start of a name; phone notifications not held back
 
 - **Fix: searching for the start of a sender's name found nothing.** A folder whose copy is complete

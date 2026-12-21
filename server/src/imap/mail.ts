@@ -28,9 +28,9 @@
 // Modified by samschultzponsys, 2026-12-14: applyAction takes a connection lane (the assistant's own).
 // Modified by samschultzponsys, 2026-12-15: one folder list fetch at a time per mailbox even while it changes; a changed list waits 2 s at most.
 // Modified by samschultzponsys, 2026-12-16: an action counts its folder at once, so unread counts change without waiting for the whole folder list.
-// Modified by samschultzponsys, 2026-12-21: index searches find the start of a sender's or subject's word; mail servers asked until old copies have those terms.
+// Modified by samschultzponsys, 2026-12-21: any part of a subject, name or address found from the copy.
 
-import { queryGroups, queryTerms } from '../cache/searchTerms.js';
+import { queryTerms } from '../cache/searchTerms.js';
 import type { SmimeInfo } from '../mail/smime.js';
 import { OpenedMemo, type OpenedMessage } from '../mail/openedMemo.js';
 import type { FetchMessageObject, ImapFlow, ListResponse, SearchObject } from 'imapflow';
@@ -661,7 +661,6 @@ export class MailService {
   private async quickSearch(userId: string, sources: ListSource[], previous: Record<string, AccountCursor>, limit: number, filter: ListFilter): Promise<MessageListResponse> {
     const none: MessageListResponse = { messages: [], related: [], cursor: null, errors: [], reset: false, partial: true };
     if (!this.cached || !indexable(filter)) return none;
-    const terms = queryGroups(filter.text);
     const pages = sources
       .map((source) =>
         this.fromCache(userId, source.accountId, source.folder, null, ({ cache, sync }): SourcePage | null => {
@@ -669,7 +668,7 @@ export class MailService {
           if (!f) return null;
           const cursor = previous[sourceKey(source)];
           if (cursor?.done || (cursor && cursor.uidValidity !== f.uidValidity)) return { source, uidValidity: f.uidValidity, items: [], exhausted: true, reset: false };
-          const rows = cache.search(f, terms, cursor?.beforeUid ?? null, limit, filter.unread);
+          const rows = cache.searchText(f, filter.text, cursor?.beforeUid ?? null, limit, filter.unread);
           return { source, uidValidity: f.uidValidity, items: rows.map((m) => cachedItem(source, f.uidValidity, m)), exhausted: rows.length < limit, reset: false };
         }),
       )
@@ -727,14 +726,11 @@ export class MailService {
    */
   private indexedSourcePage(userId: string, source: ListSource, cursor: AccountCursor | undefined, limit: number, filter: ListFilter, current: Set<string>): SourcePage | null {
     if (!this.cached || !indexable(filter)) return null;
-    const terms = queryGroups(filter.text);
     const { accountId, folder } = source;
     return this.fromCache(userId, accountId, folder, null, ({ cache, sync }) => {
       const f = sync.ready(userId, accountId, folder);
       // All of the folder's mail, and known to match the server (see unchangedFolders).
       if (!f || !f.complete || !current.has(sourceKey(source))) return null;
-      // A copy made before 26.12.36 still getting its header terms: the mail server searches meanwhile.
-      if (!cache.headerTermsReady()) return null;
       const state = cache.indexState(f);
       if (state.messages === 0 || state.indexed < state.messages) return null;
       let reset = false;
@@ -743,7 +739,7 @@ export class MailService {
         cursor = undefined;
       }
       if (cursor?.done) return { source, uidValidity: f.uidValidity, items: [], exhausted: true, reset };
-      const rows = cache.search(f, terms, cursor?.beforeUid ?? null, limit, filter.unread);
+      const rows = cache.searchText(f, filter.text, cursor?.beforeUid ?? null, limit, filter.unread);
       return { source, uidValidity: f.uidValidity, items: rows.map((m) => cachedItem(source, f.uidValidity, m)), exhausted: rows.length < limit, reset };
     });
   }

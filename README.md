@@ -152,7 +152,8 @@
      Modified by samschultzponsys, 2026-12-18: v26.12.33 (the Teams meeting option shows for new events in any calendar).
      Modified by samschultzponsys, 2026-12-18: v26.12.34 (Teams for every Outlook work calendar; the folder bar's buttons fit).
      Modified by samschultzponsys, 2026-12-18: v26.12.35 (a new Google or Outlook event shows right away).
-     Modified by samschultzponsys, 2026-12-21: v26.12.36 (search finds the start of a sender's name; phone notifications not held back by an unattended window). -->
+     Modified by samschultzponsys, 2026-12-21: v26.12.36 (search finds the start of a sender's name; phone notifications not held back by an unattended window).
+     Modified by samschultzponsys, 2026-12-21: v26.12.37 (search finds any part of a subject, name or email address). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -164,7 +165,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.36**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.37**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1487,9 +1488,11 @@ message count tells), is answered from the index at once; other folders are sear
 server as before, and changed ones are brought up to date in the background. Settings → Search
 and storage shows how many folders of each mailbox are searched instantly. Every word search
 first shows what the index finds, at once (newest mail is indexed first), with "still searching
-all your mail" until the full search's results replace it. Searches match whole words, with simple English endings ("printer" finds "printers"). In the
-subject, names and addresses the start of a word is enough, and so is a part of a joined-up name:
-"franko" and "lighting" both find mail from FrankoLighting.
+all your mail" until the full search's results replace it. The subject, names and email addresses match any part of them, as the mail servers' own searches
+do: "franko", "lighting", "@frankolighting" or "orders@frankolighting.com" all find mail from
+FrankoLighting, and "#1616" finds that order number in a subject. The message's content matches
+whole words, with simple English endings ("printer" finds "printers"). Each word of a search must
+be found somewhere.
 
 **Space.** Each user has `DREYMAIL_CACHE_USER_MB` (4096 by default; Settings → Server) for their
 copy, index and stored messages, split across their mailboxes evenly, or by the shares they choose

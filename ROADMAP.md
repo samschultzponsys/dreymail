@@ -156,7 +156,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 
 ### Providers and mail
 - [x] Search from the index finds the start of a word in the subject, names and addresses, and the
-      parts of joined-up names ("franko" finds FrankoLighting); older copies filled in (26.12.36).
+      parts of joined-up names ("franko" finds FrankoLighting) (26.12.36); any part of the subject,
+      a name or an email address, without growing the index (26.12.37).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders
