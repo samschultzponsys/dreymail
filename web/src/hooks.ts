@@ -17,6 +17,7 @@
 // Modified by samschultzponsys, 2026-12-14: the app opens with who was signed in, and the lists kept on this device, while the server can't be reached.
 // Modified by samschultzponsys, 2026-12-15: a changed mailbox refreshes only the lists and folders that show it.
 // Modified by samschultzponsys, 2026-12-21: a folder's list asked for ahead from the sidebar (prefetchList).
+// Modified by samschultzponsys, 2026-12-21: a mailbox change refetches after 150 ms (was 400).
 // Modified by samschultzponsys, 2026-12-21: presence names this browser's push subscription (only its own notification skipped).
 // Modified by samschultzponsys, 2026-12-21: presence needs recent use and is said again every 30 s (phone notifications weren't skipped for good).
 
@@ -247,7 +248,7 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
         if (!actionsPending(qc)) void qc.invalidateQueries({ queryKey: ['messages'], predicate: (q) => listShows(q.queryKey) }, { cancelRefetch: false });
         for (const id of changed.keys()) void qc.invalidateQueries({ queryKey: ['folders', id] }, { cancelRefetch: false });
         changed.clear();
-      }, Math.max(400, lastRefresh + 3000 - Date.now()));
+      }, Math.max(150, lastRefresh + 3000 - Date.now())); // 150 ms to gather a burst (26.12.43; was 400)
     };
     const sendPresence = () => {
       if (ws?.readyState === WebSocket.OPEN) {

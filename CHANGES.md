@@ -13,6 +13,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.43): new mail shows sooner
+
+- **Faster: new mail in the open list.** When the server says a mailbox changed, the web app
+  waited 0.4 s to gather more changes before fetching the list again; the server already gathers
+  a burst of new mail (0.3 s) before it says so. Now it waits 0.15 s, so new mail and changes made
+  elsewhere show about a quarter second sooner. While changes keep coming it still fetches at most
+  once every 3 seconds. File: `web/src/hooks.ts`.
+
 ## 2026-12-21 (v26.12.42): search filters from the copy; quicker refresh and first visits
 
 Measured with `scripts/bench/speed.mjs` (GreenMail behind an 80 ms, 50 Mbit/s link; 26.12.39
