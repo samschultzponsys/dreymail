@@ -202,7 +202,7 @@ describe('push subscriptions and inbox marks in the database', () => {
 });
 
 describe('sending new-mail notifications', () => {
-  function setup(opts: { active?: boolean; outcome?: (r: PushRequest) => 'sent' | 'gone' | 'failed'; badge?: number | null } = {}) {
+  function setup(opts: { active?: boolean; here?: { phone?: boolean; endpoints?: string[] }; outcome?: (r: PushRequest) => 'sent' | 'gone' | 'failed'; badge?: number | null } = {}) {
     const s = store();
     const user = s.upsertUser('iss', 'u', '', '');
     const acc = s.createAccount(user.id, accountInput);
@@ -214,7 +214,11 @@ describe('sending new-mail notifications', () => {
         sent.push(r);
         return opts.outcome?.(r) ?? 'sent';
       },
-      isUserActive: () => opts.active ?? false,
+      // `active`: every device in use (as before 26.12.38 one in use silenced them all).
+      activeDevices: () =>
+        opts.active
+          ? { phone: true, endpoints: new Set(['phone', 'laptop', 'ok', 'bad'].map((n) => `https://fcm.googleapis.com/fcm/send/${n}`)) }
+          : { phone: opts.here?.phone ?? false, endpoints: new Set(opts.here?.endpoints ?? []) },
       onNoSubscriptions: noSubs,
       unreadCount: async () => opts.badge ?? null,
     });
@@ -246,6 +250,35 @@ describe('sending new-mail notifications', () => {
     s.addPushSubscription(user.id, sub('phone'));
     await push.notifyNewMail(user.id, acc.id, [mail(5, 'Alice', 'Hi')]);
     expect(sent).toEqual([]);
+  });
+
+  it('skips only the device in use: other browsers and the phone still get it (26.12.38)', async () => {
+    const laptop = 'https://fcm.googleapis.com/fcm/send/laptop';
+    const { s, user, acc, sent, push } = setup({ here: { endpoints: [laptop] } });
+    s.addPushSubscription(user.id, sub('desktop'));
+    s.addPushSubscription(user.id, sub('laptop'));
+    await push.notifyNewMail(user.id, acc.id, [mail(5, 'Alice', 'Hi')]);
+    expect(sent.map((r) => r.subscription.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/desktop']);
+  });
+
+  it('sends to the Android app unless the app itself is in use, whatever other devices do (26.12.38)', async () => {
+    for (const phoneInUse of [false, true]) {
+      const s = store();
+      const user = s.upsertUser('iss', 'u', '', '');
+      const acc = s.createAccount(user.id, accountInput);
+      s.addPushSubscription(user.id, sub('laptop'));
+      const phones: string[] = [];
+      const push = new PushService({
+        store: s,
+        transport: async () => 'sent',
+        // A laptop browser is in use the whole time.
+        activeDevices: () => ({ phone: phoneInUse, endpoints: new Set(['https://fcm.googleapis.com/fcm/send/laptop']) }),
+        onNoSubscriptions: () => {},
+        fcm: { send: async (_u, p) => (phones.push('title' in p ? p.title : 'clear'), 1) },
+      });
+      await push.notifyNewMail(user.id, acc.id, [mail(5, 'Alice', 'Hi')]);
+      expect(phones.length).toBe(phoneInUse ? 0 : 1);
+    }
   });
 
   it('forgets devices the push service says are gone, and reports when none are left', async () => {
@@ -283,7 +316,7 @@ describe('clearing notifications when the mail is read elsewhere', () => {
     const push = new PushService({
       store: s,
       transport: async (r) => (sent.push(r), 'sent'),
-      isUserActive: () => false,
+      activeDevices: () => ({ phone: false, endpoints: new Set<string>() }),
       onNoSubscriptions: () => {},
       unreadCount: async () => opts.badge ?? null,
       unreadInInbox: async (_u, _a, uidValidity, uids) => {
@@ -402,6 +435,11 @@ describe('presence messages from the browser', () => {
     expect(parseClientEvent('{"type":"presence","active":"yes"}')).toBeNull();
     expect(parseClientEvent('{"type":"other"}')).toBeNull();
     expect(parseClientEvent('not json')).toBeNull();
+  });
+
+  it('reads which browser it is (its push subscription), and ignores anything that is not one', () => {
+    expect(parseClientEvent('{"type":"presence","active":true,"endpoint":"https://push.example/x"}')).toEqual({ type: 'presence', active: true, endpoint: 'https://push.example/x' });
+    expect(parseClientEvent('{"type":"presence","active":true,"endpoint":"javascript:x"}')).toEqual({ type: 'presence', active: true });
   });
 
   it('counts being in front of the app only while the page keeps saying so (26.12.36)', () => {

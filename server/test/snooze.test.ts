@@ -126,7 +126,7 @@ describe('back-from-snooze notification text', () => {
         keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') },
       });
       const sent: PushRequest[] = [];
-      const push = new PushService({ store, transport: async (r) => (sent.push(r), 'sent'), isUserActive: () => active, onNoSubscriptions: () => {} });
+      const push = new PushService({ store, transport: async (r) => (sent.push(r), 'sent'), activeDevices: () => ({ phone: active, endpoints: new Set(active ? ['https://fcm.googleapis.com/fcm/send/phone'] : []) }), onNoSubscriptions: () => {} });
       await push.notifySnoozeEnded(user.id, acc.id, [woken(9, 'Alice', 'Call the plumber')]);
       expect(sent.map((r) => (r.payload as NotificationPayload).title)).toEqual(active ? [] : ['Back from snooze']);
     }

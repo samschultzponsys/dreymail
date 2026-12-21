@@ -153,7 +153,8 @@
      Modified by samschultzponsys, 2026-12-18: v26.12.34 (Teams for every Outlook work calendar; the folder bar's buttons fit).
      Modified by samschultzponsys, 2026-12-18: v26.12.35 (a new Google or Outlook event shows right away).
      Modified by samschultzponsys, 2026-12-21: v26.12.36 (search finds the start of a sender's name; phone notifications not held back by an unattended window).
-     Modified by samschultzponsys, 2026-12-21: v26.12.37 (search finds any part of a subject, name or email address). -->
+     Modified by samschultzponsys, 2026-12-21: v26.12.37 (search finds any part of a subject, name or email address).
+     Modified by samschultzponsys, 2026-12-21: v26.12.38 (a device in use no longer silences notifications on your other devices). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -165,7 +166,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.37**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.38**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1269,9 +1270,11 @@ What you get:
 
 - One notification per new **unread** message in any account's INBOX (several messages that
   arrive together are summarised in one). Tapping it opens the message.
-- Nothing while you are using the app on any of your devices (open, focused and used in the last
-  two minutes), since the list updates live anyway. A window left open and focused on a computer
-  nobody is at doesn't hold back the phone's notifications: after about a minute they come again.
+- Every device gets its own notification, whatever your other devices are doing. Only the device
+  you are using right now skips it, since its list updates live anyway: the phone while the
+  Android app is open in front of you, a browser while that browser is (open, focused and used in
+  the last two minutes). DreyMail open on other computers, browsers or another phone never holds
+  back your phone's notifications.
 - Users choose whether notifications show **sender and subject**, **sender, subject and the start
   of the message** (up to about 1,000 characters of its text with its paragraphs, fetched when it
   arrives; expand the notification to read it), or only "New message" and the account name (Settings → This device, in the browser and the Android app). The payload is end-to-end encrypted to the device (RFC 8291), but it does pass
@@ -1307,7 +1310,7 @@ date, so it is at the top of the list. Messages larger than `DREYMAIL_MAX_MESSAG
 back as they are and keep their old date. Then:
 
 - your devices with notifications on get a "Back from snooze" notification (same content setting
-  as for new mail; nothing while the app is open and in front of you);
+  as for new mail; skipped only on the device you are using right now);
 - open browser windows show a notice with a link to the message.
 
 In the Snoozed folder each message shows when it comes back. Open one to **Unsnooze** it (back to

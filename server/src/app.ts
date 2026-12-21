@@ -40,6 +40,7 @@
 // Modified by samschultzponsys, 2026-12-15: asking your mail, digests, invoices, templates, teams on a shared mailbox; remind me if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-16: the cleanup's AI sort, going on after a restart.
 // Modified by samschultzponsys, 2026-12-16: background jobs for requests that take a while.
+// Modified by samschultzponsys, 2026-12-21: notifications skipped only on the device in use.
 
 import { createHash } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -331,14 +332,14 @@ export async function buildApp(
   mail.parser = (raw) => readPool.parse(raw);
   pool.onInboxActivity = (userId, accountId) => mail.folderChanged(userId, accountId, 'INBOX');
   const vapid = vapidKeysFromSeed(keyring.vapidSeed);
-  let live: LiveSessions = { isUserActive: () => false };
+  let live: LiveSessions = { activeDevices: () => ({ phone: false, endpoints: new Set() }) };
   const firebase = new FirebaseConfig(config, store);
   const fcm = new FcmSender(firebase, store, opts.fcmFetch, (msg, extra) => app.log.warn(extra ?? {}, msg));
   const push = new PushService({
     store,
     fcm,
     transport: opts.pushTransport ?? createPushTransport(vapid, config.vapidSubject),
-    isUserActive: (userId) => live.isUserActive(userId),
+    activeDevices: (userId) => live.activeDevices(userId),
     onNoSubscriptions: (userId) => pool.setBackground(userId, false),
     unreadCount: async (userId) => {
       const folders = await Promise.all(store.listAccounts(userId).map((a) => mail.listFolders(userId, a.id)));

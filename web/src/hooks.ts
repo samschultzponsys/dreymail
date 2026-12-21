@@ -16,6 +16,7 @@
 // Modified by samschultzponsys, 2026-12-14: the list kept on this device is saved from the app's cache (listSnapshot.ts).
 // Modified by samschultzponsys, 2026-12-14: the app opens with who was signed in, and the lists kept on this device, while the server can't be reached.
 // Modified by samschultzponsys, 2026-12-15: a changed mailbox refreshes only the lists and folders that show it.
+// Modified by samschultzponsys, 2026-12-21: presence names this browser's push subscription (only its own notification skipped).
 // Modified by samschultzponsys, 2026-12-21: presence needs recent use and is said again every 30 s (phone notifications weren't skipped for good).
 
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +25,7 @@ import type { AccountFolders, ClientEvent, MessageAction, MessageRef, Preference
 import { api, type MailboxSel } from './api';
 import { desktopBridge } from './desktop';
 import { actionsPending, fetchMessageList, runMessageAction, type ActionOutcome } from './messageActions';
-import { closeNotifications } from './push';
+import { closeNotifications, currentSubscription } from './push';
 import { applyThemeColor } from './themeColor';
 import { keptFor, keptMe, snapshotFor } from './listSnapshot';
 import { unreachable } from './offline';
@@ -208,7 +209,9 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
     };
     const sendPresence = () => {
       if (ws?.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'presence', active: isActive(), ...(desktopBridge() ? { notifications: true } : {}) } satisfies ClientEvent));
+        ws.send(
+          JSON.stringify({ type: 'presence', active: isActive(), ...(desktopBridge() ? { notifications: true } : {}), ...(pushEndpoint ? { endpoint: pushEndpoint } : {}) } satisfies ClientEvent),
+        );
       }
     };
     const presenceEvents = ['visibilitychange', 'focus', 'blur'] as const;
@@ -223,7 +226,18 @@ export function useLiveUpdates(enabled: boolean, onSnoozeEnded?: (ev: SnoozeEnde
     for (const ev of inputEvents) window.addEventListener(ev, onInput, { passive: true, capture: true });
     // Said again every 30 s: the server forgets it after 75 s (a paused or abandoned page stops saying it).
     const heartbeat = window.setInterval(sendPresence, 30_000);
+    // This browser's push subscription (26.12.38): the server skips only its notification while it is in use.
+    let pushEndpoint: string | null = null;
+    const learnEndpoint = () =>
+      void currentSubscription()
+        .then((sub) => {
+          const was = pushEndpoint;
+          pushEndpoint = sub?.endpoint ?? null;
+          if (pushEndpoint !== was) sendPresence();
+        })
+        .catch(() => {});
     const connect = () => {
+      learnEndpoint();
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`);
       ws.onopen = () => {
         backoff = 1000;

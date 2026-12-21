@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-13: desktop-app sessions ask for new-mail notifications.
 // Modified by samschultzponsys, 2026-11-24: the hello carries the server's version (open pages notice an update).
 // Modified by samschultzponsys, 2026-12-21: being in front of the app expires unless the page keeps saying so.
+// Modified by samschultzponsys, 2026-12-21: being in front of one device no longer silences the others (activeDevices).
 
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
@@ -57,7 +58,12 @@ export function parseClientEvent(data: unknown): ClientEvent | null {
   try {
     const ev = JSON.parse(String(data)) as Partial<ClientEvent>;
     if (ev?.type === 'presence' && typeof ev.active === 'boolean') {
-      return ev.notifications === true ? { type: 'presence', active: ev.active, notifications: true } : { type: 'presence', active: ev.active };
+      return {
+        type: 'presence',
+        active: ev.active,
+        ...(ev.notifications === true ? { notifications: true } : {}),
+        ...(typeof ev.endpoint === 'string' && ev.endpoint.length <= 2048 && /^https:\/\//.test(ev.endpoint) ? { endpoint: ev.endpoint } : {}),
+      };
     }
   } catch {
     /* not JSON */
@@ -73,16 +79,23 @@ export function parseClientEvent(data: unknown): ClientEvent | null {
  */
 export const PRESENCE_TTL_MS = 75_000;
 
+/** The user's devices in use right now (26.12.38): their own notifications are skipped, no one else's. */
+export interface ActiveDevices {
+  /** The Android app is open and in use (its phone's notifications are skipped). */
+  phone: boolean;
+  /** Web Push subscriptions of browsers in use. */
+  endpoints: ReadonlySet<string>;
+}
+
 export interface LiveSessions {
-  /** True if any of the user's browser sessions is visible and focused right now. */
-  isUserActive: (userId: string) => boolean;
+  activeDevices: (userId: string) => ActiveDevices;
 }
 
 /**
  * One WebSocket per browser session. While at least one is open for a user, the pool keeps an IDLE
  * connection per account on INBOX and forwards change notifications; the browser then re-fetches.
- * The browser reports whether it is in front of the user, so phone notifications can be skipped
- * while the app is being looked at.
+ * The browser reports whether it is in front of the user, so that device's own notification can be
+ * skipped while it is being looked at.
  */
 export async function registerWebSocket(
   app: FastifyInstance,
@@ -92,8 +105,9 @@ export async function registerWebSocket(
   pool: ImapPool,
 ): Promise<LiveSessions> {
   const sockets = new Map<string, Set<WebSocket>>();
-  /** When each socket last said it is in front of the user. */
-  const active = new WeakMap<WebSocket, number>();
+  /** When each socket last said it is in front of the user, and which device it is. */
+  const active = new WeakMap<WebSocket, { at: number; phone: boolean; endpoint?: string }>();
+  const phones = new WeakSet<WebSocket>();
   const notifying = new WeakSet<WebSocket>();
 
   pool.onEvent = (userId: string, event: ServerEvent) => {
@@ -116,6 +130,8 @@ export async function registerWebSocket(
       sockets.set(user.id, set);
     }
     set.add(socket);
+    // The Android app says so in its user agent.
+    if (/DreyMailAndroid\//.test(req.headers['user-agent'] ?? '')) phones.add(socket);
     pool.watch(user.id);
     socket.send(JSON.stringify({ type: 'hello', version: serverVersion() } satisfies ServerEvent));
 
@@ -129,7 +145,7 @@ export async function registerWebSocket(
     });
     socket.on('message', (data) => {
       const ev = parseClientEvent(data);
-      if (ev?.active) active.set(socket, Date.now());
+      if (ev?.active) active.set(socket, { at: Date.now(), phone: phones.has(socket), ...(ev.endpoint ? { endpoint: ev.endpoint } : {}) });
       else if (ev) active.delete(socket);
       // Desktop app: report new mail to it, once per socket.
       if (ev?.notifications && !notifying.has(socket)) {
@@ -140,6 +156,15 @@ export async function registerWebSocket(
   });
 
   return {
-    isUserActive: (userId) => [...(sockets.get(userId) ?? [])].some((ws) => ws.readyState === ws.OPEN && isFresh(active.get(ws))),
+    activeDevices: (userId) => {
+      const out = { phone: false, endpoints: new Set<string>() };
+      for (const ws of sockets.get(userId) ?? []) {
+        const a = active.get(ws);
+        if (ws.readyState !== ws.OPEN || !a || !isFresh(a.at)) continue;
+        if (a.phone) out.phone = true;
+        if (a.endpoint) out.endpoints.add(a.endpoint);
+      }
+      return out;
+    },
   };
 }

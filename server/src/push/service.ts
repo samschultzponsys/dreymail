@@ -5,6 +5,7 @@
 // Modified by samschultzponsys, 2026-11-15: mailbox icons.
 // Modified by samschultzponsys, 2026-11-15: your own picture as a mailbox icon.
 // Modified by samschultzponsys, 2026-11-17: event reminders on every device.
+// Modified by samschultzponsys, 2026-12-21: only the device in use skips its notification, never the others.
 
 import { MAILBOX_ICONS } from '../../../shared/mailboxIcons.js';
 import crypto from 'node:crypto';
@@ -57,8 +58,11 @@ export async function validateSubscription(sub: PushSubscriptionInput, resolve: 
 export interface PushServiceOptions {
   store: Store;
   transport: PushTransport;
-  /** True while the user has the app open in front of them; notifications are skipped then. */
-  isUserActive: (userId: string) => boolean;
+  /**
+   * The user's devices in use right now (26.12.38): each skips its own notification (the phone while
+   * the Android app is in use, a browser while that browser is); every other device still gets it.
+   */
+  activeDevices: (userId: string) => { phone: boolean; endpoints: ReadonlySet<string> };
   /** Called when a user's last subscription disappears (expired at the push service). */
   onNoSubscriptions: (userId: string) => void;
   /** Also delivers every notification to the user's Android app phones (DreyMail). */
@@ -133,7 +137,7 @@ export class PushService {
     about: { uidValidity: string; uids: number[] },
   ) {
     const { store } = this.opts;
-    if (this.opts.isUserActive(userId)) return;
+    const here = this.opts.activeDevices(userId);
     const user = store.getUser(userId);
     const account = store.listAccounts(userId).find((a) => a.id === accountId);
     if (!user || !account) return;
@@ -144,7 +148,10 @@ export class PushService {
     const iconImage = account.icon === 'image' ? account.iconImage : null;
     const payload: NotificationPayload = { ...built, color: account.color, ...(iconPath ? { iconPath } : {}), ...(iconImage ? { iconImage } : {}) };
     const badge = await this.opts.unreadCount?.(userId).catch(() => null);
-    const delivered = await this.send(userId, typeof badge === 'number' ? { ...payload, badge } : payload, NOTIFICATION_TTL_S);
+    const delivered = await this.send(userId, typeof badge === 'number' ? { ...payload, badge } : payload, NOTIFICATION_TTL_S, {
+      only: (endpoint) => !here.endpoints.has(endpoint),
+      phones: !here.phone,
+    });
     if (delivered === 0) return;
     // A notification with the same tag replaces the one before, so this replaces its record too.
     const byTag = this.shown.get(userId) ?? new Map<string, Shown>();
@@ -265,7 +272,7 @@ export class PushService {
     userId: string,
     payload: NotificationPayload | ClearPayload,
     ttl: number,
-    opts: { urgency?: 'normal' | 'high'; only?: (endpoint: string) => boolean } = {},
+    opts: { urgency?: 'normal' | 'high'; only?: (endpoint: string) => boolean; phones?: boolean } = {},
   ): Promise<number> {
     const { store, transport } = this.opts;
     if ('body' in payload && Buffer.byteLength(JSON.stringify(payload)) > MAX_PAYLOAD_BYTES) {
@@ -291,7 +298,7 @@ export class PushService {
       }),
     );
     const hadPhones = this.opts.fcm ? store.listFcmTokens(userId).length > 0 : false;
-    const phones = (await this.opts.fcm?.send(userId, payload, { ttl, high: (opts.urgency ?? 'high') === 'high' }).catch(() => 0)) ?? 0;
+    const phones = opts.phones === false ? 0 : ((await this.opts.fcm?.send(userId, payload, { ttl, high: (opts.urgency ?? 'high') === 'high' }).catch(() => 0)) ?? 0);
     // The last browser subscription and phone are gone (expired at the push services).
     if ((subs.length > 0 || hadPhones) && !store.pushUserIds().includes(userId)) this.opts.onNoSubscriptions(userId);
     return outcomes.filter((o) => o === 'sent').length + phones;

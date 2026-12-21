@@ -36,6 +36,7 @@
 // Modified by samschultzponsys, 2026-12-02: Me.maxUploadBytes (the composer checks attachment sizes).
 // Modified by samschultzponsys, 2026-12-15: reply templates, assignments, views and other additions.
 // Modified by samschultzponsys, 2026-12-16: frequently invited people for events.
+// Modified by samschultzponsys, 2026-12-21: presence names the browser's push subscription (per-device notification skipping).
 
 // Types shared between the server API and the web client.
 
@@ -773,13 +774,16 @@ export type ServerEvent =
 
 /**
  * Sent by the browser over the WebSocket: whether the app is in front of the user right now
- * (visible and focused). Phone notifications are skipped while any session is active.
+ * (visible and focused). Since 26.12.38 only that device's own notification is skipped: the phone
+ * while the Android app is in use, a browser while that browser is.
  */
 export type ClientEvent = {
   type: 'presence';
   active: boolean;
   /** DreyMail desktop app: this session shows its own notifications for new mail. */
   notifications?: boolean;
+  /** This browser's Web Push subscription (26.12.38): only it is skipped while this page is in use. */
+  endpoint?: string;
 };
 
 /** An automatic reply (out of office, sick, on leave, …) sent by the server to new mail (DreyMail). */

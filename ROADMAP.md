@@ -237,6 +237,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 ### Apps and notifications
 - [x] Phone notifications aren't held back all day by a DreyMail window left focused on an
       unattended or locked computer: being in front of the app needs recent use and expires (26.12.36).
+- [x] Each device skips only its own notification while it is in use; DreyMail open on other
+      computers, browsers or phones never silences the phone (26.12.38).
 - [x] Android: optional conversation notifications with the mailbox's icon on the left, above
       other apps (11.4); the icon on each side chosen: mailbox, group, color (11.5).
 - [x] Android Back stays within the mailbox you are in; at an inbox it leaves the app (11.6).

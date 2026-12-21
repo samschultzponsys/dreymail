@@ -13,6 +13,18 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.38): a device in use no longer silences your other devices
+
+- **Fix: DreyMail open on one device held back notifications on all the others.** While any
+  window anywhere was in front of you, no device got a notification, so DreyMail open on a computer
+  or in a browser silenced the phone. Now each device skips only its own notification while it is
+  in use: the phone while the Android app is open in front of you (the app says so in its user
+  agent), a browser while that same browser is (each page names its push subscription when it
+  reports being in use). Every other computer, browser and phone gets the notification as usual.
+  The desktop app already showed its own notifications always. Files: `server/src/push/service.ts`,
+  `server/src/routes/ws.ts`, `server/src/app.ts`, `shared/types.ts`, `web/src/hooks.ts`,
+  `server/test/push.test.ts`, `server/test/snooze.test.ts`, `README.md`, `ROADMAP.md`.
+
 ## 2026-12-21 (v26.12.37): search finds any part of a subject, name or email address
 
 - **Search finds any part of the subject, a sender's or recipient's name, or an email address**
