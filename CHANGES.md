@@ -13,6 +13,38 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-21 (v26.12.42): search filters from the copy; quicker refresh and first visits
+
+Measured with `scripts/bench/speed.mjs` (GreenMail behind an 80 ms, 50 Mbit/s link; 26.12.39
+against this version, median ms).
+
+| Measurement | 26.12.39 | 26.12.42 |
+|---|---:|---:|
+| Search with a filter (from:), inbox | 170 | 7 |
+| Inbox, refresh button | 408 | 312 |
+| A folder never opened before | 663 | 557 |
+| 8 new messages at once: arrival → open | 1051 | 1042 |
+| Photo message (2 × 4 MB): open | 330 | 324 |
+
+- **Faster: searches with filters.** A filter on the sender, recipients, subject, flags,
+  attachments, date or size, with or without words, is answered from the copy of a folder that
+  holds all its mail and matches the mail server (as word searches already were); it went to the
+  mail server every time. Matched as the mail server does (any part of the sender, recipient or
+  subject, case and accents ignored). Only a filter on the message's text still asks the mail
+  server. Files: `server/src/imap/mail.ts` (`fromCopy`, `copyTest`), `server/src/cache/store.ts`,
+  `server/test/searchFromCopy.test.ts`, `README.md`.
+- **Faster: a folder's first list and searches the mail server answers.** A folder selected just
+  for the request was asked for its new mail again (NOOP), one round trip for nothing: selecting
+  it had just reported that. The background sync keeps its NOOP (without it, several messages
+  arriving together were sometimes listed in two goes, measured up to 2.3 s). Files:
+  `server/src/imap/pool.ts`, `server/src/imap/mail.ts`.
+- **Faster: the refresh button.** It waited for the folder on screen and Sent, checked one after the
+  other on one connection, so it always waited its full 0.4 s. Now it waits for the folder on screen;
+  Sent is checked beside it in the background. File: `server/src/imap/mail.ts`.
+- **Fix: opening a message with large pictures was slower since 26.12.41.** Its answer (the
+  pictures inlined, 8 MB) was compressed, which cost more than it saved. Answers over 2 MB go
+  uncompressed. File: `server/src/net/compress.ts`.
+
 ## 2026-12-21 (v26.12.41): compressed answers; a folder's list asked for ahead
 
 - **Faster: the server's answers are compressed.** Message lists, messages, folder lists and

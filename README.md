@@ -157,7 +157,8 @@
      Modified by samschultzponsys, 2026-12-21: v26.12.38 (a device in use no longer silences notifications on your other devices).
      Modified by samschultzponsys, 2026-12-21: v26.12.39 (Android: always notify and keep notifications, on by default).
      Modified by samschultzponsys, 2026-12-21: v26.12.40 (faster searches across mailboxes, calendar changes at once, opening mail never behind mail fetched ahead).
-     Modified by samschultzponsys, 2026-12-21: v26.12.41 (answers compressed; a folder's list asked for ahead from the sidebar). -->
+     Modified by samschultzponsys, 2026-12-21: v26.12.41 (answers compressed; a folder's list asked for ahead from the sidebar).
+     Modified by samschultzponsys, 2026-12-21: v26.12.42 (search filters from the copy; quicker refresh and first visits of a folder). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -169,7 +170,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.41**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.42**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1447,7 +1448,8 @@ ahead in the background, so moving with j / k, archiving or clicking finds them 
 
 **Compressed answers (26.12.41).** The server sends its answers (message lists, messages, folder
 lists, search results) compressed with brotli or gzip, whichever the browser accepts, a fifth of
-the size or less. A reverse proxy in front needs no compression of its own for them.
+the size or less. Answers over 2 MB (a message with its pictures inlined) go as they are: pictures
+hardly shrink, and compressing them cost more time than it saved. A reverse proxy in front needs no compression of its own for them.
 
 **Lists asked for ahead (26.12.41).** Resting the pointer on a folder in the sidebar, or pressing
 it, already asks for its list, so it is often there when the click lands.
@@ -1511,7 +1513,8 @@ all your mail" until the full search's results replace it. The subject, names an
 do: "franko", "lighting", "@frankolighting" or "orders@frankolighting.com" all find mail from
 FrankoLighting, and "#1616" finds that order number in a subject. The message's content matches
 whole words, with simple English endings ("printer" finds "printers"). Each word of a search must
-be found somewhere.
+be found somewhere. Filters on the sender, recipients, subject, flags, attachments, date and size
+are answered from the copy too (a body filter still asks the mail server).
 
 **Space.** Each user has `DREYMAIL_CACHE_USER_MB` (4096 by default; Settings → Server) for their
 copy, index and stored messages, split across their mailboxes evenly, or by the shares they choose

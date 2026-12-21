@@ -14,6 +14,7 @@
 // Modified by samschultzponsys, 2026-12-04: a one-time code found for the new-mail notification.
 // Modified by samschultzponsys, 2026-12-14: onArriving, so new mail can be held until the assistant has sorted it.
 // Modified by samschultzponsys, 2026-12-14: an 'ai' connection for the assistant's work, apart from yours.
+// Modified by samschultzponsys, 2026-12-21: withMailbox says whether the folder was just selected (no NOOP needed then).
 
 import type { ImapFlow, ListResponse, MailboxObject } from 'imapflow';
 import type { ServerEvent } from '../../../shared/types.js';
@@ -263,14 +264,21 @@ export class ImapPool {
     userId: string,
     accountId: string,
     path: string,
-    fn: (client: ImapFlow, mailbox: MailboxObject) => Promise<T>,
+    /**
+     * `justSelected` (26.12.41): the folder was selected for this call, so the server has just
+     * reported its message count; asking it again (NOOP) would only cost a round trip.
+     */
+    fn: (client: ImapFlow, mailbox: MailboxObject, justSelected: boolean) => Promise<T>,
     lane: Lane = 'main',
   ): Promise<T> {
     const asked = Date.now();
     return this.withClient(userId, accountId, async (client) => {
       let lock;
+      let justSelected = false;
       try {
+        const before = client.mailbox ? client.mailbox.path : null;
         lock = await client.getMailboxLock(path, { acquireTimeout: 60_000 });
+        justSelected = before !== (client.mailbox ? client.mailbox.path : null) || before === null;
         // Waiting for the connection (signing in, or other requests on it) and for the folder (DreyMail 26.11).
         const waited = Date.now() - asked;
         if (waited > SLOW_MS) this.opts.log?.('slow IMAP wait', { accountId, lane, folder: path, ms: waited });
@@ -279,7 +287,7 @@ export class ImapPool {
         throw new MailServerError(`Cannot open folder "${path}": ${e.responseText || e.message}`, 'protocol');
       }
       try {
-        return await fn(client, client.mailbox as MailboxObject);
+        return await fn(client, client.mailbox as MailboxObject, justSelected);
       } finally {
         lock.release();
       }

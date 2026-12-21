@@ -10,6 +10,7 @@
 // Modified by samschultzponsys, 2026-11-25: message sizes, for fetching in batches of bounded size.
 // Modified by samschultzponsys, 2026-11-27: messages DreyMail moved or deleted also lower the folder's message count.
 // Modified by samschultzponsys, 2026-12-21: any part of the subject, a name or an address found (searchText).
+// Modified by samschultzponsys, 2026-12-21: searchText takes a test (search filters answered from the copy).
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -823,10 +824,24 @@ export class MailCache {
    * inside the subject, a name or an address, or its words found in the index (headers and content).
    * Newest first, below `beforeUid`, as search() returns them.
    */
-  searchText(f: CachedFolder, q: string, beforeUid: number | null, limit: number, unreadOnly = false): CachedMessage[] {
+  searchText(f: CachedFolder, q: string, beforeUid: number | null, limit: number, unreadOnly = false, test?: (m: CachedMessage) => boolean): CachedMessage[] {
     const pieces = queryPieces(q);
-    if (!pieces.length) return [];
     const below = beforeUid ?? Number.MAX_SAFE_INTEGER;
+    // No words, only a test (filters, 26.12.41): every message of the folder, newest first.
+    if (!pieces.length && test) {
+      const out: CachedMessage[] = [];
+      const rows = this.db
+        .prepare(`SELECT uid, sort_time, flags, size, data FROM messages WHERE folder_id = ? AND uid < ? AND uid >= ? ${unreadOnly ? `AND (flags & ${SEEN}) = 0` : ''} ORDER BY uid DESC`)
+        .iterate(f.id, below, f.lowUid) as Iterable<MessageRow>;
+      for (const r of rows) {
+        const m = this.decode(f, r);
+        if (!test(m)) continue;
+        out.push(m);
+        if (out.length >= limit) break;
+      }
+      return out;
+    }
+    if (!pieces.length) return [];
     const termUids = (group: readonly string[]) =>
       (this.db.prepare(`SELECT uid FROM terms WHERE folder_id = ? AND term IN (${group.map(() => '?').join(', ')})`).all(f.id, ...group.map((t) => this.termHash(f, t))) as { uid: number }[]).map(
         (r) => r.uid,
@@ -877,7 +892,9 @@ export class MailCache {
     for (const uid of uids) {
       const r = read.get(f.id, uid) as MessageRow | undefined;
       if (!r || (unreadOnly && r.flags & SEEN)) continue;
-      out.push(this.decode(f, r));
+      const m = this.decode(f, r);
+      if (test && !test(m)) continue;
+      out.push(m);
       if (out.length >= limit) break;
     }
     return out;

@@ -91,3 +91,45 @@ describe('a search on the mail server, and messages fetched ahead (26.12.40)', (
     expect(lanes).toContain('read');
   });
 });
+
+describe('search filters answered from the copy (26.12.41)', () => {
+  const m = (over: Partial<import('../../shared/types.js').MessageSummary> = {}, internalDate = '2026-12-20T10:00:00Z') =>
+    ({
+      summary: {
+        subject: 'Your FrankoLighting order',
+        from: [{ name: 'FrankoLighting', address: 'orders@frankolighting.com' }],
+        to: [{ name: 'Sam', address: 'sam@example.com' }],
+        flagged: false,
+        answered: false,
+        hasAttachments: true,
+        size: 3 * 1024 * 1024,
+        date: internalDate,
+        ...over,
+      },
+      sortTime: Date.parse(internalDate),
+      internalDate,
+    }) as never;
+  it('knows which searches the copy can answer', async () => {
+    const { fromCopy } = await import('../src/imap/mail.js');
+    expect(fromCopy({ text: '', unread: false, filters: { from: 'franko' } })).toBe(true);
+    expect(fromCopy({ text: 'order', unread: false, filters: { attachment: true } })).toBe(true);
+    expect(fromCopy({ text: '', unread: false, filters: { body: 'invoice' } })).toBe(false);
+    expect(fromCopy({ text: '', unread: true })).toBe(false); // a plain list, answered elsewhere
+  });
+  it('tests a message the way the mail server would', async () => {
+    const { copyTest } = await import('../src/imap/mail.js');
+    const now = new Date('2026-12-21T12:00:00Z');
+    const t = (filters: object) => copyTest({ text: '', unread: false, filters }, now)!;
+    expect(t({ from: 'franko' })(m())).toBe(true);
+    expect(t({ from: 'ORDERS@frankolighting' })(m())).toBe(true);
+    expect(t({ from: 'eaton' })(m())).toBe(false);
+    expect(t({ to: 'sam@' })(m())).toBe(true);
+    expect(t({ subject: 'order' })(m())).toBe(true);
+    expect(t({ flagged: true })(m())).toBe(false);
+    expect(t({ attachment: true, largerMb: 2 })(m())).toBe(true);
+    expect(t({ largerMb: 5 })(m())).toBe(false);
+    expect(t({ date: 'week' })(m())).toBe(true);
+    expect(t({ date: 'week' })(m({}, '2026-11-01T10:00:00Z'))).toBe(false);
+    expect(copyTest({ text: 'x', unread: false })).toBeUndefined();
+  });
+});

@@ -31,9 +31,11 @@
 // Modified by samschultzponsys, 2026-12-21: any part of a subject, name or address found from the copy.
 // Modified by samschultzponsys, 2026-12-21: searches on the mail server take found messages from the copy; their conversations from the copy only.
 // Modified by samschultzponsys, 2026-12-21: messages fetched ahead use the background connection; opening one never waits behind them.
+// Modified by samschultzponsys, 2026-12-21: search filters (sender, subject, flags, date, size, attachments) answered from a complete copy.
+// Modified by samschultzponsys, 2026-12-21: no NOOP right after selecting a folder.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { queryTerms } from '../cache/searchTerms.js';
+import { fold, queryTerms } from '../cache/searchTerms.js';
 import type { SmimeInfo } from '../mail/smime.js';
 import { OpenedMemo, type OpenedMessage } from '../mail/openedMemo.js';
 import type { FetchMessageObject, ImapFlow, ListResponse, SearchObject } from 'imapflow';
@@ -52,7 +54,7 @@ import type {
 } from '../../../shared/types.js';
 import { dateRange, filterCount, type SearchFilters } from '../../../shared/search.js';
 import type { ThreadHeaders } from '../../../shared/threads.js';
-import { CacheCorruptError, imapFlags, type CachedFolder, type MailCache } from '../cache/store.js';
+import { CacheCorruptError, imapFlags, type CachedFolder, type CachedMessage, type MailCache } from '../cache/store.js';
 import type { CacheSync } from '../cache/sync.js';
 import { decideRemoteImages, displayDomain, type AutoImages } from '../mail/imageAllowlist.js';
 import { attachmentBytes, buildMessageDetail, parseRaw, type ParsedEmail } from '../mail/parse.js';
@@ -174,6 +176,40 @@ export const needsSearch = (f: ListFilter) => f.text !== '' || (!!f.filters && f
 export const isFiltered = (f: ListFilter) => f.unread || needsSearch(f);
 /** A plain word search (unread only allowed) that the cache's search index can answer (DreyMail 12.3). */
 export const indexable = (f: ListFilter) => !!f.text && !(f.filters && filterCount(f.filters) > 0) && queryTerms(f.text).length > 0;
+
+/**
+ * A search the copy can answer by itself (26.12.41): words (from the index), filters on what the
+ * copy keeps of each message (sender, recipients, subject, flags, attachments, date, size), or
+ * both. Only a filter on the message's text needs the mail server.
+ */
+export const fromCopy = (f: ListFilter) => {
+  const filters = f.filters ?? {};
+  if (filters.body) return false;
+  if (f.text) return queryTerms(f.text).length > 0;
+  return filterCount(filters) > 0;
+};
+
+/** The filters of a search as a test of a cached message, the way the mail server applies them (see searchAttempts). */
+export function copyTest(filter: ListFilter, now = new Date()): ((m: CachedMessage) => boolean) | undefined {
+  const f = filter.filters ?? {};
+  const has = (people: { name?: string | null; address?: string | null }[] | null | undefined, want: string) => {
+    const w = fold(want);
+    return (people ?? []).some((p) => fold(`${p?.name ?? ''} ${p?.address ?? ''}`).includes(w));
+  };
+  const { since, before } = dateRange(f, now);
+  const tests: ((m: CachedMessage) => boolean)[] = [];
+  if (f.from) tests.push((m) => has(m.summary.from, f.from!));
+  if (f.to) tests.push((m) => has(m.summary.to, f.to!));
+  if (f.subject) tests.push((m) => fold(m.summary.subject ?? '').includes(fold(f.subject!)));
+  if (f.flagged) tests.push((m) => m.summary.flagged);
+  if (f.answered) tests.push((m) => m.summary.answered);
+  if (f.attachment) tests.push((m) => m.summary.hasAttachments);
+  if (f.largerMb) tests.push((m) => m.summary.size > f.largerMb! * 1024 * 1024);
+  const when = (m: CachedMessage) => Date.parse(m.internalDate ?? m.summary.date ?? '') || m.sortTime;
+  if (since) tests.push((m) => when(m) >= since.getTime());
+  if (before) tests.push((m) => when(m) < before.getTime());
+  return tests.length ? (m) => tests.every((t) => t(m)) : undefined;
+}
 
 /** A message of a listing, fetched from the IMAP server (`msg`, no snippet yet) or from the cache (`summary`). */
 interface FetchedItem {
@@ -613,11 +649,12 @@ export class MailService {
     filter: ListFilter,
     lane: Lane = 'main',
   ): Promise<SourcePage> {
-    return this.pool.withMailbox(userId, source.accountId, source.folder, async (client, selected) => {
+    return this.pool.withMailbox(userId, source.accountId, source.folder, async (client, selected, justSelected) => {
       // The pooled connection may have had this folder selected for a while. Not every server
       // pushes EXISTS for mail delivered meanwhile; a NOOP makes it report new messages, so the
-      // listing (which counts from EXISTS) never misses the newest mail.
-      await client.noop();
+      // listing (which counts from EXISTS) never misses the newest mail. Just selected, the server
+      // reported them already (26.12.41).
+      if (!justSelected) await client.noop();
       const mailbox = (client.mailbox || selected) as typeof selected;
       const uidValidity = mailbox.uidValidity.toString();
       let reset = false;
@@ -774,21 +811,23 @@ export class MailService {
    * searches). Only plain word searches (and unread only) are answered here.
    */
   private indexedSourcePage(userId: string, source: ListSource, cursor: AccountCursor | undefined, limit: number, filter: ListFilter, current: Set<string>): SourcePage | null {
-    if (!this.cached || !indexable(filter)) return null;
+    if (!this.cached || !fromCopy(filter)) return null;
+    const test = copyTest(filter);
     const { accountId, folder } = source;
     return this.fromCache(userId, accountId, folder, null, ({ cache, sync }) => {
       const f = sync.ready(userId, accountId, folder);
       // All of the folder's mail, and known to match the server (see unchangedFolders).
       if (!f || !f.complete || !current.has(sourceKey(source))) return null;
+      // Words need every message's content indexed; filters alone only the copy (26.12.41).
       const state = cache.indexState(f);
-      if (state.messages === 0 || state.indexed < state.messages) return null;
+      if (filter.text && (state.messages === 0 || state.indexed < state.messages)) return null;
       let reset = false;
       if (cursor && cursor.uidValidity !== f.uidValidity) {
         reset = true;
         cursor = undefined;
       }
       if (cursor?.done) return { source, uidValidity: f.uidValidity, items: [], exhausted: true, reset };
-      const rows = cache.searchText(f, filter.text, cursor?.beforeUid ?? null, limit, filter.unread);
+      const rows = cache.searchText(f, filter.text, cursor?.beforeUid ?? null, limit, filter.unread, test);
       return { source, uidValidity: f.uidValidity, items: rows.map((m) => cachedItem(source, f.uidValidity, m)), exhausted: rows.length < limit, reset };
     });
   }
@@ -849,8 +888,8 @@ export class MailService {
    * on big folders, so the RelatedIndex remembers results and later only searches new mail.
    */
   private async findByTerms(userId: string, source: ListSource, terms: LookupTerm[]): Promise<FetchedItem[]> {
-    return this.pool.withMailbox(userId, source.accountId, source.folder, async (client, selected) => {
-      await client.noop();
+    return this.pool.withMailbox(userId, source.accountId, source.folder, async (client, selected, justSelected) => {
+      if (!justSelected) await client.noop();
       const mailbox = (client.mailbox || selected) as typeof selected;
       if (mailbox.exists === 0) return [];
       const uidValidity = mailbox.uidValidity.toString();
@@ -954,8 +993,12 @@ export class MailService {
           const sent = cache.folderByRole(userId, accountId, 'sent');
           const others = sent && sent.path !== folder ? [sent.path] : [];
           if (fresh) {
-            // The refresh button: the user wants what the mail server has now.
-            await sync.beforeListing(userId, accountId, [folder, ...others], { force: true });
+            // The refresh button: the user wants what the mail server has now. The folder on screen
+            // is waited for; Sent (for the conversations) is checked beside it in the background,
+            // and what it finds reaches the list by itself (26.12.41: both were checked one after
+            // the other on one connection, and the refresh waited its full 0.4 s).
+            for (const p of others) sync.checkSoon(userId, accountId, p, 0);
+            await sync.beforeListing(userId, accountId, [folder], { force: true });
             return;
           }
           if (!sync.isCurrent(userId, accountId, folder)) {
@@ -1053,7 +1096,7 @@ export class MailService {
     if (opts.quick) return this.quickSearch(userId, sources, previous, limit, filter);
     if (!needsSearch(filter)) this.warmSearch(userId);
     await this.prepareCached(userId, sources, filter, !!opts.fresh);
-    const current = indexable(filter) ? await this.unchangedFolders(userId, sources) : new Set<string>();
+    const current = fromCopy(filter) ? await this.unchangedFolders(userId, sources) : new Set<string>();
     step('prepare');
     const one = async (s: ListSource, lane: Lane): Promise<SourcePage | null> => {
       try {

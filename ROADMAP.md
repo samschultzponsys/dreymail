@@ -165,6 +165,9 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       again every 30 s (26.12.40).
 - [x] API answers compressed (brotli/gzip); a folder's list asked for ahead when pointed at or
       pressed in the sidebar (26.12.41).
+- [x] Search filters (sender, recipients, subject, flags, attachments, date, size) answered from a
+      complete copy; no NOOP after selecting a folder for a list or search; the refresh button
+      waits for the folder on screen only (26.12.42).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders

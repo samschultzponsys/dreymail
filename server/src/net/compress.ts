@@ -14,6 +14,12 @@ const brotli = promisify(zlib.brotliCompress);
 const gzip = promisify(zlib.gzip);
 /** Smaller answers aren't worth it. */
 const MIN_BYTES = 1024;
+/**
+ * Larger ones are mostly pictures (a message's images inlined as base64), which hardly shrink:
+ * compressing them cost more time than it saved (measured: a 2 x 4 MB photo message opened 0.1 s
+ * slower), so they go as they are.
+ */
+const MAX_BYTES = 2 * 1024 * 1024;
 
 /** Which encoding to use for an Accept-Encoding header: brotli, else gzip, else none. */
 export function pickEncoding(accept: string | string[] | undefined): 'br' | 'gzip' | null {
@@ -29,7 +35,7 @@ export async function compressAnswer(accept: string | string[] | undefined, repl
   const type = String(reply.getHeader('content-type') ?? '');
   if (!/^(application\/json|text\/(plain|html|calendar|csv))/i.test(type)) return payload;
   const body = typeof payload === 'string' ? Buffer.from(payload) : payload;
-  if (body.length < MIN_BYTES) return payload;
+  if (body.length < MIN_BYTES || body.length > MAX_BYTES) return payload;
   const encoding = pickEncoding(accept);
   if (!encoding) return payload;
   const out =
