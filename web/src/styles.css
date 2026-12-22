@@ -69,7 +69,8 @@
    Modified by samschultzponsys, 2026-12-15: styles for the assistant's additions, templates, assignments, the command palette and the attachments page.
    Modified by samschultzponsys, 2026-12-16: frequently invited people.
    Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar.
-   Modified by samschultzponsys, 2026-12-22: the composer minimizes to a bar; a drop area for files; the automatic draft save's state. */
+   Modified by samschultzponsys, 2026-12-22: the composer minimizes to a bar; a drop area for files; the automatic draft save's state.
+   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -1501,6 +1502,9 @@ body.resizing iframe { pointer-events: none; }
 .menu.context-menu { position: fixed; right: auto; z-index: 50; min-width: 210px; max-width: 280px; }
 .menu .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 .menu button:disabled { opacity: 0.5; cursor: default; background: none; }
+/* Save as (26.12.45): what was saved, or why not, under the choices. */
+.save-as-menu { min-width: 220px; }
+.menu .menu-note { max-width: 260px; padding: 6px 10px 4px; font-size: 12px; overflow-wrap: anywhere; }
 .menu.context-menu { max-height: calc(100vh - 8px); overflow-y: auto; }
 .menu.context-menu .menu-label { text-transform: none; letter-spacing: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Icon picker: a provider's icon from a list, or any website's. */

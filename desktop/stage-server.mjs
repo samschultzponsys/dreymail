@@ -1,8 +1,10 @@
 // DreyMail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-22: the JPEG XL worker and libjxl's WebAssembly (saving a message as JPEG XL).
 
 // Puts the DreyMail server into desktop/server, for "Run on this computer": the server bundled
-// with its dependencies into two files (the server and its text worker), the built web app (run
+// with its dependencies into three files (the server, its text worker and its JPEG XL worker) and
+// libjxl's WebAssembly beside them, the built web app (run
 // `npm run build` in the repository first) and the files the server reads at run time.
 // electron-builder copies the folder into the app's resources.
 import fs from 'node:fs';
@@ -24,7 +26,7 @@ fs.rmSync(out, { recursive: true, force: true });
 // next to the server: the server finds it beside itself (new URL('./textWorker.js', import.meta.url)).
 const serverDir = path.join(out, 'dist', 'server', 'server', 'src');
 await build({
-  entryPoints: { index: path.join(built, 'index.js'), textWorker: path.join(built, 'cache', 'textWorker.js') },
+  entryPoints: { index: path.join(built, 'index.js'), textWorker: path.join(built, 'cache', 'textWorker.js'), jxlWorker: path.join(built, 'export', 'jxlWorker.js') },
   outdir: serverDir,
   bundle: true,
   platform: 'node',
@@ -45,6 +47,8 @@ await build({
   legalComments: 'linked',
   logLevel: 'warning',
 });
+// Saving a message as JPEG XL (26.12.45): libjxl's encoder, read from beside the server.
+fs.copyFileSync(path.join(root, 'node_modules', '@jsquash', 'jxl', 'codec', 'enc', 'jxl_enc.wasm'), path.join(serverDir, 'jxl_enc.wasm'));
 fs.cpSync(path.join(root, 'dist', 'web'), path.join(out, 'dist', 'web'), { recursive: true });
 for (const f of ['package.json', 'CHANGES.md', 'LICENSE', 'NOTICE']) fs.copyFileSync(path.join(root, f), path.join(out, f));
 

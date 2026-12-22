@@ -13,6 +13,34 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-22 (v26.12.45): save a message as a PDF, Word document or picture
+
+- **New: Save as.** The reader's *Save* button (next to Print) saves the open message as a PDF, a
+  Word document (.docx) or a picture: PNG, JPG or JPEG XL. Each holds the message as it prints:
+  its subject and header (from, to, cc, date, attachments), then the body. Files are named after
+  the subject.
+  - Pictures and the PDF: the message is laid out in a hidden frame that runs no scripts (the
+    server's sanitized copy, 800 px wide) and drawn at twice the size for sharpness (smaller for
+    very long messages). The PDF is A4 with a margin at the top and bottom of each page, cut
+    between lines of text; written by DreyMail itself (no PDF library). Its pages are pictures, so
+    the text can't be selected.
+  - JPEG XL: browsers can't make it and this page may not run WebAssembly, so the server encodes
+    the PNG with libjxl (`@jsquash/jxl`, WebAssembly) in a worker thread (`POST /api/export/jxl`).
+  - Word: the server converts the message's HTML (`@turbodocx/html-to-docx`, `POST
+    /api/export/docx`): text, formatting, links, tables and pictures. Only pictures inside the
+    message are kept, so the converter never downloads anything.
+  - Android app: its download manager fetches only web addresses, so the finished file is held
+    by the server for 10 minutes for that user (`POST /api/export/hold`, `GET
+    /api/export/held/…`) and downloaded into Downloads.
+  - Files: `web/src/exportMessage.ts`, `web/src/exportFormats.ts`,
+    `web/src/components/SaveAsMenu.tsx` (new), `web/src/components/Reader.tsx`,
+    `web/src/styles.css`, `server/src/export/` (new: `exports.ts`, `jxlEncode.ts`,
+    `jxlWorker.ts`, `docx.ts`), `server/src/routes/api.ts`, `desktop/stage-server.mjs` (the
+    desktop app's own server carries the JPEG XL worker and libjxl), `package.json` (new:
+    `@jsquash/jxl`, `pngjs`, `@turbodocx/html-to-docx`; for the web app `modern-screenshot`).
+- Tests: `web/test/exportMessage.test.ts`, `server/test/exports.test.ts` (new).
+- Docs: `README.md` (Save as), `ROADMAP.md`.
+
 ## 2026-12-22 (v26.12.44): drafts saved every 30 seconds and faster; paste and drop attachments; minimize the composer
 
 - **New: drafts saved by themselves.** While a message changes, it is saved in Drafts every 30

@@ -42,6 +42,7 @@
 // Modified by samschultzponsys, 2026-12-21: phoneAlwaysNotify preference.
 // Modified by samschultzponsys, 2026-12-21: messages fetched ahead (ahead=1) on the background connection.
 // Modified by samschultzponsys, 2026-12-22: an autosaved draft can be removed when its message is discarded; pictures dropped or pasted from the web fetched to attach.
+// Modified by samschultzponsys, 2026-12-22: a message saved as a JPEG XL picture or a Word document; finished files held for the Android app to download.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -66,6 +67,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AccountInput, ActionResult, ComposePayload, Me, MessageAction, MessageRef, MessageSummary, OriginalMessage, VersionInfo } from '../../../shared/types.js';
 import { ORIGINAL_SHOWN_BYTES, summarizeOriginal } from '../mail/original.js';
+import { attachmentDisposition, encodeJxl, ExportError, HeldFiles, safeFileName } from '../export/exports.js';
+import { DOCX_TYPE, htmlToDocx } from '../export/docx.js';
 import { DEFAULT_MESSAGE_BUTTONS, MESSAGE_BUTTONS, type MessageButton } from '../../../shared/types.js';
 import { HOLD_MAX_MS } from '../../../shared/assistant.js';
 import { DEFAULT_ADDRESS_LINES } from '../../../shared/addressLines.js';
@@ -1388,6 +1391,66 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
       return sendError(reply, err);
     }
   });
+  // Saving a message as a picture, PDF or Word file (26.12.45). The browser makes most; the server
+  // turns its PNG into JPEG XL and its HTML into Word, and holds a finished file a few minutes for the Android app, whose
+  // download manager can only fetch a web address.
+  const held = new HeldFiles();
+  /** The one file of a multipart upload, within the upload limit. */
+  const oneFile = async (req: FastifyRequest) => {
+    let file: { name: string; type: string; body: Buffer } | null = null;
+    try {
+      for await (const part of req.parts()) {
+        if (part.type === 'file' && !file) file = { name: part.filename || 'message', type: part.mimetype || 'application/octet-stream', body: await part.toBuffer() };
+      }
+    } catch (err) {
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw new ExportError(`Too large (the limit is ${Math.round(config.maxUploadBytes / 1024 / 1024)} MB)`);
+      throw err;
+    }
+    if (!file) throw new ExportError('No file');
+    return file;
+  };
+  const exportError = (reply: FastifyReply, err: unknown) =>
+    err instanceof ExportError ? reply.code(400).send({ error: err.message }) : sendError(reply, err);
+  app.post('/api/export/jxl', async (req, reply) => {
+    try {
+      const file = await oneFile(req);
+      const out = await encodeJxl(file.body);
+      return reply.header('content-type', 'image/jxl').header('cache-control', 'no-store').send(out);
+    } catch (err) {
+      return exportError(reply, err);
+    }
+  });
+  app.post('/api/export/docx', async (req, reply) => {
+    try {
+      const file = await oneFile(req);
+      const title = typeof (req.query as { title?: unknown }).title === 'string' ? String((req.query as { title: string }).title) : 'Message';
+      const out = await htmlToDocx(file.body.toString('utf8'), title);
+      return reply.header('content-type', DOCX_TYPE).header('cache-control', 'no-store').send(out);
+    } catch (err) {
+      return exportError(reply, err);
+    }
+  });
+  app.post('/api/export/hold', async (req, reply) => {
+    try {
+      const file = await oneFile(req);
+      const name = safeFileName(file.name);
+      const token = held.hold(uid(req), name, /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream', file.body);
+      return { url: `/api/export/held/${token}/${encodeURIComponent(name)}` };
+    } catch (err) {
+      return exportError(reply, err);
+    }
+  });
+  app.get<{ Params: { token: string; name: string } }>('/api/export/held/:token/:name', async (req, reply) => {
+    const f = held.take(uid(req), req.params.token);
+    if (!f) return reply.code(404).send({ error: 'That file is no longer here; save it again' });
+    return reply
+      .header('content-type', f.type)
+      .header('content-disposition', attachmentDisposition(f.name))
+      .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'no-store')
+      .send(f.body);
+  });
+
   // A draft saved on its own while writing (26.12.44), removed when that message is discarded.
   // Only a message in the mailbox's Drafts folder.
   app.post('/api/drafts/discard', async (req, reply) => {

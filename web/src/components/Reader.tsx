@@ -23,6 +23,7 @@
 // Modified by samschultzponsys, 2026-12-15: phones: the toolbar at the bottom, no second row of big buttons; the action wheel.
 // Modified by samschultzponsys, 2026-12-15: Summarize (AI), Assign and team notes on a message.
 // Modified by samschultzponsys, 2026-12-21: a message opened while fetched ahead is asked for as opened.
+// Modified by samschultzponsys, 2026-12-22: Save as: the message as a PDF, a Word document or a picture (PNG, JPG, JPEG XL).
 
 import { openNow } from '../warm';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -80,6 +81,7 @@ import { displayName, formatFullDate, formatListDate, formatSize, refKey, toRef 
 import { Avatar } from './Avatar';
 import { MessageFrame } from './MessageFrame';
 import { MoveMenu } from './MoveMenu';
+import { SaveAsMenu } from './SaveAsMenu';
 import { buttonFill, labelOn } from '../accountTheme';
 import { SnoozeMenu } from './SnoozeMenu';
 import { formatSnoozeTime } from '../snooze';
@@ -404,6 +406,7 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
           <Printer size={17} />
           <span className="tb-label">Print</span>
         </button>
+        <SaveAsMenu detail={d} />
         <button className="icon-btn" title="Show original: the message source, its headers and SPF, DKIM and DMARC results" disabled={!primary} onClick={() => setOriginal(primary)}>
           <FileCode2 size={17} />
           <span className="tb-label">Original</span>

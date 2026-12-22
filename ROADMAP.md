@@ -23,6 +23,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [ ] Move a desktop app's on-device mail and settings to a server (and back): export and import
       of accounts, rules and calendars.
 - [ ] Several messages being written at once, each minimized to its own bar.
+- [ ] Save as PDF with selectable text (laid out as text, not a picture of each page).
+- [ ] Save several selected messages (or a whole conversation) as one PDF.
 - [ ] A macOS desktop app (it would also run on its own, like Linux and Windows).
 - [ ] Stop attaching the two-part copies of the desktop files (`DreyMail-26.11-…`) once every desktop
       install runs 26.11 or later (they are there so apps older than 26.11 find their update).
@@ -30,7 +32,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 ### Not planned
 - JMAP: only a few providers offer it (mainly Fastmail and Stalwart), and they also offer IMAP,
   which DreyMail already supports. It would mean a second mail engine next to IMAP.
-- Export of mail: mail stays on its server.
+- Export of whole mailboxes: mail stays on its server (one message can be saved as a file: Save
+  as, 26.12.45; or as .eml from Show original).
 
 ## Done
 
@@ -174,6 +177,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       once it's stored, without fetching it back; attachments by pasting (pictures, files copied
       in the file manager in the desktop app, pictures from the web) and by dragging them in; the
       composer minimizes to a bar (26.12.44).
+- [x] Save a message as a PDF, a Word document or a picture (PNG, JPG, JPEG XL) (26.12.45).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders
