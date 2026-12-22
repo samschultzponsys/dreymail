@@ -163,7 +163,8 @@
      Modified by samschultzponsys, 2026-12-22: v26.12.44 (drafts saved every 30 s and faster; paste and drop attachments; minimize the composer).
      Modified by samschultzponsys, 2026-12-22: v26.12.45 (save a message as a PDF, Word document or picture).
      Modified by samschultzponsys, 2026-12-22: v26.12.46 (selectable PDF text, Save as beside each message, Ctrl+P prints).
-     Modified by samschultzponsys, 2026-12-22: v26.12.47 (Save as beside each message in the Android app). -->
+     Modified by samschultzponsys, 2026-12-22: v26.12.47 (Save as beside each message in the Android app).
+     Modified by samschultzponsys, 2026-12-22: v26.12.48 (the desktop app saves files straight into Downloads). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -175,7 +176,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.47**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.48**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -1099,6 +1100,9 @@ under *DreyMail → Change server…*. Then it shows DreyMail in its own window:
   window from the taskbar too. A click on the tray icon brings the window back and the next click
   sends it away again (on Linux desktops where a click opens the tray menu, use *Show / hide
   DreyMail* there).
+- **Saved files.** Attachments and saved messages go straight into the Downloads folder, without
+  asking; a file never replaces one with the same name ("name (1).pdf"). Settings → This device →
+  *Saved files* picks another folder, or turns on asking where to save each file.
 - **Updates.** The app checks for a newer release every time it starts, and on demand (*DreyMail →
   Check for updates…*, the tray menu, or Settings → This device). It knows how it was installed:
   - **deb and rpm** (Fedora, Debian, Ubuntu, openSUSE): *Install update* downloads the new

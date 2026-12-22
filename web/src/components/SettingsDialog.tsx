@@ -47,6 +47,7 @@
 // Modified by samschultzponsys, 2026-12-15: reply templates; AI usage per feature; other addresses to send from.
 // Modified by samschultzponsys, 2026-12-16: people you invite often.
 // Modified by samschultzponsys, 2026-12-21: Android: always notify and keep notifications (on by default).
+// Modified by samschultzponsys, 2026-12-22: Saved files: the desktop app saves straight into Downloads (or a chosen folder) unless set to ask.
 
 import { DeviceSessionSettings } from './AppLock';
 import { ServerAdmin } from './ServerAdmin';
@@ -56,7 +57,7 @@ import { useEffect, useState } from 'react';
 import type { Permission } from '../../../shared/permissions';
 import { DEFAULT_MESSAGE_BUTTON_STYLE, DEFAULT_MESSAGE_BUTTONS, MESSAGE_BUTTONS, type MessageButtonStyle, type DomainName, type Me, type MessageButton, type NotificationContent, type Preferences, type SwipeAction, type TransitionSpeed } from '../../../shared/types';
 import { api } from '../api';
-import { desktopBridge, mailboxNotificationIcon } from '../desktop';
+import { desktopBridge, mailboxNotificationIcon, type DesktopDownloads } from '../desktop';
 import { effectiveUiScale, saveUiScale, savedUiScale, UI_SCALES, type UiScale } from '../uiScale';
 import { saveWheel, savedWheel, WHEEL_ACTIONS, WHEEL_MAX, WHEEL_NAMES, type WheelAction, type WheelSettings } from '../actionWheel';
 import { SignaturesSettings } from './SignaturesSettings';
@@ -772,6 +773,71 @@ function TrayOption() {
   );
 }
 
+/**
+ * Where saved files go (26.12.48). The desktop app: straight into the Downloads folder (the
+ * default) or a chosen folder, or asked each time. The Android app saves into Downloads; a
+ * browser saves where its own download settings say.
+ */
+export function SavedFiles({ desktop, android }: { desktop: boolean; android: boolean }) {
+  const bridge = desktopBridge();
+  const [d, setD] = useState<DesktopDownloads | null>(bridge?.downloads ?? null);
+  const [busy, setBusy] = useState(false);
+  const update = async (p: Promise<DesktopDownloads | null> | undefined) => {
+    if (!p) return;
+    setBusy(true);
+    try {
+      const next = await p;
+      if (next) setD(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <label className="label">Saved files</label>
+      {desktop && d && bridge?.setDownloads ? (
+        <div className="stack">
+          <label className="check">
+            <input type="checkbox" checked={!d.ask} disabled={busy} onChange={(e) => void update(bridge.setDownloads?.({ ask: !e.target.checked }))} />
+            Save straight into a folder, without asking
+          </label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <code className="saved-folder" title={d.folder}>
+              {d.folder}
+            </code>
+            <button className="btn" disabled={busy} onClick={() => void update(bridge.chooseDownloadFolder?.())}>
+              Change folder…
+            </button>
+            {!d.isDefault && (
+              <button className="btn ghost" disabled={busy} onClick={() => void update(bridge.setDownloads?.({ reset: true }))}>
+                Use Downloads
+              </button>
+            )}
+            <button className="btn ghost" onClick={() => bridge.openDownloadFolder?.()}>
+              Open folder
+            </button>
+          </div>
+          <div className={`hint${d.writable ? '' : ' error-text'}`}>
+            {!d.writable
+              ? 'DreyMail can’t write to this folder, so it asks where to save each file. Choose another folder.'
+              : d.ask
+                ? 'DreyMail asks where to save each attachment or saved message, starting in this folder.'
+                : 'Attachments and saved messages go straight into this folder; a file never replaces another with the same name (it becomes “name (1)”).'}
+          </div>
+        </div>
+      ) : (
+        <div className="hint">
+          {desktop
+            ? 'Update the desktop app to choose where saved files go.'
+            : android
+              ? 'Attachments and saved messages go straight into your phone’s Downloads folder, with a notification to open them.'
+              : 'Your browser decides where attachments and saved messages go: straight into its Downloads folder, or asking each time. That’s in your browser’s download settings.'}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Settings → Notifications in the Android app: Android's own per-account settings (sound, vibration). */
 function AndroidNotifications() {
   const accounts = useAccounts();
@@ -1208,6 +1274,7 @@ function ThisDevice({ prefs, save }: { prefs: Preferences; save: (p: Preferences
           <Notifications prefs={prefs} save={save} />
         )}
       </div>
+      <SavedFiles desktop={!!desktop} android={!!android} />
       {!desktop && !android && <EmailLinks />}
     </>
   );

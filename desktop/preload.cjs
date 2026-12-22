@@ -3,6 +3,7 @@
 
 // The only things the loaded web app can ask of the desktop app (window.dreymailDesktop).
 // Modified by samschultzponsys, 2026-12-22: the files copied in the file manager, for pasting as attachments.
+// Modified by samschultzponsys, 2026-12-22: where downloaded files go (straight into a folder, or asked).
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -33,4 +34,11 @@ contextBridge.exposeInMainWorld('dreymailDesktop', {
   changeServer: () => ipcRenderer.send('dreymail:change-server'),
   /** The files now copied in the file manager (26.12.44): [{ name, type, data }]. */
   clipboardFiles: () => ipcRenderer.invoke('dreymail:clipboard-files'),
+  /** Where downloaded files go (26.12.48): { ask, folder, isDefault, writable }, as when the page loaded. */
+  downloads: info.downloads ?? null,
+  /** Changes it: { ask } or { reset: true } (back to the Downloads folder); resolves to the new settings. */
+  setDownloads: (change) => ipcRenderer.invoke('dreymail:downloads', change && typeof change === 'object' ? { ask: typeof change.ask === 'boolean' ? change.ask : undefined, reset: change.reset === true } : null),
+  /** Asks for a folder; resolves to the new settings. */
+  chooseDownloadFolder: () => ipcRenderer.invoke('dreymail:downloads-choose'),
+  openDownloadFolder: () => ipcRenderer.send('dreymail:downloads-open'),
 });

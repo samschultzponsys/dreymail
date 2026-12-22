@@ -3,6 +3,7 @@
 
 // The DreyMail desktop app (desktop/) loads this web app and exposes a small bridge as
 // `window.dreymailDesktop`. In a normal browser it is absent and none of this does anything.
+// Modified by samschultzponsys, 2026-12-22: where downloaded files go.
 
 import { MAILBOX_ICONS } from '../../shared/mailboxIcons';
 import { labelOn } from './accountTheme';
@@ -32,6 +33,22 @@ export interface DesktopBridge {
   /** Minimizing hides the window to the tray (desktop app 6.2 and later). */
   minimizeToTray?: boolean;
   setMinimizeToTray?(on: boolean): void;
+  /** Where downloaded files go (desktop app 26.12.48 and later). */
+  downloads?: DesktopDownloads | null;
+  setDownloads?(change: { ask?: boolean; reset?: boolean }): Promise<DesktopDownloads | null>;
+  chooseDownloadFolder?(): Promise<DesktopDownloads | null>;
+  openDownloadFolder?(): void;
+}
+
+/** The desktop app's download settings: straight into `folder` unless `ask`. */
+export interface DesktopDownloads {
+  ask: boolean;
+  /** The folder files go into (the Downloads folder unless one was chosen). */
+  folder: string;
+  /** No folder chosen: the system's Downloads folder. */
+  isDefault: boolean;
+  /** The folder can be written to (else the app asks where to save). */
+  writable: boolean;
 }
 
 export function desktopBridge(): DesktopBridge | undefined {

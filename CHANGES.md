@@ -13,6 +13,26 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-22 (v26.12.48): the desktop app saves files straight into Downloads
+
+- **Desktop app: files go straight into a folder, without asking (the default).** Attachments and
+  saved messages (PDF, Word, pictures) go straight into the Downloads folder; before, the app asked
+  where to save every file. A file never replaces another with the same name: the second becomes
+  "name (1).pdf". Settings → This device → *Saved files*: untick *Save straight into a folder,
+  without asking* to be asked each time (the dialog starts in the folder); *Change folder…* picks
+  another folder; *Use Downloads* goes back; *Open folder* opens it. If the folder is gone or can't
+  be written to, the app uses Downloads, else asks, and Settings says so. File names are kept
+  inside the folder and safe on every system.
+  (`desktop/downloads.cjs` new; `desktop/main.cjs`: `will-download`, `dreymail:downloads`,
+  `dreymail:downloads-choose`, `dreymail:downloads-open`; `desktop/preload.cjs`;
+  `desktop/electron-builder.yml`: ships `downloads.cjs`, and the flatpak may write to the
+  Downloads folder (`--filesystem=xdg-download`); `web/src/desktop.ts`;
+  `web/src/components/SettingsDialog.tsx`: `SavedFiles`; `web/src/styles.css`)
+- The Android app already saves into the phone's Downloads folder without asking, and a browser
+  follows its own download settings; Settings → This device → *Saved files* says so there.
+- Tests: `web/test/desktopDownloads.test.ts`, `web/test/savedFiles.test.ts`. Checked in Electron
+  45: two saves of the same file land in the folder as "name.pdf" and "name (1).pdf", no dialog.
+
 ## 2026-12-22 (v26.12.47): Save as beside each message in the Android app
 
 - **Android app: Save as beside each message.** The Android app gets the Save as control in each

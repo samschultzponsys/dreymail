@@ -12,6 +12,7 @@
 // Modified by samschultzponsys, 2026-12-14: its own page when the server can't be reached (no proxy error pages), retrying by itself.
 // Modified by samschultzponsys, 2026-12-15: finds other copies of DreyMail left by earlier installs and offers to remove them.
 // Modified by samschultzponsys, 2026-12-22: files copied in the file manager can be pasted into a message as attachments.
+// Modified by samschultzponsys, 2026-12-22: downloads go straight into the Downloads folder (or a chosen one) unless set to ask.
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
@@ -27,6 +28,7 @@ const notify = require('./notify.cjs');
 const dbus = require('./dbus.cjs');
 const { LocalServer } = require('./localServer.cjs');
 const { readClipboardFiles } = require('./clipboardFiles.cjs');
+const downloads = require('./downloads.cjs');
 
 const APP_ID = 'io.github.samschultzponsys.dreymail';
 const SOURCE_URL = 'https://github.com/samschultzponsys/dreymail';
@@ -382,7 +384,50 @@ function toggleWindow() {
 const shownNotifications = new Map();
 
 ipcMain.on('dreymail:info', (e) => {
-  e.returnValue = { version: update.displayVersion(app.getVersion()), installKind, minimizeToTray: minimizeToTray() };
+  e.returnValue = { version: update.displayVersion(app.getVersion()), installKind, minimizeToTray: minimizeToTray(), downloads: downloadInfo() };
+});
+
+// ---- downloads (26.12.48) ---------------------------------------------------------------------
+// Files go straight into the Downloads folder (or the folder chosen in Settings), named so nothing
+// is overwritten; or, if set so (or the folder can't be written to), the app asks where to save.
+
+function downloadInfo() {
+  const s = downloads.downloadSettings(readConfig());
+  const downloadsDir = app.getPath('downloads');
+  return { ask: s.ask, folder: s.folder || downloadsDir, isDefault: !s.folder, writable: downloads.targetFolder(s, downloadsDir) !== null };
+}
+function setDownloadSettings(change) {
+  const cfg = readConfig();
+  writeConfig({ ...cfg, downloads: { ...downloads.downloadSettings(cfg), ...change } });
+  return downloadInfo();
+}
+function onDownload(_e, item) {
+  const s = downloads.downloadSettings(readConfig());
+  const folder = downloads.targetFolder(s, app.getPath('downloads'));
+  if (!s.ask && folder) {
+    item.setSavePath(downloads.uniquePath(folder, item.getFilename()));
+    return;
+  }
+  // Asked: the dialog opens in the chosen folder.
+  item.setSaveDialogOptions({ defaultPath: path.join(folder ?? app.getPath('downloads'), downloads.safeName(item.getFilename())) });
+}
+
+ipcMain.handle('dreymail:downloads', (e, change) => {
+  if (!isServerPage(e.senderFrame.url)) return null;
+  if (change && typeof change === 'object' && typeof change.ask === 'boolean') return setDownloadSettings({ ask: change.ask });
+  if (change && change.reset === true) return setDownloadSettings({ folder: '' });
+  return downloadInfo();
+});
+ipcMain.handle('dreymail:downloads-choose', async (e) => {
+  if (!isServerPage(e.senderFrame.url)) return null;
+  const r = await dialog.showOpenDialog(win, { title: 'Save downloaded files in', defaultPath: downloadInfo().folder, properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return downloadInfo();
+  return setDownloadSettings({ folder: r.filePaths[0] });
+});
+ipcMain.on('dreymail:downloads-open', (e) => {
+  if (!isServerPage(e.senderFrame.url)) return;
+  const folder = downloads.targetFolder(downloads.downloadSettings(readConfig()), app.getPath('downloads'));
+  if (folder) void shell.openPath(folder);
 });
 
 ipcMain.on('dreymail:minimize-to-tray', (e, on) => {
@@ -893,6 +938,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
     cb(isServerPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
   });
+  session.defaultSession.on('will-download', onDownload);
   Menu.setApplicationMenu(buildMenu());
   createWindow();
   createTray();
