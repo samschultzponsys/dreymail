@@ -13,6 +13,29 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-22 (v26.12.46): selectable text in saved PDFs, Save as beside each message, Ctrl+P prints
+
+- **PDF text can be selected.** A message saved as a PDF now carries its text laid invisibly over
+  each page's picture (text render mode 3, as scanned documents with OCR text do), so it can be
+  selected, copied and searched, and screen readers find it. Each line's words and positions are
+  read from the laid-out message before it is drawn (`joinWords`, `pageText`), placed on the page
+  that holds them and stretched to their measured width. The text's fonts are Type 3 fonts written
+  into the PDF with empty glyphs (nothing to embed, nothing drawn), up to 255 characters each, with
+  a ToUnicode map for every character (accents, CJK, emoji). Checked with pdftotext and pdffonts.
+  (`web/src/exportMessage.ts`)
+- **Save as buttons beside each message.** In the browser and the desktop app, a *Save as* group
+  (PDF · Word · PNG · JPG · JXL) sits in each message's row with the Dark/Paper and HTML/Text
+  switches, also for plain-text messages; what was saved shows beside it. The toolbar's *Save*
+  menu stays. The Android app and narrow (phone-width) windows keep only the toolbar menu.
+  (`web/src/components/SaveAsMenu.tsx`: `useSaveAs`, `SaveAsButtons`; `web/src/components/Reader.tsx`;
+  `web/src/download.ts`: `inAndroidApp`; `web/src/styles.css`)
+- **Ctrl+P / ⌘P prints the open message** (its header and body, as the Print button does), also
+  while typing. It did nothing in the desktop app, which has no Print command; there, with no
+  message open, it prints the page. In the browser with nothing open, the browser prints as before.
+  (`web/src/print.ts`: `setPrintable`, `onPrintKey`; `web/src/App.tsx`; `web/src/components/Reader.tsx`)
+- Tests: `web/test/exportMessage.test.ts` (the text layer, line joining, page placement, Ctrl+P),
+  `web/test/reader.test.ts` (the Save as row).
+
 ## 2026-12-22 (v26.12.45): save a message as a PDF, Word document or picture
 
 - **New: Save as.** The reader's *Save* button (next to Print) saves the open message as a PDF, a

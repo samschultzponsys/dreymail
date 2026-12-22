@@ -4,7 +4,8 @@
 // Saving a message as a picture (PNG, JPG, JPEG XL), a PDF or a Word file (26.12.45). The message
 // is laid out as it prints (its header, then the server's sanitized body, in a frame that runs no
 // scripts) and drawn into a picture; the PDF holds that picture page by page (A4), cut between
-// lines of text. Word gets the message itself (text, links, tables, pictures), converted by the
+// lines of text, with its text laid invisibly over the picture so it can be selected, searched
+// and copied (26.12.46). Word gets the message itself (text, links, tables, pictures), converted by the
 // server; JPEG XL is encoded by the server too (this page may not run WebAssembly).
 
 import type { MessageDetail } from '../../shared/types';
@@ -81,12 +82,57 @@ function pdfText(s: string): string {
 /** A4 in points, and the white space kept at the top and bottom of every page. */
 export const PDF_PAGE = { width: 595.28, height: 841.89, margin: 28 };
 
+/** A line of text on a PDF page, in points from the bottom left: where it starts, its baseline, its size and how wide it is. */
+export interface PdfText {
+  str: string;
+  x: number;
+  y: number;
+  size: number;
+  width: number;
+}
+
+/** Each character of the invisible text is half an em wide; each line is stretched to its measured width. */
+const GLYPH_WIDTH = 500;
+/** Characters per font: the text's fonts are simple (one byte a character), so 255 each. */
+const PER_FONT = 255;
+
+/** A ToUnicode CMap: a font's character codes (1 byte) to the characters they stand for. */
+function toUnicodeCMap(chars: string[]): string {
+  const pairs = chars.map((ch, i) => {
+    let u = '';
+    for (const unit of ch.split('')) u += unit.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase();
+    return `<${(i + 1).toString(16).padStart(2, '0').toUpperCase()}> <${u}>`;
+  });
+  const blocks: string[] = [];
+  for (let i = 0; i < pairs.length; i += 100) blocks.push(`${Math.min(100, pairs.length - i)} beginbfchar\n${pairs.slice(i, i + 100).join('\n')}\nendbfchar`);
+  return [
+    '/CIDInit /ProcSet findresource begin',
+    '12 dict begin',
+    'begincmap',
+    '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def',
+    '/CMapName /Adobe-Identity-UCS def',
+    '/CMapType 2 def',
+    '1 begincodespacerange',
+    '<00> <FF>',
+    'endcodespacerange',
+    ...blocks,
+    'endcmap',
+    'CMapName currentdict /CMap defineresource pop',
+    'end',
+    'end',
+  ].join('\n');
+}
+
 /**
- * A PDF of pictures, one per page (JPEG, full width, from below the top margin of an A4 page).
- * Written by hand: a PDF of JPEG pages is a few objects, no library needed.
+ * A PDF of pictures, one per page (JPEG, full width, from below the top margin of an A4 page),
+ * each with its text laid over it invisibly (text render mode 3, as scanned documents with OCR
+ * text are), so it can be selected, searched and copied. Written by hand: a few objects, no
+ * library needed. The text's fonts are Type 3 fonts defined in the PDF itself, with empty glyphs
+ * (nothing to embed, nothing drawn); each character code maps to its Unicode character
+ * (ToUnicode), which is what selecting and copying read.
  */
 export function buildPdf(
-  pages: { jpeg: Uint8Array; width: number; height: number }[],
+  pages: { jpeg: Uint8Array; width: number; height: number; text?: PdfText[] }[],
   opts: { title?: string; pageWidth?: number; pageHeight?: number; margin?: number; pixelWidth?: number } = {},
 ): Uint8Array {
   const W = opts.pageWidth ?? PDF_PAGE.width;
@@ -106,27 +152,90 @@ export function buildPdf(
     body();
     push('\nendobj\n');
   };
-  push('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
-  // 1 catalog, 2 pages, 3 info; then per page: page, contents, image.
-  const pageIds = pages.map((_, i) => 4 + i * 3);
-  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`));
-  obj(3, () => push(`<< /Producer (DreyMail)${opts.title ? ` /Title ${pdfText(opts.title)}` : ''} >>`));
-  pages.forEach((p, i) => {
-    const id = pageIds[i]!;
+  const stream = (n: number, data: string) => {
+    const bytes = enc.encode(data);
+    obj(n, () => {
+      push(`<< /Length ${bytes.length} >>\nstream\n`);
+      push(bytes);
+      push('\nendstream');
+    });
+  };
+  // Every character gets a font (number) and a code in it, in the order they first appear.
+  const chars: string[] = [];
+  const where = new Map<string, number>();
+  /** The text as runs of one font each: [font, hex codes]. */
+  const encodeText = (str: string): [number, string][] => {
+    const out: [number, string][] = [];
+    for (const ch of str) {
+      let i = where.get(ch);
+      if (i === undefined) {
+        i = chars.length;
+        chars.push(ch);
+        where.set(ch, i);
+      }
+      const font = Math.floor(i / PER_FONT);
+      const code = ((i % PER_FONT) + 1).toString(16).padStart(2, '0');
+      const last = out[out.length - 1];
+      if (last && last[0] === font) last[1] += code;
+      else out.push([font, code]);
+    }
+    return out;
+  };
+  const contents = pages.map((p) => {
     const pxWidth = opts.pixelWidth ?? p.width;
     const drawW = (p.width / pxWidth) * W;
     const drawH = (p.height / pxWidth) * W;
-    const content = `q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} 0 ${(H - M - drawH).toFixed(2)} cm /Im0 Do Q`;
-    obj(id, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`));
-    obj(id + 1, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    let c = `q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} 0 ${(H - M - drawH).toFixed(2)} cm /Im0 Do Q`;
+    const lines = (p.text ?? []).filter((t) => t.str.trim() && t.size > 0 && t.width > 0);
+    if (lines.length) {
+      c += '\nBT 3 Tr';
+      for (const t of lines) {
+        const parts = encodeText(t.str);
+        const n = parts.reduce((k, [, hex]) => k + hex.length / 2, 0);
+        if (!n) continue;
+        const stretch = (t.width / ((n * GLYPH_WIDTH * t.size) / 1000)) * 100;
+        c += `\n${stretch.toFixed(2)} Tz 1 0 0 1 ${t.x.toFixed(2)} ${t.y.toFixed(2)} Tm`;
+        for (const [font, hex] of parts) c += ` /F${font + 1} ${t.size.toFixed(2)} Tf <${hex}> Tj`;
+      }
+      c += '\nET';
+    }
+    return c;
+  });
+  const fonts = Math.ceil(chars.length / PER_FONT);
+  push('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+  // 1 catalog, 2 pages, 3 info, 4 the empty glyph; per font: the font and its ToUnicode; then per
+  // page: page, contents, image.
+  const fontId = (f: number) => 5 + f * 2;
+  const FIRST = 5 + fonts * 2;
+  const pageIds = pages.map((_, i) => FIRST + i * 3);
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`));
+  obj(3, () => push(`<< /Producer (DreyMail)${opts.title ? ` /Title ${pdfText(opts.title)}` : ''} >>`));
+  stream(4, `${GLYPH_WIDTH} 0 0 0 0 0 d1`);
+  for (let f = 0; f < fonts; f++) {
+    const mine = chars.slice(f * PER_FONT, (f + 1) * PER_FONT);
+    const names = mine.map((_, i) => `/g${i + 1}`);
+    obj(fontId(f), () =>
+      push(
+        `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 0 0] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << ${names.map((g) => `${g} 4 0 R`).join(' ')} >> ` +
+          `/Encoding << /Type /Encoding /Differences [1 ${names.join(' ')}] >> /FirstChar 1 /LastChar ${mine.length} /Widths [${mine.map(() => GLYPH_WIDTH).join(' ')}] ` +
+          `/Resources << >> /ToUnicode ${fontId(f) + 1} 0 R >>`,
+      ),
+    );
+    stream(fontId(f) + 1, toUnicodeCMap(mine));
+  }
+  const fontRes = fonts ? ` /Font << ${Array.from({ length: fonts }, (_, f) => `/F${f + 1} ${fontId(f)} 0 R`).join(' ')} >>` : '';
+  pages.forEach((p, i) => {
+    const id = pageIds[i]!;
+    obj(id, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${id + 2} 0 R >>${fontRes} >> /Contents ${id + 1} 0 R >>`));
+    stream(id + 1, contents[i]!);
     obj(id + 2, () => {
       push(`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`);
       push(p.jpeg);
       push('\nendstream');
     });
   });
-  const count = 4 + pages.length * 3;
+  const count = FIRST + pages.length * 3;
   const xref = length;
   let table = `xref\n0 ${count}\n0000000000 65535 f \n`;
   for (let n = 1; n < count; n++) table += `${String(offsets[n]).padStart(10, '0')} 00000 n \n`;
@@ -141,6 +250,108 @@ export function buildPdf(
   return out;
 }
 
+/** A line of the laid-out message: its words, where it is (CSS pixels from the top left) and its font size. */
+export interface TextRun {
+  str: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  size: number;
+}
+
+/** One word where it was laid out. */
+export interface WordBox {
+  str: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  size: number;
+}
+
+/**
+ * Words joined into lines: next to each other on the same line (tops within a few pixels, the
+ * next word starting where the last ended or a little after). A space goes between them unless
+ * they touch (as "plan" and "," split by markup do).
+ */
+export function joinWords(words: WordBox[]): TextRun[] {
+  const runs: TextRun[] = [];
+  let cur: TextRun | null = null;
+  for (const wd of words) {
+    const gap = cur ? wd.x - (cur.x + cur.w) : 0;
+    const sameLine = cur && Math.abs(wd.y - cur.y) < Math.max(2, cur.size * 0.3) && gap > -1 && gap < cur.size * 1.5 && Math.abs(wd.size - cur.size) < cur.size * 0.35;
+    if (cur && sameLine) {
+      cur.str += (gap > cur.size * 0.12 ? ' ' : '') + wd.str;
+      cur.w = wd.x + wd.w - cur.x;
+      cur.h = Math.max(cur.h, wd.h);
+    } else {
+      if (cur) runs.push(cur);
+      cur = { ...wd };
+    }
+  }
+  if (cur) runs.push(cur);
+  return runs;
+}
+
+/** The words of a laid-out document, in reading order, where each is on the page. */
+function layoutWords(doc: Document): WordBox[] {
+  const words: WordBox[] = [];
+  const win = doc.defaultView;
+  if (!win) return words;
+  const range = doc.createRange();
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest('style,script,title,head') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const text = node.data;
+    if (!text.trim()) continue;
+    const el = node.parentElement!;
+    const style = win.getComputedStyle(el);
+    if (style.visibility === 'hidden') continue;
+    const size = parseFloat(style.fontSize) || 14;
+    for (const m of text.matchAll(/\S+/g)) {
+      range.setStart(node, m.index);
+      range.setEnd(node, m.index + m[0].length);
+      const rects = range.getClientRects();
+      if (!rects.length) continue;
+      // A word broken over two lines (a long address): one piece per line, the letters shared out by width.
+      if (rects.length === 1) {
+        const r = rects[0]!;
+        if (r.width > 0 && r.height > 0) words.push({ str: m[0], x: r.left, y: r.top, w: r.width, h: r.height, size });
+        continue;
+      }
+      const total = Array.from(rects).reduce((n, r) => n + r.width, 0) || 1;
+      let at = 0;
+      Array.from(rects).forEach((r, i) => {
+        const take = i === rects.length - 1 ? m[0].length - at : Math.round((r.width / total) * m[0].length);
+        const piece = m[0].slice(at, at + take);
+        at += take;
+        if (piece && r.width > 0 && r.height > 0) words.push({ str: piece, x: r.left, y: r.top, w: r.width, h: r.height, size });
+      });
+    }
+  }
+  return words;
+}
+
+/**
+ * The text of each page of the PDF, in points: lines (CSS pixels, drawn at `scale`) on the page
+ * whose cut holds their middle, measured from the page's top margin.
+ */
+export function pageText(runs: TextRun[], cuts: { y: number; h: number }[], scale: number, pixelWidth: number, page = PDF_PAGE): PdfText[][] {
+  const k = page.width / pixelWidth;
+  const out: PdfText[][] = cuts.map(() => []);
+  for (const r of runs) {
+    const mid = (r.y + r.h / 2) * scale;
+    const i = cuts.findIndex((c) => mid >= c.y && mid < c.y + c.h);
+    if (i < 0) continue;
+    // The baseline: below the middle of the line box by about a third of the font size.
+    const baseline = (r.y + r.h / 2 + r.size * 0.32) * scale - cuts[i]!.y;
+    out[i]!.push({ str: r.str, x: r.x * scale * k, y: page.height - page.margin - baseline * k, size: r.size * scale * k, width: r.w * scale * k });
+  }
+  return out;
+}
+
 /** The message's HTML for Word: the printed header and body, pictures only from the message itself. */
 export function wordHtml(d: MessageDetail): string {
   const doc = printDocument(d);
@@ -149,8 +360,15 @@ export function wordHtml(d: MessageDetail): string {
   return body.replace(/<img\b[^>]*>/gi, (tag) => (/\bsrc\s*=\s*["']?data:image\//i.test(tag) ? tag : ''));
 }
 
-/** Lays the message out in a hidden frame (no scripts) and draws it into a canvas. */
-export async function drawMessage(d: MessageDetail): Promise<HTMLCanvasElement> {
+/** The message drawn: the picture, its lines of text and how much it was enlarged. */
+export interface DrawnMessage {
+  canvas: HTMLCanvasElement;
+  runs: TextRun[];
+  scale: number;
+}
+
+/** Lays the message out in a hidden frame (no scripts) and draws it into a canvas, noting where its text is. */
+export async function drawMessage(d: MessageDetail): Promise<DrawnMessage> {
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-same-origin');
   frame.setAttribute('aria-hidden', 'true');
@@ -166,14 +384,17 @@ export async function drawMessage(d: MessageDetail): Promise<HTMLCanvasElement> 
     await doc.fonts?.ready;
     const height = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
     frame.style.height = `${height}px`;
+    const runs = joinWords(layoutWords(doc));
+    const scale = drawScale(height);
     const { domToCanvas } = await import('modern-screenshot');
-    const drawn = await domToCanvas(doc.documentElement, { width: LAYOUT_WIDTH, height, scale: drawScale(height), backgroundColor: '#ffffff' });
+    const drawn = await domToCanvas(doc.documentElement, { width: LAYOUT_WIDTH, height, scale, backgroundColor: '#ffffff' });
     // Drawn on a canvas of the frame's document, which goes away with the frame: copied onto one of this page.
     const canvas = document.createElement('canvas');
     canvas.width = drawn.width;
     canvas.height = drawn.height;
     canvas.getContext('2d')?.drawImage(drawn, 0, 0);
-    return canvas;
+    // The drawing may be a pixel or so off a whole multiple; positions follow the drawing's width.
+    return { canvas, runs, scale: canvas.width / LAYOUT_WIDTH };
   } finally {
     frame.remove();
   }
@@ -199,7 +420,7 @@ async function postFile(url: string, blob: Blob, name: string): Promise<Response
   return res;
 }
 
-async function pdfFrom(canvas: HTMLCanvasElement, title: string): Promise<Blob> {
+async function pdfFrom({ canvas, runs, scale }: DrawnMessage, title: string): Promise<Blob> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error("Couldn't make the PDF");
   // The part of a page between its top and bottom margins, in pixels of the drawing.
@@ -220,7 +441,9 @@ async function pdfFrom(canvas: HTMLCanvasElement, title: string): Promise<Blob> 
     return true;
   };
   const pages = [];
-  for (const cut of pageCuts(canvas.height, pageHeight, isBlankRow)) {
+  const cuts = pageCuts(canvas.height, pageHeight, isBlankRow);
+  const text = pageText(runs, cuts, scale, w);
+  for (const [i, cut] of cuts.entries()) {
     band.clear();
     const page = document.createElement('canvas');
     page.width = w;
@@ -230,7 +453,7 @@ async function pdfFrom(canvas: HTMLCanvasElement, title: string): Promise<Blob> 
     pctx.fillRect(0, 0, w, cut.h);
     pctx.drawImage(canvas, 0, cut.y, w, cut.h, 0, 0, w, cut.h);
     const jpeg = new Uint8Array(await (await canvasBlob(page, 'image/jpeg', 0.92)).arrayBuffer());
-    pages.push({ jpeg, width: w, height: cut.h });
+    pages.push({ jpeg, width: w, height: cut.h, text: text[i] });
   }
   return new Blob([buildPdf(pages, { title, pixelWidth: w }) as BlobPart], { type: 'application/pdf' });
 }
@@ -245,10 +468,11 @@ async function docxFrom(d: MessageDetail): Promise<Blob> {
 /** Makes the file (without saving it). */
 export async function makeExport(d: MessageDetail, format: ExportFormat): Promise<Blob> {
   if (format === 'docx') return docxFrom(d);
-  const canvas = await drawMessage(d);
+  const drawn = await drawMessage(d);
+  const { canvas } = drawn;
   if (format === 'png') return canvasBlob(canvas, 'image/png');
   if (format === 'jpg') return canvasBlob(canvas, 'image/jpeg', 0.92);
-  if (format === 'pdf') return pdfFrom(canvas, d.subject || 'Message');
+  if (format === 'pdf') return pdfFrom(drawn, d.subject || 'Message');
   // JPEG XL: encoded by the server from a PNG.
   const png = await canvasBlob(canvas, 'image/png');
   const res = await postFile('/api/export/jxl', png, 'message.png');

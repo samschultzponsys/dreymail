@@ -161,7 +161,8 @@
      Modified by samschultzponsys, 2026-12-21: v26.12.42 (search filters from the copy; quicker refresh and first visits of a folder).
      Modified by samschultzponsys, 2026-12-21: v26.12.43 (new mail shows in the list sooner).
      Modified by samschultzponsys, 2026-12-22: v26.12.44 (drafts saved every 30 s and faster; paste and drop attachments; minimize the composer).
-     Modified by samschultzponsys, 2026-12-22: v26.12.45 (save a message as a PDF, Word document or picture). -->
+     Modified by samschultzponsys, 2026-12-22: v26.12.45 (save a message as a PDF, Word document or picture).
+     Modified by samschultzponsys, 2026-12-22: v26.12.46 (selectable PDF text, Save as beside each message, Ctrl+P prints). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -173,7 +174,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.45**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.46**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -372,11 +373,11 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   comes only as a web address is fetched by the server and attached. The minimize button (–)
   folds the message into a bar at the bottom, so you can read other mail while you write; click
   the bar to go on.
-- **Save as:** the reader's *Save* button saves the open message as a PDF, a Word document
-  (.docx, with its text, links, tables and pictures) or a picture (PNG, JPG or JPEG XL), with its
-  header (from, to, date, subject) as it prints. The PDF is A4, its pages cut between lines; its
-  pages are pictures of the message, so its text can't be selected (Print → Save as PDF gives
-  selectable text). Pictures the message would load from the web are in it only if they are shown.
+- **Save as:** the *Save as* buttons beside each message (PDF · Word · PNG · JPG · JXL; in the
+  browser and the desktop app) and the reader's *Save* menu save the message as a PDF, a Word
+  document (.docx, with its text, links, tables and pictures) or a picture (PNG, JPG or JPEG XL),
+  with its header (from, to, date, subject) as it prints. The PDF is A4, its pages cut between
+  lines; it looks exactly like the message, and its text can be selected, copied and searched. Pictures the message would load from the web are in it only if they are shown.
 - **Importance and read receipts:** the composer's ! and ↓ buttons send a message with high or low
   importance (shown in the message list and the reader for mail you get), and the ✓ envelope asks
   for a read receipt. A message that asks for one shows *Send receipt* / *Don't send*; nothing is
@@ -700,7 +701,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   open the menu or a message (the default), or a squirrel runs across and pulls it in, at three
   speeds; or off.
 - Keyboard shortcuts: `j`/`k` to move, `r` reply, `a` reply all, `f` forward, `e` archive,
-  `b` snooze, `#` delete, `s` flag, `u` mark unread, `c` compose, `Ctrl/Cmd+Enter` to send.
+  `b` snooze, `#` delete, `s` flag, `u` mark unread, `c` compose, `Ctrl/Cmd+Enter` to send,
+  `Ctrl/Cmd+P` to print the open message.
 - **Command palette:** `Ctrl+K` (`⌘K` on a Mac), even while typing, then type a few letters: any
   folder of any mailbox ("main inbox", "locations oak"), saved searches, Calendar, Contacts, Tasks,
   Files, Assigned, Settings, Compose, and the assistant's Ask your mail, Rules and Clean up. ↑ ↓ to

@@ -1,5 +1,6 @@
 // dreymail. Copyright (C) 2026 samschultzponsys.
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
+// Modified by samschultzponsys, 2026-12-22: Ctrl+P / ⌘P prints the open message (the desktop app printed nothing).
 
 // Printing a message: its header and body in a hidden frame, printed with the system's dialog.
 // The body is the server's sanitized HTML (no scripts); the frame allows no scripts either.
@@ -40,4 +41,30 @@ export function printMessage(d: MessageDetail) {
     }
   };
   document.body.appendChild(frame);
+}
+
+/** The message open in the reader, which Ctrl+P prints (26.12.46). */
+let printable: MessageDetail | null = null;
+export function setPrintable(d: MessageDetail | null) {
+  printable = d;
+}
+
+/**
+ * Ctrl+P / ⌘P (26.12.46): prints the open message (its header and body, not the app around it).
+ * With none open, the browser prints the page as usual; the desktop app, which has no Print
+ * command of its own, prints the page too. Returns whether it handled the key.
+ */
+export function onPrintKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'preventDefault'>, opts: { desktop?: boolean; print?: (d: MessageDetail) => void; printPage?: () => void } = {}): boolean {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return false;
+  if (printable) {
+    e.preventDefault();
+    (opts.print ?? printMessage)(printable);
+    return true;
+  }
+  if (opts.desktop) {
+    e.preventDefault();
+    (opts.printPage ?? (() => window.print()))();
+    return true;
+  }
+  return false;
 }

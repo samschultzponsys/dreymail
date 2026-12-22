@@ -3,6 +3,7 @@
 // Modified by samschultzponsys, 2026-11-13: account tag markup.
 // Modified by samschultzponsys, 2026-11-17: the account tag as a colored bubble.
 // Modified by samschultzponsys, 2026-11-24: conversations newest first.
+// Modified by samschultzponsys, 2026-12-22: the Save as buttons beside the view switches.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
@@ -116,10 +117,14 @@ describe('message notices', () => {
 
   it('puts the Dark/Paper and HTML/Text toggles together in one row', () => {
     const html = render(detail());
-    const row = html.match(/<div class="view-toggles">(.*?)<\/div><\/div>/)?.[1] ?? '';
-    expect(row).toContain('Dark');
-    expect(row).toContain('Paper');
-    expect(html).toMatch(/<div class="view-toggles">.*Paper.*HTML.*Text/);
+    // The Save as buttons (26.12.46) come first in the same row.
+    expect(html).toMatch(/<div class="view-toggles">.*Save as.*PDF.*Word.*PNG.*JPG.*JXL.*Dark.*Paper.*HTML.*Text/);
+  });
+
+  it('shows the Save as buttons even for a plain-text message (26.12.46)', () => {
+    const html = render({ ...detail(), html: null });
+    expect(html).toMatch(/<div class="view-toggles">.*Save as.*PDF/);
+    expect(html).not.toContain('Paper');
   });
 
   it('shows only the HTML/Text toggle in the light theme', () => {

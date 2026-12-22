@@ -51,6 +51,7 @@
 // Modified by samschultzponsys, 2026-12-15: the bottom-corner card follows every long job (suggestions, invoices, mail merge).
 // Modified by samschultzponsys, 2026-12-16: a tapped notification switches to its message's mailbox.
 // Modified by samschultzponsys, 2026-12-16: the assistant opens on any of its tabs from a background job's card.
+// Modified by samschultzponsys, 2026-12-22: Ctrl+P / ⌘P prints the open message.
 
 import { GO_EVENT } from './goto';
 import { CommandPalette, type Command } from './components/CommandPalette';
@@ -59,6 +60,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AccountView, AttachmentView, MailboxGroupView, MessageAction, MessageDetail, MessageRef, MessageSummary, TopFolder } from '../../shared/types';
 import { composerFromPayload, filesFrom, isSending } from './sending';
+import { onPrintKey } from './print';
 import { SendingBox } from './components/SendingBox';
 import { groupConversations, rowOf } from '../../shared/threads';
 import { inboxUnread } from '../../shared/unread';
@@ -758,6 +760,14 @@ export function App() {
     },
     [navigate, route, push, qc],
   );
+
+  // Ctrl+P / ⌘P prints the open message (26.12.46), also while typing; the desktop app prints the
+  // page when none is open (it has no Print command of its own).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => void onPrintKey(e, { desktop: !!(window as { dreymailDesktop?: unknown }).dreymailDesktop });
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // The command palette (26.12.24): Ctrl+K / ⌘K anywhere, even while typing.
   const [palette, setPalette] = useState(false);

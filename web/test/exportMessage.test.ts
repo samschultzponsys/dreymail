@@ -4,7 +4,8 @@
 // Saving a message as a picture, PDF or Word file (26.12.45): the parts that need no browser.
 
 import { describe, expect, it } from 'vitest';
-import { buildPdf, drawScale, EXPORT_FORMATS, exportFileName, pageCuts, wordHtml } from '../src/exportMessage';
+import { buildPdf, drawScale, EXPORT_FORMATS, exportFileName, joinWords, pageCuts, pageText, wordHtml } from '../src/exportMessage';
+import { onPrintKey, setPrintable } from '../src/print';
 
 const text = (b: Uint8Array) => Buffer.from(b).toString('latin1');
 
@@ -72,7 +73,7 @@ describe('the PDF', () => {
     const startxref = Number(/startxref\n(\d+)/.exec(s)![1]);
     expect(s.slice(startxref, startxref + 4)).toBe('xref');
     const rows = s.slice(startxref).split('\n').slice(3);
-    for (let n = 1; n <= 9; n++) {
+    for (let n = 1; n <= 10; n++) {
       const at = Number(rows[n - 1]!.slice(0, 10));
       expect(s.slice(at, at + `${n} 0 obj`.length)).toBe(`${n} 0 obj`);
     }
@@ -103,5 +104,73 @@ describe('Word', () => {
     expect(html).not.toContain('tracker.example');
     expect(html).not.toContain('/api/x');
     expect(html).not.toContain('<style>');
+  });
+});
+
+describe('selectable text in the PDF (26.12.46)', () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  it('lays the text over the picture invisibly, with each character mapped to Unicode', () => {
+    const s = text(buildPdf([{ jpeg, width: 100, height: 100, text: [{ str: 'Hi ü', x: 10, y: 700, size: 12, width: 24 }] }]));
+    expect(s).toContain('BT 3 Tr');
+    expect(s).toContain('/Subtype /Type3');
+    // 4 characters, half an em each at 12 pt = 24 pt: no stretching needed.
+    expect(s).toContain('100.00 Tz 1 0 0 1 10.00 700.00 Tm /F1 12.00 Tf <01020304> Tj');
+    expect(s).toContain('<01> <0048>');
+    expect(s).toContain('<04> <00FC>');
+  });
+  it('maps characters outside the first 16 bits, and uses a second font past 255 characters', () => {
+    const many = Array.from({ length: 300 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('') + '🐿';
+    const s = text(buildPdf([{ jpeg, width: 100, height: 100, text: [{ str: many, x: 0, y: 0, size: 10, width: 100 }] }]));
+    expect(s).toContain('/F2 10.00 Tf');
+    expect(s).toContain('<D83DDC3F>');
+    expect(s.match(/\/Subtype \/Type3/g)).toHaveLength(2);
+  });
+  it('joins words on a line, with spaces only where there was a gap', () => {
+    const w = (str: string, x: number, y: number, wd: number) => ({ str, x, y, w: wd, h: 18, size: 14 });
+    expect(joinWords([w('Here', 0, 0, 30), w('is', 34, 0, 10), w('plan', 48, 0, 28), w(',', 76, 0, 3), w('Next', 0, 20, 30)]).map((r) => r.str)).toEqual(['Here is plan,', 'Next']);
+  });
+  it('puts each line on the page that holds it, measured in points', () => {
+    const runs = [
+      { str: 'A', x: 10, y: 10, w: 100, h: 20, size: 14 },
+      { str: 'B', x: 10, y: 600, w: 100, h: 20, size: 14 },
+    ];
+    const pages = pageText(runs, [{ y: 0, h: 1000 }, { y: 1000, h: 1000 }], 2, 1600);
+    expect(pages[0]!.map((t) => t.str)).toEqual(['A']);
+    expect(pages[1]!.map((t) => t.str)).toEqual(['B']);
+    const k = 595.28 / 1600;
+    expect(pages[0]![0]!.x).toBeCloseTo(20 * k);
+    expect(pages[0]![0]!.width).toBeCloseTo(200 * k);
+    expect(pages[0]![0]!.size).toBeCloseTo(28 * k);
+    expect(pages[1]![0]!.y).toBeCloseTo(841.89 - 28 - ((600 + 10 + 14 * 0.32) * 2 - 1000) * k);
+  });
+});
+
+describe('Ctrl+P (26.12.46)', () => {
+  const key = (over: Partial<KeyboardEvent> = {}) => {
+    const e = { key: 'p', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, prevented: false, preventDefault() { this.prevented = true; }, ...over };
+    return e;
+  };
+  it('prints the open message', () => {
+    const printed: string[] = [];
+    setPrintable({ subject: 'Plan' } as never);
+    const e = key();
+    expect(onPrintKey(e, { print: (d) => printed.push(d.subject) })).toBe(true);
+    expect(e.prevented).toBe(true);
+    expect(printed).toEqual(['Plan']);
+    expect(onPrintKey(key({ ctrlKey: false, metaKey: true }), { print: (d) => printed.push(d.subject) })).toBe(true);
+    setPrintable(null);
+  });
+  it('leaves the browser alone with nothing open; the desktop app prints the page', () => {
+    let page = 0;
+    const e = key();
+    expect(onPrintKey(e, { printPage: () => page++ })).toBe(false);
+    expect(e.prevented).toBe(false);
+    expect(onPrintKey(key(), { desktop: true, printPage: () => page++ })).toBe(true);
+    expect(page).toBe(1);
+  });
+  it('ignores other keys', () => {
+    expect(onPrintKey(key({ key: 'o' }), { desktop: true, printPage: () => undefined })).toBe(false);
+    expect(onPrintKey(key({ shiftKey: true }), { desktop: true, printPage: () => undefined })).toBe(false);
+    expect(onPrintKey(key({ ctrlKey: false }), { desktop: true, printPage: () => undefined })).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-17: pictures fetched for the image viewer.
 // Modified by samschultzponsys, 2026-12-03: the Android app saves into Downloads (not a lost blob: link); a saved file opens with a tap.
+// Modified by samschultzponsys, 2026-12-22: tells whether the page runs in the Android app.
 
 import { ApiError } from './api';
 
@@ -67,6 +68,8 @@ export function androidDownloads(): AndroidDownloads | null {
   return b && typeof b.download === 'function' && typeof b.downloadStatus === 'function' && typeof b.openDownload === 'function' ? (b as AndroidDownloads) : null;
 }
 const isAndroidApp = () => typeof navigator !== 'undefined' && navigator.userAgent.includes('DreyMailAndroid');
+/** Running in the Android app (26.12.46). */
+export const inAndroidApp = isAndroidApp;
 
 /** Lets the Android app download the file into Downloads, following its progress. */
 async function downloadOnAndroid(android: AndroidDownloads, url: string, filename: string, mimeType: string, onState: (s: DownloadState) => void, signal?: AbortSignal): Promise<void> {

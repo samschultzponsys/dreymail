@@ -24,13 +24,14 @@
 // Modified by samschultzponsys, 2026-12-15: Summarize (AI), Assign and team notes on a message.
 // Modified by samschultzponsys, 2026-12-21: a message opened while fetched ahead is asked for as opened.
 // Modified by samschultzponsys, 2026-12-22: Save as: the message as a PDF, a Word document or a picture (PNG, JPG, JPEG XL).
+// Modified by samschultzponsys, 2026-12-22: Save as buttons beside each message's view switches (web and desktop); Ctrl+P prints the open message.
 
 import { openNow } from '../warm';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { InviteCard } from './InviteCard';
 import { GmailLabels } from './GmailLabels';
 import { ReadReceipt } from './ReadReceipt';
-import { printMessage } from '../print';
+import { printMessage, setPrintable } from '../print';
 import { FollowUpMenu } from './FollowUpMenu';
 import { fetchJson } from '../api';
 import { unreachable } from '../offline';
@@ -81,12 +82,12 @@ import { displayName, formatFullDate, formatListDate, formatSize, refKey, toRef 
 import { Avatar } from './Avatar';
 import { MessageFrame } from './MessageFrame';
 import { MoveMenu } from './MoveMenu';
-import { SaveAsMenu } from './SaveAsMenu';
+import { SaveAsButtons, SaveAsMenu } from './SaveAsMenu';
 import { buttonFill, labelOn } from '../accountTheme';
 import { SnoozeMenu } from './SnoozeMenu';
 import { formatSnoozeTime } from '../snooze';
 import { linkify } from '../mailto';
-import { downloadFile, downloadLabel, downloadPercent, isViewableImage, type DownloadState } from '../download';
+import { downloadFile, downloadLabel, downloadPercent, isViewableImage, type DownloadState, inAndroidApp } from '../download';
 import { ImageViewer } from './ImageViewer';
 import { OriginalDialog } from './OriginalDialog';
 import { ContextMenu } from './MailboxMenu';
@@ -259,6 +260,11 @@ export function Reader({ openRef, conversation, account, multipleAccounts, folde
     retry,
   });
   const d = q.data;
+  // Ctrl+P prints this message (26.12.46).
+  useEffect(() => {
+    setPrintable(d ?? null);
+    return () => setPrintable(null);
+  }, [d]);
 
   // With its pictures loaded, a reply quotes a copy without them (quotableDetail): fetched ahead once
   // the message is shown, so Reply doesn't wait for the server (26.12).
@@ -674,10 +680,14 @@ function MessageCard({
     );
   }
 
-  // How to show an HTML message: dark/paper (dark theme only) and HTML/plain text, kept on one line.
-  const viewToggles = d?.html && ((theme === 'dark' && !showText) || d.text) && (
+  // How to show an HTML message: dark/paper (dark theme only) and HTML/plain text, kept on one line;
+  // and, in the browser and the desktop app, buttons to save it as a file (26.12.46). The Android
+  // app keeps those in the toolbar's Save menu (the line is too narrow there).
+  const showSaveAs = !!d && !inAndroidApp();
+  const viewToggles = d && ((d.html && ((theme === 'dark' && !showText) || d.text)) || showSaveAs) && (
     <div className="view-toggles">
-      {theme === 'dark' && !showText && (
+      {showSaveAs && <SaveAsButtons detail={d} />}
+      {d.html && theme === 'dark' && !showText && (
         <div className="segmented" title="How to display this message in dark mode">
           <button className={mode === 'dark' ? 'on' : ''} onClick={() => setModeOverride('dark')}>
             Dark
@@ -687,7 +697,7 @@ function MessageCard({
           </button>
         </div>
       )}
-      {d.text && (
+      {d.html && d.text && (
         <div className="segmented" title="Show the HTML or plain-text version">
           <button className={showText ? '' : 'on'} onClick={() => setShowText(false)}>
             HTML
