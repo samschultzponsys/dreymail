@@ -22,6 +22,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       the inbox, with the assistant moving each message into the inbox once sorted.
 - [ ] Move a desktop app's on-device mail and settings to a server (and back): export and import
       of accounts, rules and calendars.
+- [ ] Several messages being written at once, each minimized to its own bar.
 - [ ] A macOS desktop app (it would also run on its own, like Linux and Windows).
 - [ ] Stop attaching the two-part copies of the desktop files (`DreyMail-26.11-…`) once every desktop
       install runs 26.11 or later (they are there so apps older than 26.11 find their update).
@@ -169,6 +170,10 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       complete copy; no NOOP after selecting a folder for a list or search; the refresh button
       waits for the folder on screen only (26.12.42).
 - [x] A mailbox change reaches the open list after 150 ms instead of 400 ms (26.12.43).
+- [x] Drafts saved every 30 s while writing (removed again on Discard); saving a draft answers
+      once it's stored, without fetching it back; attachments by pasting (pictures, files copied
+      in the file manager in the desktop app, pictures from the web) and by dragging them in; the
+      composer minimizes to a bar (26.12.44).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders

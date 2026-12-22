@@ -41,6 +41,7 @@
 // Modified by samschultzponsys, 2026-12-16: frequently invited people, and people recommended to invite.
 // Modified by samschultzponsys, 2026-12-21: phoneAlwaysNotify preference.
 // Modified by samschultzponsys, 2026-12-21: messages fetched ahead (ahead=1) on the background connection.
+// Modified by samschultzponsys, 2026-12-22: an autosaved draft can be removed when its message is discarded; pictures dropped or pasted from the web fetched to attach.
 
 import type { Followups } from '../mail/followups.js';
 import type { Directory } from '../directory.js';
@@ -75,7 +76,7 @@ import { connectImap, MailServerError, testConnection } from '../imap/connect.js
 import { MessageGoneError, StaleError, type ListSource, type MailService } from '../imap/mail.js';
 import { NotFoundError, type ImapPool } from '../imap/pool.js';
 import { AvatarService, normaliseEmail } from '../net/avatars.js';
-import { RemoteImageCache, type RemoteImage } from '../net/remoteImages.js';
+import { fetchRemoteImage, RemoteImageCache, RemoteImageError, type RemoteImage } from '../net/remoteImages.js';
 import { displayDomain, MAX_ALLOWED_DOMAINS, normaliseDomain } from '../mail/imageAllowlist.js';
 import { FailureLimiter, hashPassword, passwordSchema, verifyPassword } from '../auth/password.js';
 import { TRUSTED_TTL, type Sessions } from '../auth/session.js';
@@ -1385,6 +1386,34 @@ export async function registerApiRoutes(app: FastifyInstance, deps: ApiDeps) {
       return await compose.saveDraft(uid(req), payload, files);
     } catch (err) {
       return sendError(reply, err);
+    }
+  });
+  // A draft saved on its own while writing (26.12.44), removed when that message is discarded.
+  // Only a message in the mailbox's Drafts folder.
+  app.post('/api/drafts/discard', async (req, reply) => {
+    try {
+      const ref = refSchema.parse((req.body as { ref?: unknown } | null)?.ref);
+      const userId = uid(req);
+      requireAccount(userId, ref.accountId);
+      const drafts = await mail.specialFolder(userId, ref.accountId, 'drafts');
+      if (!drafts || drafts !== ref.folder) return reply.code(400).send({ error: 'Not a draft' });
+      await mail.deleteDraft(userId, ref);
+      return { ok: true };
+    } catch (err) {
+      return sendError(reply, err);
+    }
+  });
+  // A picture dragged or pasted from a web page that gave only its address (26.12.44): fetched by
+  // the server (public addresses only, size-capped) so it can be attached.
+  app.post('/api/compose/remote-image', async (req, reply) => {
+    const body = z.object({ url: z.string().url().max(4000) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Not a picture address' });
+    try {
+      const img = await (fetchImage ?? fetchRemoteImage)(body.data.url);
+      return reply.header('content-type', img.contentType).header('cache-control', 'no-store').send(img.body);
+    } catch (err) {
+      const status = err instanceof RemoteImageError ? err.status : 502;
+      return reply.code(status).send({ error: "Couldn't get that picture" });
     }
   });
 

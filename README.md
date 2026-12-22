@@ -159,7 +159,8 @@
      Modified by samschultzponsys, 2026-12-21: v26.12.40 (faster searches across mailboxes, calendar changes at once, opening mail never behind mail fetched ahead).
      Modified by samschultzponsys, 2026-12-21: v26.12.41 (answers compressed; a folder's list asked for ahead from the sidebar).
      Modified by samschultzponsys, 2026-12-21: v26.12.42 (search filters from the copy; quicker refresh and first visits of a folder).
-     Modified by samschultzponsys, 2026-12-21: v26.12.43 (new mail shows in the list sooner). -->
+     Modified by samschultzponsys, 2026-12-21: v26.12.43 (new mail shows in the list sooner).
+     Modified by samschultzponsys, 2026-12-22: v26.12.44 (drafts saved every 30 s and faster; paste and drop attachments; minimize the composer). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -171,7 +172,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.43**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.44**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -362,6 +363,14 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
 - Mark read/unread, flag, move, archive, delete (to Trash, expunge only from Trash), multi-select.
   On Gmail, Archive moves mail to All Mail (taking off the Inbox label), as Gmail itself does, and
   never makes an "Archive" label.
+- **Writing:** what you write is saved in Drafts by itself every 30 seconds while it changes (the
+  title bar says when), so nothing is lost if the page closes or the device restarts; *Discard*
+  removes that draft again. Attach files with the paperclip, by pasting (a picture copied from a
+  web page or an app, or files copied in the file manager: in the desktop app; a browser only gets
+  their location, so drag them in there) or by dragging them onto the message; a picture that
+  comes only as a web address is fetched by the server and attached. The minimize button (–)
+  folds the message into a bar at the bottom, so you can read other mail while you write; click
+  the bar to go on.
 - **Importance and read receipts:** the composer's ! and ↓ buttons send a message with high or low
   importance (shown in the message list and the reader for mail you get), and the ✓ envelope asks
   for a read receipt. A message that asks for one shows *Send receipt* / *Don't send*; nothing is

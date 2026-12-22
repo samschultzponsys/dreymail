@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
 // The only things the loaded web app can ask of the desktop app (window.dreymailDesktop).
+// Modified by samschultzponsys, 2026-12-22: the files copied in the file manager, for pasting as attachments.
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -30,4 +31,6 @@ contextBridge.exposeInMainWorld('dreymailDesktop', {
   minimizeToTray: !!info.minimizeToTray,
   setMinimizeToTray: (on) => ipcRenderer.send('dreymail:minimize-to-tray', !!on),
   changeServer: () => ipcRenderer.send('dreymail:change-server'),
+  /** The files now copied in the file manager (26.12.44): [{ name, type, data }]. */
+  clipboardFiles: () => ipcRenderer.invoke('dreymail:clipboard-files'),
 });

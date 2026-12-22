@@ -15,6 +15,7 @@
 // Modified by samschultzponsys, 2026-12-14: the message replied to or forwarded stays out of the editor, behind "•••", until asked for.
 // Modified by samschultzponsys, 2026-12-14: sending while the server can't be reached keeps the message on this device until it's back.
 // Modified by samschultzponsys, 2026-12-15: reply templates (filled in by the AI on request); replies from the address the mail was sent to; remind if no reply; mail merge.
+// Modified by samschultzponsys, 2026-12-22: saved as a draft every 30 seconds; files pasted or dropped in are attached; minimizes to a bar.
 
 import {
   ArrowDown,
@@ -28,6 +29,7 @@ import {
   List,
   ListOrdered,
   Maximize2,
+  Minus,
   Minimize2,
   MoreHorizontal,
   Paperclip,
@@ -35,6 +37,7 @@ import {
   RemoveFormatting,
   Send,
   ChevronDown,
+  ChevronUp,
   Clock,
   Strikethrough,
   Trash2,
@@ -58,6 +61,7 @@ import { toLocalInput } from '../snooze';
 import { formatDelay, formatSize } from '../util';
 import { unreachable } from '../offline';
 import { dequeue, enqueue } from '../outbox';
+import { classifyTransfer, desktopClipboardFiles, fileFromUrl, onlyImageUrls, transferFiles, transferInfo } from '../composerFiles';
 import { bubbleLabel, splitAddresses } from '../addresses';
 import { TemplatePicker } from './AssistantExtras';
 import { MailMergePanel } from './MailMerge';
@@ -94,6 +98,9 @@ export interface ComposerInit {
   /** Remind me if no reply in this many days (26.12.24). */
   remindNoReply?: number;
 }
+
+/** How often a message being written is saved as a draft on its own (26.12.44), for recovery. */
+export const AUTOSAVE_MS = 30_000;
 
 /** defaultParagraphSeparator is set once per page (26.12). */
 let paragraphsSet = false;
@@ -176,6 +183,10 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const [fwd, setFwd] = useState<AttachmentView[]>(init.forwardAttachments);
   const [fwdSource, setFwdSource] = useState<MessageRef | null>(init.forwardFrom);
   const [draft, setDraft] = useState<MessageRef | null>(init.replaceDraft);
+  // The draft and attachments as of now, also right after a save that hasn't re-rendered yet: a
+  // save or send waiting for the one before it reads them from here (26.12.44).
+  const latest = useRef({ draft, fwd, fwdSource, files });
+  latest.current = { draft, fwd, fwdSource, files };
   const [busy, setBusy] = useState<'send' | 'draft' | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const attachList = useRef<HTMLDivElement>(null);
@@ -188,11 +199,19 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
       .join('');
     editor.current?.insertAdjacentHTML('afterbegin', html);
     if (!subject.trim() && templateSubject) setSubject(templateSubject);
-    setDirty(true);
+    markDirty();
   };
   const [error, setError] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
+  // Minimized (26.12.44): folded into a bar at the bottom, so other mail can be read meanwhile.
+  const [minimized, setMinimized] = useState(false);
   const [dirty, setDirty] = useState(false);
+  /** Counts edits to the message, so a save that finishes after more typing leaves it unsaved. */
+  const edits = useRef(0);
+  const markDirty = () => {
+    edits.current++;
+    setDirty(true);
+  };
   const editor = useRef<HTMLDivElement>(null);
   // Phones (CSS only applies there): while the message itself is being typed, the fields above it
   // fold into one line so what you type stays in view above the keyboard; the formatting buttons
@@ -292,8 +311,14 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     html: bodyHtml(),
     inReplyTo: init.inReplyTo,
     references: init.references,
-    forwardFrom: fwdSource && fwd.length ? { ...fwdSource, indices: fwd.map((a) => a.index) } : null,
-    replaceDraft: draft,
+    forwardFrom:
+      latest.current.fwdSource && latest.current.fwd.length
+        ? {
+            ...latest.current.fwdSource,
+            indices: latest.current.fwd.map((a) => a.index),
+          }
+        : null,
+    replaceDraft: latest.current.draft,
     answering: init.answering,
     importance,
     readReceipt,
@@ -338,10 +363,14 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   const send = async (at?: Date) => {
     if (refuseTooLarge()) return;
     setBusy('send');
+    sending.current = true;
     setError(null);
     try {
+      // A draft being saved right now is replaced by what's sent, not left behind.
+      await saving.current?.catch(() => undefined);
       const wait = at ? null : undoSeconds > 0 ? new Date(Date.now() + undoSeconds * 1000) : null;
-      const res = await api.send(payload(), files, at ?? wait ?? undefined, files.length ? setUploadPct : undefined);
+      const sendFiles = latest.current.files;
+      const res = await api.send(payload(), sendFiles, at ?? wait ?? undefined, sendFiles.length ? setUploadPct : undefined);
       if (res.scheduled) {
         const id = res.scheduled.id;
         const back = snapshot();
@@ -361,7 +390,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
         try {
           const p = payload();
           const back = snapshot();
-          const id = await enqueue({ kind: 'send', payload: p, files, sendAt: at ? at.toISOString() : null, subject: p.subject });
+          const id = await enqueue({ kind: 'send', payload: p, files: latest.current.files, sendAt: at ? at.toISOString() : null, subject: p.subject });
           const undo = { label: 'Undo', run: () => void dequeue(id).then((had) => (had ? onReopen?.(back) : onToast('It was already sent.', true))) };
           onToast(at ? 'Offline: it will be scheduled once DreyMail is back.' : 'Offline: it will be sent once DreyMail is back.', false, undo);
           onClose();
@@ -371,6 +400,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
         }
       }
       setError((err as Error).message);
+      sending.current = false;
     } finally {
       setBusy(null);
       setUploadPct(null);
@@ -393,41 +423,185 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
     return d;
   };
 
-  const saveDraft = async () => {
+  /** A draft save under way (manual or automatic); the next one, and Send, wait for it. */
+  const saving = useRef<Promise<void> | null>(null);
+  const sending = useRef(false);
+  /** The draft exists only because it was saved on its own (26.12.44): discarding removes it. */
+  const autoOnly = useRef(false);
+  const [autoState, setAutoState] = useState<{ at: Date } | 'saving' | 'failed' | null>(null);
+
+  /** Saves a draft. Quiet (the automatic save): no toast, no busy buttons, failures only noted. */
+  const storeDraft = async (quiet: boolean) => {
+    await saving.current?.catch(() => undefined);
+    if (sending.current) return;
     if (refuseTooLarge()) return;
-    setBusy('draft');
-    setError(null);
-    try {
-      const res = await api.saveDraft(payload(), files, files.length ? setUploadPct : undefined);
-      let remainingFiles = files.length;
-      if (res.draft) {
-        setDraft(res.draft);
-        // Attachments now live in the saved draft (the previous one was replaced), so future
-        // saves and the final send carry them over from there.
-        if (files.length || fwd.length) {
-          const saved = await api.message(res.draft, 'block');
-          setFwdSource(res.draft);
-          setFwd(saved.attachments.filter((a) => !a.inline));
-          setFiles([]);
-          remainingFiles = 0;
-        }
+    const job = (async () => {
+      const startEdits = edits.current;
+      const sentFiles = latest.current.files;
+      const hadDraft = !!latest.current.draft;
+      const startFields = [to, cc, bcc, subject, accountId];
+      if (quiet) setAutoState('saving');
+      else {
+        setBusy('draft');
+        setError(null);
       }
-      setDirty(false);
-      setBaseline(JSON.stringify([to, cc, bcc, subject, accountId, remainingFiles]));
-      onToast('Draft saved');
-      onSent();
-    } catch (err) {
-      setError((err as Error).message);
+      try {
+        const res = await api.saveDraft(payload(), sentFiles, sentFiles.length ? setUploadPct : undefined);
+        let remainingFiles = sentFiles.length;
+        if (res.draft) {
+          latest.current = { ...latest.current, draft: res.draft };
+          setDraft(res.draft);
+          autoOnly.current = quiet && (autoOnly.current || !hadDraft);
+          // Attachments now live in the saved draft (the previous one was replaced), so future
+          // saves and the final send carry them over from there. The server says which they are
+          // (26.12.44); an older answer without them means fetching the draft.
+          if (sentFiles.length || latest.current.fwd.length) {
+            const list = (res.attachments ?? (await api.message(res.draft, 'block')).attachments).filter((a) => !a.inline);
+            // Files added while saving stay to be uploaded next time.
+            const left = latest.current.files.filter((f) => !sentFiles.includes(f));
+            latest.current = {
+              ...latest.current,
+              fwdSource: res.draft,
+              fwd: list,
+              files: left,
+            };
+            setFwdSource(res.draft);
+            setFwd(list);
+            setFiles(left);
+            remainingFiles = 0;
+          }
+        }
+        if (edits.current === startEdits) setDirty(false);
+        setBaseline(JSON.stringify([...startFields, remainingFiles]));
+        if (quiet) setAutoState({ at: new Date() });
+        else {
+          setAutoState(null);
+          autoOnly.current = false;
+          onToast('Draft saved');
+          // The lists refresh; the automatic save leaves that to the live updates.
+          onSent();
+        }
+      } catch (err) {
+        if (quiet) setAutoState('failed');
+        else setError((err as Error).message);
+      } finally {
+        if (!quiet) setBusy(null);
+        setUploadPct(null);
+      }
+    })();
+    saving.current = job;
+    try {
+      await job;
     } finally {
-      setBusy(null);
-      setUploadPct(null);
+      if (saving.current === job) saving.current = null;
     }
   };
+  const saveDraft = () => storeDraft(false);
 
+  // Saved as a draft every 30 seconds while there are changes (26.12.44), so nothing is lost if the
+  // page closes or the device restarts. The latest state is read through a ref.
+  const autosave = useRef<() => void>(() => undefined);
+  autosave.current = () => {
+    if (!unsaved || busy !== null || sending.current || saving.current || merging) return;
+    if (sizeCheck.level === 'over') return;
+    const hasContent = !!(to.trim() || cc.trim() || bcc.trim() || subject.trim() || files.length || (editor.current?.textContent ?? '').trim() || editor.current?.querySelector('img'));
+    if (!hasContent) return;
+    void storeDraft(true);
+  };
+  useEffect(() => {
+    const t = window.setInterval(() => autosave.current(), AUTOSAVE_MS);
+    return () => window.clearInterval(t);
+  }, []);
+
+  /** Removes a draft that was only saved on its own (the message is being thrown away). */
+  const dropAutoDraft = () => {
+    void (async () => {
+      await saving.current?.catch(() => undefined);
+      const ref = latest.current.draft;
+      if (!autoOnly.current || !ref) return;
+      await api.discardDraft(ref).catch(() => undefined);
+      onSent();
+    })();
+  };
+  /** Close: unsaved changes are discarded once confirmed; what was saved on its own stays in Drafts. */
   const close = () => {
-    if (unsaved && !window.confirm('Discard this message?')) return;
+    if (unsaved) {
+      if (!window.confirm('Discard this message?')) return;
+      dropAutoDraft();
+    } else if (draft && autoOnly.current) onToast('Saved in Drafts');
     onClose();
   };
+  /** Discard (the bin): the message is thrown away, with the draft it saved on its own. */
+  const discard = () => {
+    if ((unsaved || (autoOnly.current && draft)) && !window.confirm('Discard this message?')) return;
+    dropAutoDraft();
+    onClose();
+  };
+
+  /** Files picked, pasted or dropped in: attached under the message. */
+  const addFiles = (picked: File[]) => {
+    if (!picked.length) return;
+    setFiles((f) => [...f, ...picked]);
+    markDirty();
+    onToast(picked.length === 1 ? `Attached ${picked[0]!.name}` : `Attached ${picked.length} files`);
+    // Bring them into view under the message.
+    window.setTimeout(
+      () =>
+        attachList.current?.scrollIntoView({
+          block: 'nearest',
+          behavior: 'smooth',
+        }),
+      50,
+    );
+  };
+  /** Pictures from a web page that gave only their addresses: fetched by the server, then attached. */
+  const addRemoteImages = async (urls: string[]) => {
+    const got: File[] = [];
+    for (const url of urls.slice(0, 20)) {
+      try {
+        got.push(fileFromUrl(url, await api.remoteImage(url)));
+      } catch {
+        /* reported below */
+      }
+    }
+    if (got.length) addFiles(got);
+    if (got.length < Math.min(urls.length, 20)) onToast(got.length ? "Some pictures couldn't be fetched" : "Couldn't get that picture", true);
+  };
+  /** Only file locations were pasted: the desktop app reads the copied files; a browser can't. */
+  const addCopiedFiles = async () => {
+    try {
+      const got = await desktopClipboardFiles();
+      if (got?.length) return addFiles(got);
+    } catch {
+      /* the message below */
+    }
+    onToast("The browser only gave the file's location. Drag the file into the message or use Attach.", true);
+  };
+  /** A paste or a drop: files are attached; text goes into the message as usual. */
+  const takeTransfer = (dt: DataTransfer | null, e: { preventDefault(): void }) => {
+    if (!dt) return false;
+    const kind = classifyTransfer(transferInfo(dt));
+    if (kind === 'files') {
+      e.preventDefault();
+      addFiles(transferFiles(dt));
+      return true;
+    }
+    if (kind === 'remote-images') {
+      e.preventDefault();
+      void addRemoteImages(onlyImageUrls(dt.getData('text/html')));
+      return true;
+    }
+    if (kind === 'local-paths') {
+      e.preventDefault();
+      void addCopiedFiles();
+      return true;
+    }
+    return false;
+  };
+  /** Files dragged over the composer: shows where to drop them. */
+  const [dropping, setDropping] = useState(false);
+  const dragDepth = useRef(0);
+  const carriesFiles = (dt: DataTransfer | null) => !!dt && Array.from(dt.types).some((t) => t === 'Files' || t === 'text/uri-list');
 
   const addLink = () => {
     const url = window.prompt('Link address (https://…)');
@@ -467,25 +641,77 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   return (
     <div
       ref={box}
-      className={`composer ${maximized ? 'maximized' : ''} ${typing ? 'typing' : ''} ${selecting ? 'selecting' : ''}`}
+      className={`composer ${maximized && !minimized ? 'maximized' : ''} ${minimized ? 'minimized' : ''} ${typing ? 'typing' : ''} ${selecting ? 'selecting' : ''} ${dropping ? 'dropping' : ''}`}
       style={fromPalette as CSSProperties}
+      onDragEnter={(e) => {
+        if (!carriesFiles(e.dataTransfer)) return;
+        dragDepth.current++;
+        setDropping(true);
+        if (minimized) setMinimized(false);
+      }}
+      onDragOver={(e) => {
+        if (!carriesFiles(e.dataTransfer)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={() => {
+        if (dragDepth.current > 0 && --dragDepth.current === 0) setDropping(false);
+      }}
+      onDrop={(e) => {
+        dragDepth.current = 0;
+        setDropping(false);
+        // Files (or a picture from a web page) are attached; dropped text goes into the editor.
+        if (!takeTransfer(e.dataTransfer, e) && carriesFiles(e.dataTransfer) && !e.dataTransfer.getData('text/plain')) e.preventDefault();
+      }}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           void send();
         }
-        if (e.key === 'Escape') close();
+        if (e.key === 'Escape') {
+          if (minimized) return;
+          close();
+        }
       }}
     >
-      <div className="composer-head">
+      {dropping && (
+        <div className="composer-drop" aria-hidden="true">
+          <Paperclip size={22} /> Drop files to attach
+        </div>
+      )}
+      <div
+        className="composer-head"
+        onClick={(e) => {
+          if (minimized && !(e.target as HTMLElement).closest('button')) setMinimized(false);
+        }}
+      >
         <span className="title">{subject || 'New message'}</span>
+        {autoState && (
+          <span className={`autosave-state ${autoState === 'failed' ? 'failed' : ''}`} role="status" title="Saved as a draft every 30 seconds while you write">
+            {autoState === 'saving' ? 'Saving…' : autoState === 'failed' ? 'Not saved' : `Saved ${autoState.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+          </span>
+        )}
         <button className="icon-btn phone-attach" title="Attach files" aria-label="Attach files" onMouseDown={(e) => e.preventDefault()} onClick={() => fileInput.current?.click()}>
           <Paperclip size={18} />
         </button>
         <button className="icon-btn phone-send" title="Send" aria-label="Send" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={busy !== null}>
           <Send size={18} />
         </button>
-        <button className="icon-btn composer-max" title={maximized ? 'Restore' : 'Maximize'} onClick={() => setMaximized((m) => !m)}>
+        <button
+          className="icon-btn composer-min"
+          title={minimized ? 'Open the message again' : 'Minimize (read other mail while writing)'}
+          aria-label={minimized ? 'Restore' : 'Minimize'}
+          aria-pressed={minimized}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            editor.current?.blur();
+            setTyping(false);
+            setMinimized((m) => !m);
+          }}
+        >
+          {minimized ? <ChevronUp size={17} /> : <Minus size={16} />}
+        </button>
+        <button className="icon-btn composer-max" title={maximized ? 'Restore' : 'Maximize'} onClick={() => (setMinimized(false), setMaximized((m) => !m))}>
           {maximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
         <button className="icon-btn" title="Close" onClick={close}>
@@ -629,7 +855,10 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           className="editor-content"
           contentEditable
           suppressContentEditableWarning
-          onInput={() => setDirty(true)}
+          onInput={markDirty}
+          onPaste={(e) => {
+            takeTransfer(e.clipboardData, e);
+          }}
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
         />
@@ -710,12 +939,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
             e.target.value = '';
-            if (!picked.length) return;
-            setFiles((f) => [...f, ...picked]);
-            setDirty(true);
-            onToast(picked.length === 1 ? `Attached ${picked[0]!.name}` : `Attached ${picked.length} files`);
-            // Bring them into view under the message.
-            window.setTimeout(() => attachList.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
+            addFiles(picked);
           }}
         />
         <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}>
@@ -755,7 +979,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
           </>
         )}
         <span className="grow error-text">{error}</span>
-        <button className="icon-btn" title="Discard" onClick={close}>
+        <button className="icon-btn" title="Discard" onClick={discard}>
           <Trash2 size={16} />
         </button>
       </div>

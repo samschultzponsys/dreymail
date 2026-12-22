@@ -11,6 +11,7 @@
 // Modified by samschultzponsys, 2026-12-14: "Run on this computer": the app runs DreyMail's server itself.
 // Modified by samschultzponsys, 2026-12-14: its own page when the server can't be reached (no proxy error pages), retrying by itself.
 // Modified by samschultzponsys, 2026-12-15: finds other copies of DreyMail left by earlier installs and offers to remove them.
+// Modified by samschultzponsys, 2026-12-22: files copied in the file manager can be pasted into a message as attachments.
 'use strict';
 
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
@@ -25,6 +26,7 @@ const { contextMenuTemplate } = require('./contextMenu.cjs');
 const notify = require('./notify.cjs');
 const dbus = require('./dbus.cjs');
 const { LocalServer } = require('./localServer.cjs');
+const { readClipboardFiles } = require('./clipboardFiles.cjs');
 
 const APP_ID = 'io.github.samschultzponsys.dreymail';
 const SOURCE_URL = 'https://github.com/samschultzponsys/dreymail';
@@ -455,6 +457,16 @@ ipcMain.on('dreymail:notify', (e, n) => {
     notifyLog({ ...entry, via: 'electron (dbus and gdbus failed)' });
     viaElectron();
   })();
+});
+
+// Files copied in the file manager, pasted into a message (26.12.44): only what is on the clipboard.
+ipcMain.handle('dreymail:clipboard-files', (e) => {
+  if (!isServerPage(e.senderFrame.url)) return [];
+  try {
+    return readClipboardFiles(clipboard);
+  } catch {
+    return [];
+  }
 });
 
 ipcMain.on('dreymail:change-server', (e) => {

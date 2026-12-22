@@ -10,9 +10,10 @@
 // Modified by samschultzponsys, 2026-11-17: no second copy in Sent when the server filed one itself.
 // Modified by samschultzponsys, 2026-11-18: importance, read receipts asked for and sent (RFC 8098); S/MIME.
 // Modified by samschultzponsys, 2026-12-15: send from another of the mailbox's addresses; one message per recipient (mail merge).
+// Modified by samschultzponsys, 2026-12-22: saving a draft answers sooner: the old draft is deleted afterwards, the new one's attachments come back with the answer.
 
 import { Team } from '../team.js';
-import type { ComposePayload, DraftResult, SendResult } from '../../../shared/types.js';
+import type { AttachmentView, ComposePayload, DraftResult, SendResult } from '../../../shared/types.js';
 import type { Store } from '../db.js';
 import { createSmtpTransport, describeError, MailServerError } from '../imap/connect.js';
 import type { MailService } from '../imap/mail.js';
@@ -266,11 +267,34 @@ export class ComposeService {
     const drafts = await this.mail.specialFolder(userId, account.id, 'drafts');
     if (!drafts) throw new MailServerError('This account has no Drafts folder', 'protocol');
     const res = await this.mail.append(userId, account.id, drafts, raw, ['\\Draft', '\\Seen']);
-    if (p.replaceDraft) await this.mail.deleteDraft(userId, p.replaceDraft).catch(() => undefined);
+    // The draft it replaces is deleted after answering (26.12.44): the new one is already stored.
+    if (p.replaceDraft) {
+      const old = p.replaceDraft;
+      void this.mail.deleteDraft(userId, old).catch(() => undefined);
+    }
     const draft =
       res && res.uid && res.uidValidity
         ? { accountId: account.id, folder: drafts, uid: res.uid, uidValidity: res.uidValidity.toString() }
         : null;
-    return { draft };
+    if (!draft) return { draft };
+    // Decoded from the bytes just stored and kept in memory (26.12.44): the composer gets the
+    // draft's attachments in this answer, and the next save carries them over without a download.
+    let attachments: AttachmentView[] | undefined;
+    try {
+      const email = await this.mail.rememberStored(userId, draft, raw);
+      attachments = email.attachments
+        .map((a, index) => ({
+          index,
+          filename: a.filename || `attachment-${index + 1}`,
+          mimeType: a.mimeType || 'application/octet-stream',
+          size: attachmentBytes(a).length,
+          inline: a.disposition === 'inline',
+          contentId: a.contentId ? a.contentId.replace(/^<|>$/g, '') : null,
+        }))
+        .filter((a) => !a.inline);
+    } catch {
+      /* the composer fetches the draft instead */
+    }
+    return attachments ? { draft, attachments } : { draft };
   }
 }

@@ -13,6 +13,41 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-22 (v26.12.44): drafts saved every 30 seconds and faster; paste and drop attachments; minimize the composer
+
+- **New: drafts saved by themselves.** While a message changes, it is saved in Drafts every 30
+  seconds (each save replaces the one before), so it can be picked up again after the page closes,
+  the browser crashes or the device restarts. The title bar says "Saved 3:51 PM" (or "Not saved"
+  when the server can't be reached). Send waits for a save under way, so no stray draft is left
+  behind; *Discard* removes a draft that was only saved by itself; closing keeps it in Drafts.
+  Attachments are uploaded once, then carried over from the saved draft. Files:
+  `web/src/components/Composer.tsx`, `web/src/styles.css`.
+- **Faster: saving a draft.** The server answered only after deleting the draft it replaced (a
+  second trip to the mail server), and the composer then downloaded the new draft to learn its
+  attachments (a third). Now the old draft is deleted after answering, and the answer carries the
+  new draft's attachments, decoded from the bytes just stored and kept in memory, so the next save
+  or the send carries them over without a download. Files: `server/src/mail/send.ts`,
+  `server/src/imap/mail.ts`, `shared/types.ts`, `web/src/api.ts`.
+- **New: attachments by pasting and dragging.** Pasting a picture (copied from a web page or an
+  app) or files (copied in the file manager) attaches them instead of putting a picture or only
+  the file's location into the text; files dragged onto the message are attached (a "Drop files to
+  attach" area shows). A picture that comes only as its web address is fetched by the server
+  (public addresses only, size-capped, as for remote images) and attached. In a browser that gives
+  only a copied file's location, the composer says to drag the file in or use Attach. Files:
+  `web/src/composerFiles.ts` (new), `web/src/components/Composer.tsx`, `server/src/routes/api.ts`
+  (`POST /api/compose/remote-image`, `POST /api/drafts/discard`), `web/src/api.ts`.
+- **Desktop app: paste files copied in the file manager.** The browser part only sees their paths,
+  so the desktop app reads the files now on the clipboard (regular files only, at most 20 and
+  100 MB together) and hands them to the composer. Files: `desktop/clipboardFiles.cjs` (new),
+  `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/electron-builder.yml`.
+- **New: minimize the composer.** The – button in its title bar folds the message into a bar at the
+  bottom (full width on phones), so other mail can be read and referred to while writing; a click
+  on the bar opens it again, with everything as it was. Files: `web/src/components/Composer.tsx`,
+  `web/src/styles.css`.
+- Tests: `server/test/draftSave.test.ts`, `web/test/composerFiles.test.ts`,
+  `web/test/desktopClipboard.test.ts` (new).
+- Docs: `README.md` (Writing), `ROADMAP.md`.
+
 ## 2026-12-21 (v26.12.43): new mail shows sooner
 
 - **Faster: new mail in the open list.** When the server says a mailbox changed, the web app

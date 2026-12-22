@@ -68,7 +68,8 @@
    Modified by samschultzponsys, 2026-12-15: today stands out in every calendar view.
    Modified by samschultzponsys, 2026-12-15: styles for the assistant's additions, templates, assignments, the command palette and the attachments page.
    Modified by samschultzponsys, 2026-12-16: frequently invited people.
-   Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar. */
+   Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar.
+   Modified by samschultzponsys, 2026-12-22: the composer minimizes to a bar; a drop area for files; the automatic draft save's state. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -540,6 +541,15 @@ legend { padding: 0 6px; font-weight: 600; font-size: 13px; }
   border-radius: 14px 14px 0 0; box-shadow: var(--shadow-lg);
 }
 .composer.maximized { inset: 24px; width: auto; height: auto; border-radius: 14px; }
+/* Minimized (26.12.44): only the title bar, at the bottom, so other mail can be read meanwhile. */
+.composer.minimized { top: auto; left: auto; bottom: 0; width: min(340px, calc(100vw / var(--ui-zoom, 1) - 40px)); height: auto; }
+.composer.minimized > :not(.composer-head) { display: none; }
+.composer.minimized .composer-head { border-bottom: 0; cursor: pointer; }
+.composer.minimized .composer-max { display: none; }
+/* Files dragged over the composer (26.12.44). */
+.composer-drop { position: absolute; inset: 6px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px; border: 2px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
+.autosave-state { flex-shrink: 0; margin-right: 6px; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.autosave-state.failed { color: var(--danger); }
 .composer-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .composer-head .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Phones only (below): Send in the title bar and the folded fields while typing the message. */
@@ -564,7 +574,7 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .bubbles { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 0; }
 .bubbles input { flex: 1 0 120px; height: 28px; }
 .bubble { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 26px; padding: 0 2px 0 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bubble.invalid { border-color: var(--danger, #dc2626); color: var(--danger, #dc2626); }
+.bubble.invalid { border-color: var(--danger); color: var(--danger, #dc2626); }
 .bubble button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .bubble button:hover { background: var(--hover); color: var(--text); }
 .line-pin { width: 26px; height: 26px; color: var(--muted); opacity: 0.6; }
@@ -699,6 +709,7 @@ select option, select optgroup { background-color: var(--surface); color: var(--
   /* Ends above the on-screen keyboard where the page doesn't shrink for it (phone browsers). */
   .composer, .composer.maximized { top: calc(var(--viewport-top, 0px) / var(--ui-zoom, 1)); bottom: calc(var(--keyboard-inset, 0px) / var(--ui-zoom, 1)); }
   .composer-head .composer-max { display: none; }
+  .composer.minimized { top: auto; left: 0; right: 0; bottom: 0; width: auto; border-radius: 12px 12px 0 0; }
   /* Typing the message: the fields, formatting and bottom buttons fold away so what you type stays
      in view; one line shows who it's to (tap it for the fields), Send moves to the title bar, and
      the formatting buttons come back while text is selected. */
@@ -1080,8 +1091,8 @@ img.account-mark { object-fit: cover; }
 .report { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .report-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
 .report-stats strong { color: var(--text); font-variant-numeric: tabular-nums; }
-.report-bad strong { color: var(--danger, #dc2626); }
-.report-errors { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--danger, #dc2626); }
+.report-bad strong { color: var(--danger); }
+.report-errors { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--danger); }
 .report-table { border-collapse: collapse; font-size: 13px; width: 100%; }
 .report-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 3px 8px 3px 0; }
 .report-table td { padding: 3px 8px 3px 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
@@ -1102,7 +1113,7 @@ img.account-mark { object-fit: cover; }
 .merge-preview { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px; }
 .merge-preview-body { margin-top: 6px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
 .merge-panel progress { width: 100%; }
-.merge-failed { margin: 0; padding-left: 18px; color: var(--danger, #dc2626); }
+.merge-failed { margin: 0; padding-left: 18px; color: var(--danger); }
 .remind-select { height: 30px; max-width: 190px; font-size: 12.5px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--muted); padding: 0 6px; }
 .remind-select.on { color: var(--text); border-color: var(--accent); }
 .files-head { display: flex; align-items: center; gap: 6px; }
@@ -1553,8 +1564,8 @@ body.resizing iframe { pointer-events: none; }
 .warning-text { padding: 8px 10px; border-radius: 8px; background: var(--surface-2, var(--bg)); border-left: 3px solid var(--accent-fill); font-size: 13px; }
 
 /* Importance and read receipts (DreyMail 9.9). */
-.ind.importance-high { color: var(--danger, #dc2626); display: inline-flex; }
-.importance-notice svg { color: var(--danger, #dc2626); }
+.ind.importance-high { color: var(--danger); display: inline-flex; }
+.importance-notice svg { color: var(--danger); }
 .composer-foot .icon-btn.on { color: var(--accent); background: var(--active); }
 
 /* The version at the bottom of the sidebar (DreyMail 10.0): one short label under your name. */

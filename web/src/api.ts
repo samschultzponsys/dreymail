@@ -37,6 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: rules suggested from the mail itself.
 // Modified by samschultzponsys, 2026-12-16: the assistant's slow requests run as background jobs.
 // Modified by samschultzponsys, 2026-12-21: messages fetched ahead say so (ahead=1).
+// Modified by samschultzponsys, 2026-12-22: an autosaved draft removed when its message is discarded; pictures from the web fetched to attach.
 
 import type { AiConnectionView, AiLimitReport } from '../../shared/aiProviders';
 import type { AiSortActivity, AiSortOptions, AiSortStatus, AiUsageRow, AskAnswer, DigestSettings, InvoiceRow, InvoiceScanStatus, MailSummary, AssistantDecision, AssistantReport, AssistantRule, HistoryEntry, MailboxAssistantSettings, MailSuggestStatus, MailSuggestActivity, RuleCorrections, RuleMatches, RuleInput, RuleSuggestion, ScanStatus, SenderGroup, LearningStatus } from '../../shared/assistant';
@@ -403,6 +404,18 @@ export const api = {
     request<{ payload: ComposePayload; files: { filename: string; contentType: string; content: string }[] }>('POST', `/api/scheduled/${encodeURIComponent(id)}/undo`),
   sendScheduledNow: (id: string) => request<ScheduledSend[]>('POST', `/api/scheduled/${encodeURIComponent(id)}/send`),
   saveDraft: (payload: ComposePayload, files: File[], onProgress?: (pct: number) => void) => upload<DraftResult>('/api/drafts', composeForm(payload, files), onProgress),
+  discardDraft: (ref: MessageRef) => request<{ ok: true }>('POST', '/api/drafts/discard', { ref }),
+  /** A picture from a web page, by its address, fetched by the server to attach (26.12.44). */
+  remoteImage: async (url: string): Promise<Blob> => {
+    const res = await fetch('/api/compose/remote-image', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'x-dreymail': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    if (!res.ok) throw new Error("Couldn't get that picture");
+    return res.blob();
+  },
   imageDomains: () => request<DomainName[]>('GET', '/api/image-domains'),
   addImageDomain: (domain: string) => request<DomainName[]>('POST', '/api/image-domains', { domain }),
   removeImageDomain: (domain: string) => request<DomainName[]>('DELETE', `/api/image-domains/${encodeURIComponent(domain)}`),

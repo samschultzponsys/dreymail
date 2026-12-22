@@ -37,6 +37,7 @@
 // Modified by samschultzponsys, 2026-12-15: reply templates, assignments, views and other additions.
 // Modified by samschultzponsys, 2026-12-16: frequently invited people for events.
 // Modified by samschultzponsys, 2026-12-21: presence names the browser's push subscription (per-device notification skipping).
+// Modified by samschultzponsys, 2026-12-22: a saved draft's attachments come back with the answer.
 
 // Types shared between the server API and the web client.
 
@@ -435,6 +436,8 @@ export interface MergeStatus {
 
 export interface DraftResult {
   draft: MessageRef | null;
+  /** The saved draft's attachments (26.12.44); absent: fetch the draft to learn them. */
+  attachments?: AttachmentView[];
 }
 
 /** full: sender and subject in phone notifications; minimal: only "New message" and the account. */

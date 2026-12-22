@@ -5,6 +5,7 @@
 # with --config.artifactName; see .github/workflows/release.yml.
 # Modified by samschultzponsys, 2026-12-14: the bundled server for "Run on this computer".
 # Modified by samschultzponsys, 2026-12-15: copies.cjs (finding and removing other copies).
+# Modified by samschultzponsys, 2026-12-22: clipboardFiles.cjs (pasting copied files into a message).
 appId: io.github.samschultzponsys.dreymail
 productName: DreyMail
 copyright: Copyright (C) 2026 samschultzponsys. AGPL-3.0-only.
@@ -22,6 +23,7 @@ files:
   - notify.cjs
   - dbus.cjs
   - localServer.cjs
+  - clipboardFiles.cjs
   - setup.html
   - loading.html
   - unreachable.html

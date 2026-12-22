@@ -33,6 +33,7 @@
 // Modified by samschultzponsys, 2026-12-21: messages fetched ahead use the background connection; opening one never waits behind them.
 // Modified by samschultzponsys, 2026-12-21: search filters (sender, subject, flags, date, size, attachments) answered from a complete copy.
 // Modified by samschultzponsys, 2026-12-21: no NOOP right after selecting a folder.
+// Modified by samschultzponsys, 2026-12-22: a saved draft is kept decoded from the bytes just stored, so it isn't fetched back.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fold, queryTerms } from '../cache/searchTerms.js';
@@ -1754,6 +1755,18 @@ export class MailService {
     const res = await this.pool.withClient(userId, accountId, (client) => client.append(folder, raw, flags));
     this.folderChanged(userId, accountId, folder);
     return res;
+  }
+
+  /**
+   * A message just stored (a saved draft, 26.12.44): decoded from the bytes in hand and kept in
+   * memory like one just opened, so its attachments are carried into the next save or the send
+   * without fetching it back from the mail server.
+   */
+  async rememberStored(userId: string, ref: MessageRef, raw: Buffer): Promise<ParsedEmail> {
+    const email = await (this.parser && raw.length > PARSE_IN_WORKER_BYTES ? this.parser(raw) : parseRaw(raw));
+    const key = `${userId}\u0000${ref.accountId}\u0000${ref.folder}\u0000${ref.uidValidity}\u0000${ref.uid}`;
+    this.opened.set(key, { email, smime: null }, raw.length);
+    return email;
   }
 
   async deleteDraft(userId: string, ref: MessageRef) {
