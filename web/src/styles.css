@@ -70,7 +70,7 @@
    Modified by samschultzponsys, 2026-12-16: frequently invited people.
    Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar.
    Modified by samschultzponsys, 2026-12-22: the composer minimizes to a bar; a drop area for files; the automatic draft save's state.
-   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu; Save as buttons beside a message's view switches. */
+   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu; Save as buttons beside a message's view switches; one Save as button that opens the list on Android and phones. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -447,7 +447,17 @@ svg { flex-shrink: 0; }
 .segmented .segmented-label { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; font-size: 12px; color: var(--muted); background: var(--surface-2); border-right: 1px solid var(--border-strong); white-space: nowrap; }
 .save-as-row .segmented button:disabled { cursor: default; opacity: 0.6; }
 .save-as-row .segmented button + button { border-left: 1px solid var(--border); }
-@media (max-width: 640px) { .save-as-row { display: none; } }
+/* One Save as button that opens the list: in the Android app, and in narrow windows (26.12.47). */
+.save-as-row .save-as-compact { display: none; }
+.save-as-row.compact .save-as-compact { display: block; }
+.save-as-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.save-as-toggle[aria-expanded='true'] { background: var(--active); color: var(--text); }
+.save-as-compact .menu { left: 0; right: auto; max-width: calc(100vw - 24px); }
+@media (max-width: 640px) {
+  .save-as-row .save-as-wide, .save-as-row .save-as-note { display: none; }
+  .save-as-row .save-as-compact { display: block; }
+  .save-as-toggle { padding: 5px 10px; font-size: 13px; }
+}
 .msg-date { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
 .notice .grow { flex: 1; min-width: 200px; }

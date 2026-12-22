@@ -13,6 +13,16 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-22 (v26.12.47): Save as beside each message in the Android app
+
+- **Android app: Save as beside each message.** The Android app gets the Save as control in each
+  message's row with Dark/Paper and HTML/Text too, as one *Save as* button that opens the list of
+  formats when tapped (PDF, Word document, PNG, JPG, JPEG XL). Phone-width browser windows get the
+  same single button instead of the row of formats. The menu opens from the button's left edge and
+  stays on screen; a tap outside or Escape closes it. The toolbar's *Save* menu shares it.
+  (`web/src/components/SaveAsMenu.tsx`: `SaveAsDropdown`, `SaveAsButtons`' `compact`;
+  `web/src/components/Reader.tsx`; `web/src/styles.css`; `web/test/reader.test.ts`)
+
 ## 2026-12-22 (v26.12.46): selectable text in saved PDFs, Save as beside each message, Ctrl+P prints
 
 - **PDF text can be selected.** A message saved as a PDF now carries its text laid invisibly over

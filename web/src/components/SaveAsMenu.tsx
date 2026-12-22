@@ -2,10 +2,13 @@
 // Licensed under the GNU Affero General Public License v3.0 only; see LICENSE and NOTICE.
 
 // Saving a message as a PDF, a Word document or a picture (26.12.45): the reader toolbar's "Save"
-// menu, and the buttons beside a message's Dark/Paper and HTML/Text switches (26.12.46).
+// menu, and the buttons beside a message's Dark/Paper and HTML/Text switches (26.12.46): a row of
+// formats where there's room, a single Save as button that opens the list on Android and in narrow
+// windows (26.12.47).
 
-import { Download } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Download } from 'lucide-react';
+import { inAndroidApp } from '../download';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MessageDetail } from '../../../shared/types';
 import { EXPORT_FORMATS, type ExportFormat } from '../exportFormats';
 
@@ -35,24 +38,31 @@ export function useSaveAs(detail: MessageDetail | undefined) {
 
 const making = (f: ExportFormat) => (f === 'docx' ? 'document' : f === 'pdf' ? 'PDF' : 'picture');
 
-export function SaveAsMenu({ detail, iconSize = 17 }: { detail: MessageDetail | undefined; iconSize?: number }) {
+type SaveAs = ReturnType<typeof useSaveAs>;
+
+/** A button that opens the list of formats; picking one saves the message in it. */
+function SaveAsDropdown({ saver, className, trigger, disabled }: { saver: SaveAs; className?: string; trigger: ReactNode; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
-  const { busy, note, save } = useSaveAs(detail);
+  const { busy, note, save } = saver;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
+    const close = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
   }, [open]);
 
   return (
-    <div className="menu-wrap" ref={ref}>
-      <button className="icon-btn" title="Save as a PDF, Word document or picture" disabled={!detail} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Download size={iconSize} />
-        <span className="tb-label">Save</span>
+    <div className={`menu-wrap${className ? ` ${className}` : ''}`} ref={ref}>
+      <button className={className ? 'save-as-toggle' : 'icon-btn'} title="Save as a PDF, Word document or picture" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {trigger}
       </button>
       {open && (
         <div className="menu save-as-menu" role="menu">
@@ -78,17 +88,49 @@ export function SaveAsMenu({ detail, iconSize = 17 }: { detail: MessageDetail | 
   );
 }
 
+export function SaveAsMenu({ detail, iconSize = 17 }: { detail: MessageDetail | undefined; iconSize?: number }) {
+  const saver = useSaveAs(detail);
+  return (
+    <SaveAsDropdown
+      saver={saver}
+      disabled={!detail}
+      trigger={
+        <>
+          <Download size={iconSize} />
+          <span className="tb-label">Save</span>
+        </>
+      }
+    />
+  );
+}
+
 /** Short names for the buttons beside a message. */
 const SHORT: Record<ExportFormat, string> = { pdf: 'PDF', docx: 'Word', png: 'PNG', jpg: 'JPG', jxl: 'JXL' };
 
-/** "Save as" buttons, one per format, beside a message's view switches (26.12.46). */
-export function SaveAsButtons({ detail }: { detail: MessageDetail }) {
-  const { busy, note, save, clear } = useSaveAs(detail);
+/**
+ * "Save as" beside a message's view switches: a button per format (26.12.46), or, in the Android
+ * app and in narrow windows, one Save as button that opens the list (26.12.47).
+ */
+export function SaveAsButtons({ detail, compact = inAndroidApp() }: { detail: MessageDetail; compact?: boolean }) {
+  const saver = useSaveAs(detail);
+  const { busy, note, save, clear } = saver;
   useEffect(() => {
     if (!note || note.error) return;
     const t = window.setTimeout(clear, 4000);
     return () => window.clearTimeout(t);
   }, [note]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dropdown = (
+    <SaveAsDropdown
+      saver={saver}
+      className="save-as-compact"
+      trigger={
+        <>
+          <Download size={13} /> {busy ? 'Saving…' : 'Save as'} <ChevronDown size={13} />
+        </>
+      }
+    />
+  );
+  if (compact) return <div className="save-as-row compact">{dropdown}</div>;
   return (
     <div className="save-as-row">
       {note && (
@@ -96,7 +138,8 @@ export function SaveAsButtons({ detail }: { detail: MessageDetail }) {
           {note.text}
         </span>
       )}
-      <div className="segmented" role="group" aria-label="Save this message as">
+      {dropdown}
+      <div className="segmented save-as-wide" role="group" aria-label="Save this message as">
         <span className="segmented-label">
           <Download size={12} /> Save as
         </span>

@@ -177,7 +177,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       in the file manager in the desktop app, pictures from the web) and by dragging them in; the
       composer minimizes to a bar (26.12.44).
 - [x] Save a message as a PDF, a Word document or a picture (PNG, JPG, JPEG XL) (26.12.45).
-- [x] Saved PDFs with selectable text; Save as buttons beside each message; Ctrl+P prints the open message (26.12.46).
+- [x] Saved PDFs with selectable text; Save as buttons beside each message; Ctrl+P prints the open message (26.12.46); in the Android app as one Save as button (26.12.47).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders

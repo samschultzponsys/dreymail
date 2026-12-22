@@ -162,7 +162,8 @@
      Modified by samschultzponsys, 2026-12-21: v26.12.43 (new mail shows in the list sooner).
      Modified by samschultzponsys, 2026-12-22: v26.12.44 (drafts saved every 30 s and faster; paste and drop attachments; minimize the composer).
      Modified by samschultzponsys, 2026-12-22: v26.12.45 (save a message as a PDF, Word document or picture).
-     Modified by samschultzponsys, 2026-12-22: v26.12.46 (selectable PDF text, Save as beside each message, Ctrl+P prints). -->
+     Modified by samschultzponsys, 2026-12-22: v26.12.46 (selectable PDF text, Save as beside each message, Ctrl+P prints).
+     Modified by samschultzponsys, 2026-12-22: v26.12.47 (Save as beside each message in the Android app). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -174,7 +175,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.46**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.47**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -374,7 +375,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   folds the message into a bar at the bottom, so you can read other mail while you write; click
   the bar to go on.
 - **Save as:** the *Save as* buttons beside each message (PDF · Word · PNG · JPG · JXL; in the
-  browser and the desktop app) and the reader's *Save* menu save the message as a PDF, a Word
+  Android app and on narrow screens one *Save as* button that opens the list) and the reader's
+  *Save* menu save the message as a PDF, a Word
   document (.docx, with its text, links, tables and pictures) or a picture (PNG, JPG or JPEG XL),
   with its header (from, to, date, subject) as it prints. The PDF is A4, its pages cut between
   lines; it looks exactly like the message, and its text can be selected, copied and searched. Pictures the message would load from the web are in it only if they are shown.

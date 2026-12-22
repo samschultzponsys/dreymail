@@ -4,6 +4,7 @@
 // Modified by samschultzponsys, 2026-11-17: the account tag as a colored bubble.
 // Modified by samschultzponsys, 2026-11-24: conversations newest first.
 // Modified by samschultzponsys, 2026-12-22: the Save as buttons beside the view switches.
+// Modified by samschultzponsys, 2026-12-22: the single Save as button (Android, narrow windows).
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
@@ -12,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { groupConversations } from '../../shared/threads';
 import type { AccountView, MessageDetail, MessageSummary } from '../../shared/types';
 import { Reader, replyTarget } from '../src/components/Reader';
+import { SaveAsButtons } from '../src/components/SaveAsMenu';
 import type { ResolvedTheme } from '../src/hooks';
 import { refKey } from '../src/util';
 
@@ -125,6 +127,16 @@ describe('message notices', () => {
     const html = render({ ...detail(), html: null });
     expect(html).toMatch(/<div class="view-toggles">.*Save as.*PDF/);
     expect(html).not.toContain('Paper');
+  });
+
+  it('has one Save as button that opens the list (Android, narrow windows), and in the Android app only that (26.12.47)', () => {
+    const wide = renderToStaticMarkup(createElement(SaveAsButtons, { detail: detail() }));
+    expect(wide).toContain('save-as-wide');
+    expect(wide).toMatch(/class="save-as-toggle"[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"/);
+    const android = renderToStaticMarkup(createElement(SaveAsButtons, { detail: detail(), compact: true }));
+    expect(android).toContain('save-as-row compact');
+    expect(android).toContain('Save as');
+    expect(android).not.toContain('save-as-wide');
   });
 
   it('shows only the HTML/Text toggle in the light theme', () => {

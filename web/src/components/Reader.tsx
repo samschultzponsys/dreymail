@@ -25,6 +25,7 @@
 // Modified by samschultzponsys, 2026-12-21: a message opened while fetched ahead is asked for as opened.
 // Modified by samschultzponsys, 2026-12-22: Save as: the message as a PDF, a Word document or a picture (PNG, JPG, JPEG XL).
 // Modified by samschultzponsys, 2026-12-22: Save as buttons beside each message's view switches (web and desktop); Ctrl+P prints the open message.
+// Modified by samschultzponsys, 2026-12-22: the Save as button beside each message in the Android app too.
 
 import { openNow } from '../warm';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -87,7 +88,7 @@ import { buttonFill, labelOn } from '../accountTheme';
 import { SnoozeMenu } from './SnoozeMenu';
 import { formatSnoozeTime } from '../snooze';
 import { linkify } from '../mailto';
-import { downloadFile, downloadLabel, downloadPercent, isViewableImage, type DownloadState, inAndroidApp } from '../download';
+import { downloadFile, downloadLabel, downloadPercent, isViewableImage, type DownloadState } from '../download';
 import { ImageViewer } from './ImageViewer';
 import { OriginalDialog } from './OriginalDialog';
 import { ContextMenu } from './MailboxMenu';
@@ -681,9 +682,9 @@ function MessageCard({
   }
 
   // How to show an HTML message: dark/paper (dark theme only) and HTML/plain text, kept on one line;
-  // and, in the browser and the desktop app, buttons to save it as a file (26.12.46). The Android
-  // app keeps those in the toolbar's Save menu (the line is too narrow there).
-  const showSaveAs = !!d && !inAndroidApp();
+  // and buttons to save it as a file (26.12.46; in the Android app too, as one Save as button that
+  // opens the list, since 26.12.47).
+  const showSaveAs = !!d;
   const viewToggles = d && ((d.html && ((theme === 'dark' && !showText) || d.text)) || showSaveAs) && (
     <div className="view-toggles">
       {showSaveAs && <SaveAsButtons detail={d} />}
