@@ -179,6 +179,7 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
 - [x] Save a message as a PDF, a Word document or a picture (PNG, JPG, JPEG XL) (26.12.45).
 - [x] Saved PDFs with selectable text; Save as buttons beside each message; Ctrl+P prints the open message (26.12.46); in the Android app as one Save as button (26.12.47).
 - [x] The desktop app saves files straight into Downloads or a chosen folder, or asks (Settings → This device → Saved files) (26.12.48).
+- [x] The composer fits above the on-screen keyboard on open foldables and tablets (26.12.49).
 - [x] Show original: a message's source with a Message ID, SPF, DKIM and DMARC summary; copy or
       download as .eml (26.11.6).
 - [x] Search index in the mail cache (keyed word hashes): word searches of fully copied folders

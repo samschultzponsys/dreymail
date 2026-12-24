@@ -13,6 +13,19 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-24 (v26.12.49): writing on an open foldable or a tablet
+
+- **The composer fits above the keyboard on wide touch screens.** On an open foldable (such as a
+  Galaxy Fold) or a tablet, the composer is the floating card of a computer screen; with the
+  on-screen keyboard up it had room for the From, To, Cc and Subject lines only, and the message
+  went behind the keyboard. Now, on a touch screen with less than 520 px left above the keyboard
+  (or any window under 440 px tall), it takes the phone layout: all the room above the keyboard,
+  and while the message is typed the fields fold into one "To …" line (tap it for the fields), with
+  Attach and Send in the title bar. With the fields open, the composer scrolls so the message
+  keeps at least 140 px. When the keyboard goes away, it is the card again.
+  (`web/src/components/Composer.tsx`: `isShortScreen`, the `compact` class; `web/src/styles.css`;
+  `web/test/composerLayout.test.ts`)
+
 ## 2026-12-22 (v26.12.48): the desktop app saves files straight into Downloads
 
 - **Desktop app: files go straight into a folder, without asking (the default).** Attachments and

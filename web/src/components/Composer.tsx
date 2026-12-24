@@ -16,6 +16,7 @@
 // Modified by samschultzponsys, 2026-12-14: sending while the server can't be reached keeps the message on this device until it's back.
 // Modified by samschultzponsys, 2026-12-15: reply templates (filled in by the AI on request); replies from the address the mail was sent to; remind if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-22: saved as a draft every 30 seconds; files pasted or dropped in are attached; minimizes to a bar.
+// Modified by samschultzponsys, 2026-12-24: on a touch screen with little room above the keyboard (a tablet or an open foldable), the phone layout: full height, fields folded while typing.
 
 import {
   ArrowDown,
@@ -139,6 +140,14 @@ interface Props {
   dirtyRef?: { current: boolean };
 }
 
+/**
+ * Too little height for the floating composer (26.12.49): on a touch screen with less than 520 px
+ * left (the on-screen keyboard is up), or any window under 440 px tall.
+ */
+export function isShortScreen(height: number, touch: boolean): boolean {
+  return height < (touch ? 520 : 440);
+}
+
 export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, undoSeconds = 0, onReopen, onScheduled }: Props) {
   const [accountId, setAccountId] = useState(init.accountId);
   // The mailbox's other addresses (Settings → Writing): the reply goes from the one the mail was sent to.
@@ -231,12 +240,19 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   // Set on the composer itself and only when they change (26.12): set on the page's root, every
   // opening restyled the whole app.
   const box = useRef<HTMLDivElement>(null);
+  // Little room above the on-screen keyboard on a wide touch screen (a tablet, an open foldable,
+  // 26.12.49): the floating card had room only for its fields, the message went behind the
+  // keyboard. Then it takes the phone layout: all the room above the keyboard, the fields folded
+  // into one line while the message is typed.
+  const [short, setShort] = useState(false);
   useEffect(() => {
     const vv = window.visualViewport;
     const el = box.current;
     if (!vv || !el) return;
     let last = '';
+    const coarse = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
     const update = () => {
+      setShort(isShortScreen(vv.height, !!coarse?.matches));
       const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       const top = Math.max(0, Math.round(vv.offsetTop));
       const now = `${inset} ${top}`;
@@ -641,7 +657,7 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
   return (
     <div
       ref={box}
-      className={`composer ${maximized && !minimized ? 'maximized' : ''} ${minimized ? 'minimized' : ''} ${typing ? 'typing' : ''} ${selecting ? 'selecting' : ''} ${dropping ? 'dropping' : ''}`}
+      className={`composer ${maximized && !minimized ? 'maximized' : ''} ${minimized ? 'minimized' : ''} ${typing ? 'typing' : ''} ${short && !minimized ? 'compact' : ''} ${selecting ? 'selecting' : ''} ${dropping ? 'dropping' : ''}`}
       style={fromPalette as CSSProperties}
       onDragEnter={(e) => {
         if (!carriesFiles(e.dataTransfer)) return;

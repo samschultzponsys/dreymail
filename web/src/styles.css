@@ -70,7 +70,7 @@
    Modified by samschultzponsys, 2026-12-16: frequently invited people.
    Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar.
    Modified by samschultzponsys, 2026-12-22: the composer minimizes to a bar; a drop area for files; the automatic draft save's state.
-   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu; Save as buttons beside a message's view switches; one Save as button that opens the list on Android and phones; the desktop app's download folder. */
+   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu; Save as buttons beside a message's view switches; one Save as button that opens the list on Android and phones; the desktop app's download folder; the composer's phone layout on short touch screens. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -742,6 +742,24 @@ select option, select optgroup { background-color: var(--surface); color: var(--
   .composer-foot { flex-wrap: wrap; row-gap: 6px; }
   .grid2, .grid3 { grid-template-columns: 1fr; }
 }
+/* Little room above the on-screen keyboard on a wide touch screen (a tablet, an open foldable;
+   26.12.49): the composer takes the phone layout, set by Composer.tsx (.compact). */
+.composer.compact, .composer.compact.maximized {
+  inset: 0; width: auto; height: auto; border-radius: 0;
+  top: calc(var(--viewport-top, 0px) / var(--ui-zoom, 1)); bottom: calc(var(--keyboard-inset, 0px) / var(--ui-zoom, 1));
+}
+.composer.compact .composer-head .composer-max { display: none; }
+/* The fields open (Subject or To being typed): the composer scrolls, so the message keeps room. */
+.composer.compact:not(.typing) { overflow-y: auto; }
+.composer.compact:not(.typing) > * { flex-shrink: 0; }
+.composer.compact:not(.typing) > .editor { min-height: 140px; }
+.composer.compact.typing > .field,
+.composer.compact.typing > .composer-foot,
+.composer.compact.typing:not(.selecting) > .toolbar { display: none; }
+.composer.compact.typing > .composer-summary { display: flex; }
+.composer.compact.typing .composer-head { padding-top: 4px; padding-bottom: 4px; }
+.composer.compact.typing .composer-head .phone-send { display: inline-flex; color: var(--accent); }
+.composer.compact.typing .composer-head .phone-attach { display: inline-flex; }
 /* Touch screens: checkboxes always visible (no hover). */
 @media (pointer: coarse) {
   .row-check input { opacity: 1; }

@@ -164,7 +164,8 @@
      Modified by samschultzponsys, 2026-12-22: v26.12.45 (save a message as a PDF, Word document or picture).
      Modified by samschultzponsys, 2026-12-22: v26.12.46 (selectable PDF text, Save as beside each message, Ctrl+P prints).
      Modified by samschultzponsys, 2026-12-22: v26.12.47 (Save as beside each message in the Android app).
-     Modified by samschultzponsys, 2026-12-22: v26.12.48 (the desktop app saves files straight into Downloads). -->
+     Modified by samschultzponsys, 2026-12-22: v26.12.48 (the desktop app saves files straight into Downloads).
+     Modified by samschultzponsys, 2026-12-24: v26.12.49 (the composer fits above the keyboard on foldables and tablets). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -176,7 +177,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.48**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.49**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -652,7 +653,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   you're in (the first account in "All inboxes"); the From menu switches it. While you type the
   message on a phone, From, To, Cc, Subject and the buttons fold into one line (tap it to bring
   them back), Send sits in the title bar, and the formatting buttons show while text is selected,
-  so what you type stays in view above the keyboard.
+  so what you type stays in view above the keyboard. An open foldable or a tablet does the same
+  while the keyboard leaves little room; otherwise it has the floating composer of a computer.
 - **Pane widths:** drag the grip on the right edge of the message list (tablets and PCs) or of the
   folder bar (PCs) to make it wider or narrower; each device remembers its own widths (double-click
   the edge to reset).
