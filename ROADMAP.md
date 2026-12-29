@@ -239,6 +239,8 @@ iOS requirement. Mail stays on the providers; at most a minimal encrypted cache.
       updates and cancellations for its own and CalDAV calendars, and records guests' answers (9.5).
 - [x] Teams meetings (Outlook work accounts) and Google Meet with the event; Join buttons for
       meeting links (9.5).
+- [x] An event's message shown in full with links that open; saving a Google or Outlook event leaves
+      an unchanged message as it is (26.12.50).
 - [x] Names of your own for calendars (the provider's shown on hover); a mailbox's calendars in its
       color; the event editor's calendar list grouped by mailbox (12.4).
 - [x] Microsoft 365 group calendars (read and write), where allowed (12.5); the calendar list

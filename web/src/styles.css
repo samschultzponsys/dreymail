@@ -70,7 +70,8 @@
    Modified by samschultzponsys, 2026-12-16: frequently invited people.
    Modified by samschultzponsys, 2026-12-18: the Contacts, Tasks and Files buttons never spill out of a narrow folder bar.
    Modified by samschultzponsys, 2026-12-22: the composer minimizes to a bar; a drop area for files; the automatic draft save's state.
-   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu; Save as buttons beside a message's view switches; one Save as button that opens the list on Android and phones; the desktop app's download folder; the composer's phone layout on short touch screens. */
+   Modified by samschultzponsys, 2026-12-22: the reader's Save as menu; Save as buttons beside a message's view switches; one Save as button that opens the list on Android and phones; the desktop app's download folder; the composer's phone layout on short touch screens.
+   Modified by samschultzponsys, 2026-12-29: text boxes as tall as their rows; an event's message with links. */
 :root {
   /* The screen's edges kept clear of the phone's bars (notch, navigation bar). In the Android app the
      app itself keeps the page clear of them, so the page mustn't too (26.12.22: that was the empty
@@ -190,6 +191,8 @@ svg { flex-shrink: 0; }
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--surface); outline: none;
 }
+/* Boxes of several lines are as tall as their rows, not one line (26.12.50). */
+textarea.input { height: auto; padding: 8px 10px; line-height: 1.45; resize: vertical; }
 .input:focus, .select:focus, .editor:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin: 0 0 4px; }
 .muted { color: var(--muted); }
@@ -1900,3 +1903,10 @@ html.android-app { --safe-top: 0px; --safe-bottom: 0px; --safe-left: 0px; --safe
 
 /* Settings → Saved files: the desktop app's download folder (26.12.48). */
 .saved-folder { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 12.5px; }
+
+/* An event's message (26.12.50): text with links to read; the box to write it grows with the text. */
+.ev-note { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; user-select: text; }
+.ev-note.boxed { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; }
+.ev-note-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+textarea.ev-notes { field-sizing: content; min-height: 130px; max-height: 50vh; }
+.ev-location-links { overflow-wrap: anywhere; }

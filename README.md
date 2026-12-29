@@ -165,7 +165,8 @@
      Modified by samschultzponsys, 2026-12-22: v26.12.46 (selectable PDF text, Save as beside each message, Ctrl+P prints).
      Modified by samschultzponsys, 2026-12-22: v26.12.47 (Save as beside each message in the Android app).
      Modified by samschultzponsys, 2026-12-22: v26.12.48 (the desktop app saves files straight into Downloads).
-     Modified by samschultzponsys, 2026-12-24: v26.12.49 (the composer fits above the keyboard on foldables and tablets). -->
+     Modified by samschultzponsys, 2026-12-24: v26.12.49 (the composer fits above the keyboard on foldables and tablets).
+     Modified by samschultzponsys, 2026-12-29: v26.12.50 (an event's message in full, with links that open). -->
 <p align="center"><img src="branding/dreymail-icon.svg" alt="DreyMail icon" width="128" height="128"></p>
 
 # DreyMail
@@ -177,7 +178,7 @@ account, in the browser, as desktop apps for Linux and Windows, and as an Androi
 
 ## Status
 
-Current version: **26.12.49**. A fast three-pane mail client with its own look (a cyan envelope in an
+Current version: **26.12.50**. A fast three-pane mail client with its own look (a cyan envelope in an
 indigo drey), a loading screen while it opens, banners when the app or a page is older than the server, per-account colors that recolor the whole app, an on/off switch for "All
 inboxes", signatures per account or shared, administration (users, OIDC sign-in) in the app, and desktop
 apps for Linux (flatpak, deb, rpm) and Windows (which also [run on their own, without a server](#two-ways-to-run-it-a-server-or-just-the-desktop-app)), and an Android app with instant, end-to-end
@@ -558,7 +559,8 @@ A simple, good-looking, self-hosted webmail client for **any IMAP/SMTP account**
   tagged **Today**, with a bolder "now" line).
   - **DreyMail's own calendars:** as many as you like, each with its own color, kept under "My
     calendars" or grouped under one of your mailboxes. Events have a title, a time or all day, a
-    location, notes, a reminder and guests. **Share** a calendar with other users of your DreyMail,
+    location, notes, a reminder and guests. An event's message (from an invitation, too) shows in
+    full with links that open; *Edit* changes it. **Share** a calendar with other users of your DreyMail,
     to view or to edit; it shows up for them under "Shared with me".
   - **Google and Outlook calendars** of mailboxes added with Google or Microsoft sign-in appear under
     that mailbox by themselves. They are read live and changes go straight back, so they stay the

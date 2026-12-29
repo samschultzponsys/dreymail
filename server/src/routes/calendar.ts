@@ -65,6 +65,8 @@ const eventSchema = z
     notify: z.boolean().optional(),
     /** Only its time changed (dragged, 26.12.3): Google and Outlook get just the new start and end. */
     move: z.boolean().optional(),
+    /** The message wasn't changed (26.12.50): Google and Outlook keep theirs as it is, with its formatting. */
+    keepNotes: z.boolean().optional(),
   })
   .refine((e) => Date.parse(e.end) >= Date.parse(e.start), { message: 'The end must be after the start' })
   .refine((e) => !e.scope || e.scope === 'all' || !!e.occurrenceStart, { message: 'Which occurrence?' });
@@ -365,7 +367,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
     const body = eventSchema.safeParse(req.body);
     if (!body.success) return bad(reply, body.error.issues[0]?.message ?? 'Check the event');
     if (!canEdit(userId, body.data.calendarId)) return bad(reply, "You can't add events to this calendar", 403);
-    const { scope: _s, occurrenceStart: _o, instance: _i, ...e } = body.data;
+    const { scope: _s, occurrenceStart: _o, instance: _i, keepNotes: _k, ...e } = body.data;
     const cal = row(e.calendarId)!;
     if (cal.source !== 'local') {
       try {
@@ -387,7 +389,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
     const body = eventSchema.safeParse(req.body);
     if (!body.success) return bad(reply, body.error.issues[0]?.message ?? 'Check the event');
     const remote = parseRemoteId(req.params.id);
-    const { scope, occurrenceStart, instance, notify, move, ...e } = body.data;
+    const { scope, occurrenceStart, instance, notify, move, keepNotes, ...e } = body.data;
     if (remote) {
       const cal = row(remote.calendarId);
       if (!cal || cal.owner_id !== userId || cal.source === 'local') return bad(reply, 'Event not found', 404);
@@ -399,7 +401,7 @@ export function registerCalendarRoutes(app: FastifyInstance, deps: { store: Stor
           return { ok: true };
         }
         if (move) await calendars.move(userId, cal, remote.remoteId, e, !!instance, notify !== false);
-        else await calendars.update(userId, cal, remote.remoteId, e, !!instance, notify !== false);
+        else await calendars.update(userId, cal, remote.remoteId, { ...e, keepNotes }, !!instance, notify !== false);
         return { ok: true };
       } catch (err) {
         return fail(reply, err);

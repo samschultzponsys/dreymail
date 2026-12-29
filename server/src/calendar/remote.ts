@@ -282,7 +282,7 @@ export class GoogleCalendar implements CalendarProvider {
     return {
       summary: f.title,
       location: f.location,
-      description: f.notes,
+      ...(f.keepNotes ? {} : { description: f.notes }),
       start: f.allDay ? { date: dateOf(f.start), dateTime: null } : { dateTime: f.start, timeZone: tz, date: null },
       end: f.allDay ? { date: dateOf(f.end), dateTime: null } : { dateTime: f.end, timeZone: tz, date: null },
       ...(withRecurrence ? { recurrence: rule ? [`RRULE:${rule}`] : [] } : {}),
@@ -664,7 +664,7 @@ export class OutlookCalendar implements CalendarProvider {
       subject: f.title,
       // As HTML with its line breaks and links (DreyMail 13.5): sent as plain text, Exchange (and
       // server-side signature tools) ran it into one line.
-      body: { contentType: 'html', content: notesHtml(f.notes) },
+      ...(f.keepNotes ? {} : { body: { contentType: 'html', content: notesHtml(f.notes) } }),
       location: { displayName: f.location },
       isAllDay: f.allDay,
       start,

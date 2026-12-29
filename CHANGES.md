@@ -13,6 +13,25 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-29 (v26.12.50): an event's message you can read, with links that open
+
+- **An event's message shows in full, and its links open.** In the event window, *Message to guests*
+  (or *Notes*) was a box one line tall, and its links couldn't be clicked. A message that is already
+  there now shows whole as text with links; **Edit** changes it. Links in invitations from Calendly,
+  Teams and others, which came through as "text<https://long-address>", show as their text only;
+  Google's redirect addresses open the page they lead to; messages in HTML show as text and links.
+  Links typed in *Location* can be opened below it. Events you can only view have the same links.
+  (`web/src/noteText.ts` and `web/src/components/NoteText.tsx` new; `web/src/components/EventEditor.tsx`;
+  `web/src/mailto.ts`: `decodeEntities` exported; `web/src/styles.css`; `web/test/noteText.test.ts`)
+- **Text boxes of several lines are as tall as they should be.** Many were one line tall: a
+  contact's and a task's notes, the assistant's rules, mail merge. The event's message box also
+  grows as you type. (`web/src/styles.css`: `textarea.input`)
+- **Fix: changing something else about a Google or Outlook event no longer rewrites its message.**
+  Saving a new reminder, for example, sent the message back as plain text, which lost its
+  formatting and garbled its links. Now it is sent only when you changed it.
+  (`server/src/calendar/remote.ts`, `server/src/calendar/ical.ts`, `server/src/routes/calendar.ts`:
+  `keepNotes`; `server/test/calendar-sync.test.ts`)
+
 ## 2026-12-24 (v26.12.49): writing on an open foldable or a tablet
 
 - **The composer fits above the keyboard on wide touch screens.** On an open foldable (such as a

@@ -414,6 +414,8 @@ export interface EventFields extends RepeatFields {
   showAs?: ShowAs;
   /** Change only how the series repeats (ending it for "this and following"); providers leave the rest. */
   onlyRepeat?: boolean;
+  /** The message wasn't changed: Google and Outlook keep theirs, formatting and links included (26.12.50). */
+  keepNotes?: boolean;
 }
 
 /** The event's start as a wall time in its zone (UTC fields = local fields). */

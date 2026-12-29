@@ -610,3 +610,21 @@ describe('this and following at providers (10.9)', () => {
     expect(post.body).toMatchObject({ summary: 'Standup (new time)', recurrence: ['RRULE:FREQ=WEEKLY'] });
   });
 });
+
+describe('an unchanged message is left alone when saving (26.12.50)', () => {
+  const f = { title: 'Review', location: '', notes: 'Join<https://a.example/>', start: '2026-12-29T17:30:00.000Z', end: '2026-12-29T18:00:00.000Z', allDay: false, recurrence: 'none' as const, until: null, timeZone: 'UTC' };
+  it('Google and Outlook get no message unless it changed', async () => {
+    const api = fakeApi({ 'PATCH /calendar/v3/calendars/c/events/e1': () => ({}), 'PATCH /v1.0/me/events/e1': () => ({}) });
+    const g = new GoogleCalendar(async () => 'tok', api.http);
+    const o = new OutlookCalendar(async () => 'tok', api.http, async () => null);
+    await g.update('c', 'e1', { ...f, keepNotes: true }, false);
+    expect(api.seen.at(-1)!.body).not.toHaveProperty('description');
+    await g.update('c', 'e1', f, false);
+    expect(api.seen.at(-1)!.body.description).toBe(f.notes);
+    await o.update('c', 'e1', { ...f, keepNotes: true }, false);
+    expect(api.seen.at(-1)!.body).toMatchObject({ subject: 'Review' });
+    expect(api.seen.at(-1)!.body).not.toHaveProperty('body');
+    await o.update('c', 'e1', f, false);
+    expect(api.seen.at(-1)!.body).toHaveProperty('body');
+  });
+});

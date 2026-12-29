@@ -31,7 +31,9 @@ import type { AccountView } from '../../../shared/types';
 import { splitAddresses } from '../addresses';
 import { fetchJson } from '../api';
 import { AddressField } from './AddressField';
+import { linksIn } from '../noteText';
 import { FrequentInviteesPicker, guestOf } from './FrequentInvitees';
+import { NoteText } from './NoteText';
 import { SchedulingAssistant } from './SchedulingAssistant';
 
 const DAY = 86_400_000;
@@ -215,6 +217,9 @@ function EventForm({
   const [showSched, setShowSched] = useState(false);
   const [location, setLocation] = useState(base.location ?? '');
   const [notes, setNotes] = useState(base.notes ?? '');
+  // A message that is there already shows as text with links that open; Edit changes it (26.12.50).
+  const [editNotes, setEditNotes] = useState(!base.notes?.trim());
+  const locationLinks = linksIn(location);
   const [guests, setGuests] = useState<Attendee[]>(base.attendees ?? []);
   const [typed, setTyped] = useState('');
   const [sendFrom, setSendFrom] = useState<string>(base.sendFrom ?? '');
@@ -265,7 +270,7 @@ function EventForm({
     if (splitAddresses(typed).draft.trim() && !guestOf(splitAddresses(typed).draft)) return setError(`"${splitAddresses(typed).draft.trim()}" is not a complete address`);
     if (canRepeat && recurrence !== 'none' && ends === 'until' && until && until < startDate) return setError('The repeat ends before it starts');
     const people = organizer ? allGuests() : undefined;
-    const body: EventInput & { instance?: boolean; scope?: SeriesScope; occurrenceStart?: string } = {
+    const body: EventInput & { keepNotes?: boolean; instance?: boolean; scope?: SeriesScope; occurrenceStart?: string } = {
       calendarId,
       title: title.trim() || '(no title)',
       start,
@@ -286,6 +291,8 @@ function EventForm({
       method = 'PUT';
       url = `/api/events/${encodeURIComponent(base.id!)}`;
       if (fromProvider) {
+        // An unchanged message isn't sent back as plain text: the provider's keeps its links and formatting.
+        body.keepNotes = notes === (base.notes ?? '');
         body.instance = scope === 'this' && !!clicked.instance;
         // This and following: the series is cut at the occurrence clicked (DreyMail 10.9).
         if (scope === 'following' && clicked.instance) {
@@ -367,7 +374,7 @@ function EventForm({
           )}
           {base.location && (
             <div>
-              <MapPin size={13} /> {base.location}
+              <MapPin size={13} /> <NoteText text={base.location} />
             </div>
           )}
           {base.reminder !== null && base.reminder !== undefined && (
@@ -376,7 +383,11 @@ function EventForm({
             </div>
           )}
           {!!base.attendees?.length && <GuestList guests={base.attendees} organizer={base.organizer ?? null} />}
-          {base.notes && <div style={{ whiteSpace: 'pre-wrap' }}>{base.notes}</div>}
+          {base.notes && (
+            <div className="ev-note">
+              <NoteText text={base.notes} />
+            </div>
+          )}
           <div className="hint">
             <span className="cal-dot" style={{ background: cal?.color }} /> {cal?.name} ·{' '}
             {cal?.source === 'local' ? `shared by ${cal.ownerName} (view only)` : base.readOnly && cal?.access !== 'view' ? `this series repeats in a way DreyMail can't change; change single occurrences here, or the series in ${PROVIDER[cal?.source ?? 'local']}` : 'read-only calendar'}
@@ -619,6 +630,15 @@ function EventForm({
               Location
             </label>
             <input id="ev-loc" className="input" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={500} placeholder="A place, or a meeting link" />
+            {locationLinks.length > 0 && (
+              <div className="hint ev-location-links">
+                {locationLinks.map((u) => (
+                  <div key={u}>
+                    <NoteText text={u} />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -710,18 +730,30 @@ function EventForm({
 
         <div>
           {/* With guests, this is the message in their invitation (DreyMail 13.3). */}
-          <label className="label" htmlFor="ev-notes">
-            {guests.length > 0 || typed.trim() ? 'Message to guests' : 'Notes'}
-          </label>
-          <textarea
-            id="ev-notes"
-            className="input"
-            rows={guests.length > 0 || typed.trim() ? 5 : 3}
-            value={notes}
-            placeholder={guests.length > 0 || typed.trim() ? 'Agenda, what to bring, how to join… Your guests see this in the invitation.' : ''}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={10_000}
-          />
+          <div className="ev-note-head">
+            <label className="label" htmlFor={editNotes ? 'ev-notes' : undefined}>
+              {guests.length > 0 || typed.trim() ? 'Message to guests' : 'Notes'}
+            </label>
+            {!!base.notes?.trim() && (
+              <button type="button" className="link-btn" onClick={() => setEditNotes((v) => !v)}>
+                {editNotes ? 'Done editing' : 'Edit'}
+              </button>
+            )}
+          </div>
+          {editNotes ? (
+            <textarea
+              id="ev-notes"
+              className="input ev-notes"
+              rows={guests.length > 0 || typed.trim() ? 8 : 5}
+              value={notes}
+              autoFocus={!!base.notes?.trim()}
+              placeholder={guests.length > 0 || typed.trim() ? 'Agenda, what to bring, how to join… Your guests see this in the invitation.' : ''}
+              onChange={(e) => setNotes(e.target.value)}
+              maxLength={10_000}
+            />
+          ) : (
+            <div className="ev-note boxed">{notes.trim() ? <NoteText text={notes} /> : <span className="muted">Empty</span>}</div>
+          )}
           {(guests.length > 0 || typed.trim()) && <div className="hint">Shown in the invitation your guests get, and in the event in their calendar.</div>}
         </div>
         {scope === 'all' && !isNew && (base.recurrence ?? 'none') !== 'none' && <div className="hint">Changes apply to every occurrence of this event.</div>}

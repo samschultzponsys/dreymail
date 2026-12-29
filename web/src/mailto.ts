@@ -1,6 +1,7 @@
 // Part of DreyMail, a modified version of Ratatoskr (https://github.com/magnuspihl/Ratatoskr),
 // Copyright (C) Magnus Pihl and contributors. Licensed under the GNU AGPL v3.0 only; see LICENSE and NOTICE.
 // Modified by samschultzponsys, 2026-11-13: DreyMail's own names (env vars, identifiers, comments).
+// Modified by samschultzponsys, 2026-12-29: decodeEntities exported for an event's message.
 
 /**
  * mailto: links (RFC 6068). Pure functions, no DOM access, so they can be unit tested.
@@ -107,7 +108,7 @@ export function takeMailtoParam(search: string): { mailto: string | null; search
   return { mailto: parseMailto(value) ? value : null, search: rest ? `?${rest}` : '' };
 }
 
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e: string) => {
     const k = e.toLowerCase();
     if (k === 'amp') return '&';
