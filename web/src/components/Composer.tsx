@@ -17,6 +17,7 @@
 // Modified by samschultzponsys, 2026-12-15: reply templates (filled in by the AI on request); replies from the address the mail was sent to; remind if no reply; mail merge.
 // Modified by samschultzponsys, 2026-12-22: saved as a draft every 30 seconds; files pasted or dropped in are attached; minimizes to a bar.
 // Modified by samschultzponsys, 2026-12-24: on a touch screen with little room above the keyboard (a tablet or an open foldable), the phone layout: full height, fields folded while typing.
+// Modified by samschultzponsys, 2026-12-30: a held Ctrl+Enter sends the message once.
 
 import {
   ArrowDown,
@@ -377,6 +378,8 @@ export function Composer({ init, accounts, onClose, onToast, onSent, dirtyRef, u
 
   /** Send now (after the undo wait, if any), or at `at` (send later). */
   const send = async (at?: Date) => {
+    // Already on its way: Ctrl+Enter held a moment too long sent it twice (26.12.51).
+    if (sending.current) return;
     if (refuseTooLarge()) return;
     setBusy('send');
     sending.current = true;

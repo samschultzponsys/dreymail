@@ -52,6 +52,7 @@
 // Modified by samschultzponsys, 2026-12-16: a tapped notification switches to its message's mailbox.
 // Modified by samschultzponsys, 2026-12-16: the assistant opens on any of its tabs from a background job's card.
 // Modified by samschultzponsys, 2026-12-22: Ctrl+P / ⌘P prints the open message.
+// Modified by samschultzponsys, 2026-12-30: no "Discard this message?" after a message was sent.
 
 import { GO_EVENT } from './goto';
 import { CommandPalette, type Command } from './components/CommandPalette';
@@ -743,6 +744,10 @@ export function App() {
 
   /** Close the composer from its own UI without leaving a dead history entry. */
   const closeComposer = () => {
+    // Settled at once, not at the next render: the step back below can come first (a busy or slow
+    // window), and it asked to discard a message that had just been sent (26.12.51).
+    composerDirty.current = false;
+    composerRef.current = null;
     setComposer(null);
     if (overlay === 'compose') {
       if (composeNavs.current === 0) closeOverlay('compose');

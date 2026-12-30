@@ -13,6 +13,14 @@ Upstream merges are recorded here too, with the upstream commit they brought in.
 
 ---
 
+## 2026-12-30 (v26.12.51): no "Discard this message?" after sending; Ctrl+Enter sends once
+
+- **Fix: sending no longer asks "Discard this message?".** When the window was slow to redraw, the
+  composer's closing after a send still counted the message as unsaved and asked. It had been sent
+  either way, whatever was answered. (`web/src/App.tsx`: `closeComposer`)
+- **Fix: Ctrl+Enter held a moment too long no longer sends the message twice.** The key repeating
+  started a second send while the first was on its way. (`web/src/components/Composer.tsx`: `send`)
+
 ## 2026-12-29 (v26.12.50): an event's message you can read, with links that open
 
 - **An event's message shows in full, and its links open.** In the event window, *Message to guests*
